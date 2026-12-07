@@ -2,6 +2,8 @@
 
 Cấu hình cho bản học thử1–2 người, đối chiếu ngày2026-12-08. Một Render Web Service Free phục vụ FE và `/api` chung origin; PostgreSQL dùng Neon Free. Không tạo Render Postgres có thời hạn30 ngày hoặc dịch vụ trả phí. Không cần domain riêng.
 
+[Mở cấu hình deploy Render của nhánh này](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fphucquan102%2FSoloLanguages%2Ftree%2Fcodex%2Frender-free). Bạn vẫn cần đăng nhập Render và điền DATABASE_URL của Neon ở bước tạo dịch vụ.
+
 ## Nguồn và giới hạn
 
 - [Render Free](https://render.com/docs/free): service ngủ sau15 phút không có truy cập. Giữ gói Free, theo dõi hạn mức băng thông/build. Nếu không thêm phương thức thanh toán, Render đình chỉ khi hết hạn mức thay vì tính phí vượt hạn mức. Không dùng cron/uptime bot để giữ service thức.
@@ -83,5 +85,7 @@ Docker build cần Docker daemon đang chạy và audio release đã publish:
 ```sh
 docker build -f Dockerfile.web -t solo-web .
 ```
+
+Workflow `Render image` kiểm tra đúng Dockerfile trên Linux khi nhánh deploy đổi các file liên quan. Cần publish audio release trước khi push manifest mới; bản build cố ý dừng khi release chưa sẵn sàng.
 
 Không dùng DATABASE_URL chứa tiến độ học thật cho integration/smoke test. `.env` local không vào Docker/Git; dùng env riêng ở Render. Không bật keepalive ping hoặc tạo bản trả phí tự động.

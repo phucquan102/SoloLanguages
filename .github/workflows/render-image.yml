@@ -1,0 +1,24 @@
+name: Render image
+on:
+  push:
+    branches: [codex/render-free]
+    paths:
+      - .github/workflows/render-image.yml
+      - Dockerfile.web
+      - tools/deploy/**
+      - deploy/audio.json
+      - apps/api/**
+      - packages/**
+      - languages/**
+      - apps/web/**
+      - package-lock.json
+permissions:
+  contents: read
+jobs:
+  render-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image with verified audio
+        run: docker build --progress=plain -f Dockerfile.web --tag solo-render:smoke .

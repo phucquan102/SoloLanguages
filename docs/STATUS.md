@@ -1,10 +1,17 @@
-# Trạng thái dự án — 2026-12-07
+# Trạng thái dự án — 2026-12-08
 
 ## Yêu cầu và giới hạn
 
 - Tập trung tiếng Hàn; người dùng cho phép2 agent soạn/review độc lập, AI tự đối chiếu nguồn, không bắt buộc người bản ngữ. Tiết kiệm token: đọc file này rồi đúng file cần sửa; tránh dump toàn HANDOFF/manifest/unit cũ.
-- Giữ BE/FE hiện tại, ID và tiến độ cũ; không tự reset dữ liệu/dừng server/commit/push/deploy. Repo có nhiều thay đổi từ trước, phải giữ nguyên.
+- Giữ BE/FE, ID và tiến độ cũ; không reset dữ liệu/dừng server. Người dùng hiện đã yêu cầu deploy Free cho1–2 người, cho phép dùng repo phucquan102/SoloLanguages. Giữ main, dùng nhánh codex/render-free; không tạo gói trả phí. Repo còn nhiều thay đổi từ trước, phải giữ nguyên.
 - Gợi đọc Việt thay RR; có gõ Hangul, canvas viết và audio. Chưa tự chấm phát âm/nét viết. Nội dung ai-draft/releasefalse; test xanh không chứng minh được duyệt hoặc đạt điểm thi thật.
+
+## Ưu tiên hiện tại: deploy miễn phí
+
+- User chọn Render Free + Neon Free và muốn kết nối hai tài khoản để agent triển khai. GitHub xác thực qua credential helper của máy đã kiểm được quyền push; origin=https://github.com/phucquan102/SoloLanguages.git, public. Đã đẩy snapshot f51fa403d547 lên codex/render-free, giữ main và branch/index gốc feat/language-sdk. Lịch sử local khác main, snapshot dùng tree hiện tại với parent origin/main; không merge/rewrite main.
+- Dockerfile.web + render.yaml (planfree, Singapore, health/health không truy vấnDB), WEB_ROOT phục vụFE+/api cùngorigin, cookie antoàn. start:render migration trướcserver chỉcho1instance. CORS tựlấyRENDER_EXTERNAL_URL; khôngnớiSameSite. KhôngcopyDB/tài khoảnlocallêncloud.
+- deploy/audio.json thamchiếu release audio-32410e5ba85a/speech.tar,4907 file/193849856byte, SHA256 đầyđủtrongmanifest. Archiveởartifacts/deploy/(ignored). Nodeuploadđầu bịtimeout240s; đangdùngcurlupload cótiếnđộvàgiữlocalcopy. Chỉxóaincompleteasset0bytecủachínhlầnuploadnày nếu cần. Build kiểmSHA,size,count/path/link trướcrestore; thiếuasset thìdừng. Chờassetuploadedxong rồi pushworkflowRenderimage đểverifyLinux, tạo dịchvụRender sau.
+- Kết nốiRender/Neon chưa đượcxácnhận; đã gửiđềnghịlạitheoyêucầukếtnốicủauser. KhôngdùngAPIkeys trongchat. [Hướngdẫndeploy](deploy-render-free.md) cólinkRender vàbướcNeon. Fullcheck4640 test/173file gồm9PGqua; API37test vàaudio6testqua, buildFEcóaudioqua, smokeproduction-shapedmigrations/SPA/cookie/audio206/origin guard qua (DBtest, accountQAđãdọn). RenderYAMLquaofficialJSONschema. Dockerdaemonlocaltắt; Linuximagechưaxácminhởmốcnày. Logs/private/tmp/solo-render-*.
 
 ## Nội dung hiện có
 
