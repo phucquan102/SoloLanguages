@@ -16,21 +16,51 @@ function answers(question: PackQuestion): string[] {
   return typeof option === 'string' ? [option] : Object.values(option);
 }
 
-function repeats(test: PackQuestion, practice: PackQuestion, config: CurriculumConfig): boolean {
-  if (sameText(textVariants(test.prompt, config), textVariants(practice.prompt, config))) return true;
-  const left = answers(test);
-  const right = answers(practice);
-  if (config.answerKey) {
-    const key = (question: PackQuestion, answer: string) => config.answerKey!(question.kind === 'typed'
+/** Reuse normalized values within this audit; another audit always observes fresh content/options. */
+function repetitionCheck(config: CurriculumConfig): (test: PackQuestion, practice: PackQuestion) => boolean {
+  const prompts = new WeakMap<PackQuestion, string[]>();
+  const keys = new WeakMap<PackQuestion, Map<string, string | undefined>>();
+  const surfaces = new Map<string, string>();
+  const prompt = (question: PackQuestion): string[] => {
+    let value = prompts.get(question);
+    if (value === undefined) {
+      value = textVariants(question.prompt, config);
+      prompts.set(question, value);
+    }
+    return value;
+  };
+  const normalized = (text: string): string => {
+    let value = surfaces.get(text);
+    if (value === undefined) {
+      value = surface(text, config);
+      surfaces.set(text, value);
+    }
+    return value;
+  };
+  const key = (question: PackQuestion, answer: string): string | undefined => {
+    let values = keys.get(question);
+    if (values === undefined) {
+      values = new Map();
+      keys.set(question, values);
+    }
+    if (!values.has(answer)) values.set(answer, config.answerKey!(question.kind === 'typed'
       ? { ...question, acceptedAnswers: [answer] }
-      : { ...question, options: question.options.map((option, index) => index === question.correctIndex ? answer : option) });
-    return left.some((answer) => {
-      const value = key(test, answer);
-      return value !== undefined && right.some((other) => value === key(practice, other));
-    });
-  }
-  return left.some((answer) => right.some((other) => surface(answer, config) === surface(other, config)
-    || config.accepts(answer, [other]) || config.accepts(other, [answer])));
+      : { ...question, options: question.options.map((option, index) => index === question.correctIndex ? answer : option) }));
+    return values.get(answer);
+  };
+  return (test, practice) => {
+    if (sameText(prompt(test), prompt(practice))) return true;
+    const left = answers(test);
+    const right = answers(practice);
+    if (config.answerKey) {
+      return left.some((answer) => {
+        const value = key(test, answer);
+        return value !== undefined && right.some((other) => value === key(practice, other));
+      });
+    }
+    return left.some((answer) => right.some((other) => normalized(answer) === normalized(other)
+      || config.accepts(answer, [other]) || config.accepts(other, [answer])));
+  };
 }
 
 /** Compare each locale with that locale, rather than using the combined length of translations. */
@@ -86,6 +116,7 @@ export function checkAuthoringRules(
   data: PackData, scoped: readonly number[], schedule: Schedule, config: CurriculumConfig, add: AddIssue,
 ): void {
   if (!config.testNovelty && !config.taughtVocabulary && !config.optionParity && !config.forbiddenPhrases.length) return;
+  const repeats = repetitionCheck(config);
   const introductions = new Map<string, Slot[]>();
   for (const lesson of data.lessons) {
     const slot = schedule.lessons.get(lesson.id);
@@ -140,7 +171,7 @@ export function checkAuthoringRules(
       if (!found) return;
       scan(found.question, found.path);
       checkQuestion(found.question, found.path, schedule.tests.get(test.id));
-      if (config.testNovelty && practice.some((question) => repeats(found.question, question, config))) {
+      if (config.testNovelty && practice.some((question) => repeats(found.question, question))) {
         add(['tests', index, 'questionIds', position], 'Test novelty: prompt or accepted answer repeats practice in the same unit');
       }
     });

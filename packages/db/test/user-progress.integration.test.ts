@@ -1,0 +1,96 @@
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { progressReducer, recordStudy } from '@solo/core';
+import { createDb, createRepository, sessions, userProgress, users } from '../src/index.ts';
+
+// Explicit opt-in: never run migrations or fixtures against the application DATABASE_URL.
+const url = process.env.TEST_DATABASE_URL;
+describe.skipIf(!url)('PostgreSQL account and learning persistence', () => {
+  const { db, close } = createDb(url ?? 'postgres://unused');
+  const repository = createRepository(db, close);
+  const email = `test-${randomUUID()}@example.com`;
+  let userId: string;
+  const scope = { language: 'xx', course: 'starter' };
+  beforeAll(async () => {
+    await migrate(db, { migrationsFolder: new URL('../migrations', import.meta.url).pathname });
+    const account = await repository.createAccount(email, 'test-hash', 'Learner');
+    userId = account!.id;
+  });
+  afterAll(async () => {
+    if (userId) await db.delete(users).where(eq(users.id, userId));
+    await close();
+  });
+  it('creates a profile and prevents duplicate account registration', async () => {
+    expect((await repository.readProfile(userId)).data.displayName).toBe('Learner');
+    expect(await repository.createAccount(email, 'another', 'Duplicate')).toBeUndefined();
+    expect((await repository.findAccount(email))?.id).toBe(userId);
+  });
+  it('persists and revokes hashed sessions and rejects expired sessions', async () => {
+    const tokenHash = randomUUID();
+    await repository.createSession(userId, tokenHash, new Date('2030-01-01'));
+    expect((await repository.findSession(tokenHash, new Date('2026-01-01')))?.id).toBe(userId);
+    expect(await repository.findSession(tokenHash, new Date('2031-01-01'))).toBeUndefined();
+    await repository.deleteSession(tokenHash);
+    expect(await repository.findSession(tokenHash, new Date('2026-01-01'))).toBeUndefined();
+  });
+  it('allows exactly one writer for the same revision, including a concurrent first write', async () => {
+    const change = (state: Awaited<ReturnType<typeof repository.readLearning>>) => ({ ...state,
+      progress: progressReducer(state.progress, { type: 'lesson-completed', lessonId: 'lesson1', quest: { id: 'quest1', xp: 10, lessonIds: ['lesson1'] }, at: '2026-11-27' }),
+      streak: recordStudy(state.streak, '2026-11-27'),
+    });
+    const attempts = await Promise.all([repository.updateLearning(userId, scope, 0, change), repository.updateLearning(userId, scope, 0, change)]);
+    expect(attempts.filter(Boolean)).toHaveLength(1);
+    const saved = await repository.readLearning(userId, scope);
+    expect(saved.progress.xp).toBe(10);
+    expect(saved.revision).toBe(1);
+    expect(saved.streak.current).toBe(1);
+    const [row] = await db.select().from(userProgress).where(eq(userProgress.userId, userId));
+    expect(row?.updatedAt).toBeInstanceOf(Date);
+  });
+  it('shares streaks across course writes without overwriting course progress', async () => {
+    const other = { language: 'xy', course: 'starter' };
+    await Promise.all([scope, other].map(async (course) => {
+      const state = await repository.readLearning(userId, course);
+      return repository.updateLearning(userId, course, state.revision, (previous) => ({ ...previous, streak: recordStudy(previous.streak, '2026-11-28') }));
+    }));
+    expect((await repository.readLearning(userId, scope)).streak.current).toBe(2);
+    expect((await repository.readLearning(userId, other)).streak.current).toBe(2);
+    expect((await repository.readLearning(userId, other)).progress.xp).toBe(0);
+    expect((await repository.readLearning(userId, scope)).progress.xp).toBe(10);
+  });
+  it('rolls back both records when a learning transition fails', async () => {
+    const before = await repository.readLearning(userId, scope);
+    await expect(repository.updateLearning(userId, scope, before.revision, () => { throw new Error('stop'); })).rejects.toThrow('stop');
+    expect(await repository.readLearning(userId, scope)).toEqual(before);
+  });
+  it('uses compare-and-swap for profile changes', async () => {
+    const previous = await repository.readProfile(userId);
+    const attempts = await Promise.all(['Alice', 'Bob'].map((displayName) => repository.updateProfile(userId, previous.revision, { ...previous.data, displayName })));
+    expect(attempts.filter(Boolean)).toHaveLength(1);
+  });
+  it('enforces a shared attempt window atomically', async () => {
+    const key = randomUUID();
+    const now = new Date('2026-11-27T00:00:00Z');
+    const attempts = await Promise.all(Array.from({ length: 12 }, () => repository.consumeAuthAttempt(key, now)));
+    expect(attempts.filter((seconds) => seconds === 0)).toHaveLength(10);
+    expect(attempts.filter((seconds) => seconds > 0)).toHaveLength(2);
+    expect(await repository.consumeAuthAttempt(key, new Date(now.getTime() + 901_000))).toBe(0);
+  });
+  it('round-trips weighted exam history without a progress schema reset',async()=>{
+    const examScope={language:'xx',course:'exam-history'};
+    const saved=await repository.updateLearning(userId,examScope,0,previous=>({...previous,progress:progressReducer(previous.progress,{type:'test-submitted',testId:'exam',correct:25,total:70,passed:true,wrongQuestionIds:['missed'],at:'2026-12-02',examScore:{points:80,maxPoints:200,requiredPoints:80}})}));
+    const loaded=await repository.readLearning(userId,examScope);
+    expect(loaded.progress).toEqual(saved!.progress);
+    expect(loaded.progress.tests.exam).toMatchObject({lastExamScore:{points:80,maxPoints:200,requiredPoints:80},bestExamScore:{points:80,maxPoints:200,requiredPoints:80},passed:true});
+  });
+  it('cascades account deletion to learning state and sessions', async () => {
+    const account = await repository.createAccount(`cascade-${randomUUID()}@example.com`, 'hash', 'Temporary');
+    await repository.createSession(account!.id, randomUUID(), new Date('2030-01-01'));
+    await repository.updateLearning(account!.id, scope, 0, (previous) => previous);
+    await db.delete(users).where(eq(users.id, account!.id));
+    expect(await db.select().from(sessions).where(eq(sessions.userId, account!.id))).toHaveLength(0);
+    expect(await db.select().from(userProgress).where(eq(userProgress.userId, account!.id))).toHaveLength(0);
+  });
+});

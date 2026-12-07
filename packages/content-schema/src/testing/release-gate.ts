@@ -1,4 +1,5 @@
 import { locateQuestions } from './curriculum-tests.ts';
+import type {PackRead} from './pack-data.ts';
 import { readPack } from './pack-data.ts';
 import type { ContentIssuePath, ContentValidationIssue, Review } from '../types.ts';
 
@@ -17,13 +18,12 @@ function copyStageIds(stageIds: unknown): string[] | undefined {
  * Covers the stages, their units, lessons, lesson questions, quests, days and tests, the vocabulary
  * of the stages or introduced by their lessons, and any question their tests reference. Never throws.
  */
-export function checkReleaseGate(pack: unknown, stageIds: readonly string[]): ContentValidationIssue[] {
+function inspectReleaseGate(read:PackRead, stageIds: readonly string[]): ContentValidationIssue[] {
   const issues: ContentValidationIssue[] = [];
   try {
     const ids = copyStageIds(stageIds);
     if (ids === undefined) return [{ path: ['stageIds'], message: 'Expected a list of stage ids' }];
-    const read = readPack(pack);
-    if ('issues' in read) return read.issues;
+    if ('issues' in read) return read.issues.map(issue=>({...issue,path:[...issue.path]}));
     const data = read.pack;
     const wanted = new Set(ids);
     const known = new Set(data.stages.map((stage) => stage.id));
@@ -75,4 +75,21 @@ export function checkReleaseGate(pack: unknown, stageIds: readonly string[]): Co
     // Never inspect a thrown value: even its properties may be hostile getters.
     return issues.length ? issues : [{ path: [], message: 'Unable to check the release gate' }];
   }
+}
+
+
+/** Validate and snapshot once for independent stage queries within one audit.
+ * Create a fresh checker after content edits; no cache is shared between audits.
+ */
+export function prepareReleaseGate(pack:unknown):(stageIds:readonly string[])=>ContentValidationIssue[]{
+ let read:PackRead;
+ try{read=readPack(pack);}catch{read={issues:[{path:[],message:'Unable to check the release gate'}]};}
+ return stageIds=>inspectReleaseGate(read,stageIds);
+}
+
+/** Single-query API preserves validation order, including malformed/hostile stage ids. */
+export function checkReleaseGate(pack:unknown,stageIds:readonly string[]):ContentValidationIssue[]{
+ const ids=copyStageIds(stageIds);
+ if(ids===undefined)return [{path:['stageIds'],message:'Expected a list of stage ids'}];
+ return prepareReleaseGate(pack)(ids);
 }

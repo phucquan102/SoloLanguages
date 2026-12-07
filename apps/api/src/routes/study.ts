@@ -1,0 +1,158 @@
+import { Hono } from 'hono';
+import { courseParams, errorDismissal, profileUpdate, progressReset, reviewSubmission, submission, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
+import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, own, profileReducer, progressReducer, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
+import type { StudyCourse } from '@solo/course-catalog';
+import type { LearningState } from '@solo/db';
+import { ApiError } from '../errors.ts';
+import { body } from '../http.ts';
+import { publicQuestion, submitLesson, submitReview, submitTest } from '../learning.ts';
+import type { ApiEnv, Services } from '../types.ts';
+
+export function studyRoutes({ env, repository, courses, now }: Services) {
+  const app = new Hono<ApiEnv>();
+  const courseOf = (params: unknown): StudyCourse => {
+    const parsed = courseParams.safeParse(params);
+    if (!parsed.success) throw new ApiError(404, 'not_found', 'Course not found');
+    const course = courses.find((item) => item.language === parsed.data.language && item.course === parsed.data.course);
+    if (!course) throw new ApiError(404, 'not_found', 'Course not found');
+    return course;
+  };
+  const currentDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: env.STUDY_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now());
+  const describeState = (course: StudyCourse, state: LearningState) => {
+    const schedule = computeCourseState(course.index, state.progress);
+    return { ...state, today: currentDate(), schedule, stats: computeCourseStats(course.index, state.progress, schedule) };
+  };
+  const conflict = () => new ApiError(409, 'revision_conflict', 'State changed on another device; reload before submitting again');
+
+  app.get('/me', async (c) => {
+    const { id, email } = c.get('account');
+    return c.json({ user: { id, email }, profile: await repository.readProfile(id) });
+  });
+  app.patch('/me/profile', async (c) => {
+    const input = await body(c, profileUpdate);
+    const userId = c.get('account').id;
+    const previous = await repository.readProfile(userId);
+    if (input.revision !== previous.revision) throw conflict();
+    let profile = previous.data;
+    if (input.displayName !== undefined) {
+      if (checkDisplayName(input.displayName) !== 'ok') throw new ApiError(422, 'invalid_name', 'Display name must contain 2 to 24 characters');
+      profile = profileReducer(profile, { type: 'rename', displayName: input.displayName });
+    }
+    if (input.course) { courseOf(input.course); profile = profileReducer(profile, { type: 'select-course', course: input.course }); }
+    if (input.goal) {
+      const course = courseOf(input.goal);
+      if (!course.index.stages.some((stage) => stage.id === input.goal!.targetStageId)) throw new ApiError(422, 'invalid_goal', 'Goal does not belong to this course');
+      profile = profileReducer(profile, { type: 'set-goal', course: input.goal, goal: input.goal });
+    }
+    if (input.onboarded !== undefined) {
+      if (input.onboarded && !profile.course) throw new ApiError(422, 'course_required', 'Choose a course before finishing onboarding');
+      profile = { ...profile, onboarded: input.onboarded };
+    }
+    const saved = await repository.updateProfile(userId, input.revision, profile);
+    if (!saved) throw conflict();
+    return c.json(saved);
+  });
+
+  app.get('/courses/:language/:course/progress', async (c) => {
+    const course = courseOf(c.req.param());
+    return c.json(describeState(course, await repository.readLearning(c.get('account').id, course)));
+  });
+  app.get('/courses/:language/:course/quests/:questId', async (c) => {
+    const course = courseOf(c.req.param());
+    const state = await repository.readLearning(c.get('account').id, course);
+    const questId = c.req.param('questId');
+    const access = findQuestAccess(computeCourseState(course.index, state.progress), questId);
+    const quest = course.index.quests.get(questId);
+    if (!quest || !access) throw new ApiError(404, 'not_found', 'Quest not found');
+    if (access.status === 'locked') throw new ApiError(403, 'lesson_locked', 'Complete earlier tasks first');
+    const { lessons, missing } = resolveQuestLessons(course.index, quest);
+    if (missing.length) throw new ApiError(503, 'content_unavailable', 'Lesson content is incomplete');
+    return c.json({ quest, revision: state.revision, lessons: lessons.map(({ id, titles, blocks, vocabIds, skill, stageId, review, questions }) =>
+      ({ id, titles, blocks, vocabIds, skill, stageId, review, questions: questions.map(publicQuestion) })) });
+  });
+  app.get('/courses/:language/:course/tests/:testId', async (c) => {
+    const course = courseOf(c.req.param());
+    const state = await repository.readLearning(c.get('account').id, course);
+    const testId = c.req.param('testId');
+    const access = findTestAccess(computeCourseState(course.index, state.progress), testId);
+    const test = course.index.tests.get(testId);
+    if (!test || !access) throw new ApiError(404, 'not_found', 'Test not found');
+    if (!access.open) throw new ApiError(403, 'test_locked', 'Complete main tasks first');
+    const { questions, missing } = resolveTestQuestions(course.index, test);
+    if (missing.length) throw new ApiError(503, 'content_unavailable', 'Test content is incomplete');
+    return c.json({ id: test.id, kind: test.kind, passRatio: test.passRatio, ...(test.exam?{exam:test.exam}:{}), revision: state.revision, questions: questions.map(publicQuestion) });
+  });
+
+  app.post('/courses/:language/:course/quests/:questId/lessons/:lessonId/submit', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, submission);
+    let result: ReturnType<typeof submitLesson> | undefined;
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
+      result = submitLesson(course, previous, c.req.param('questId'), c.req.param('lessonId'), input, currentDate());
+      return result.state;
+    });
+    if (!state) throw conflict();
+    return c.json({ answers: result!.answers, completed: result!.completed, ...describeState(course, state) });
+  });
+  app.post('/courses/:language/:course/tests/:testId/submit', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, submission);
+    let result: ReturnType<typeof submitTest> | undefined;
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
+      result = submitTest(course, previous, c.req.param('testId'), input, currentDate());
+      return result.state;
+    });
+    if (!state) throw conflict();
+    return c.json({ answers: result!.answers, score: result!.score, ...describeState(course, state) });
+  });
+  app.patch('/courses/:language/:course/vocabulary', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, vocabularyUpdate);
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
+      if (!own(previous.progress.vocab, input.vocabId)) throw new ApiError(404, 'not_found', 'Learned word not found');
+      return { ...previous, progress: progressReducer(previous.progress, { type: 'vocab-state', vocabId: input.vocabId, state: input.state }) };
+    });
+    if (!state) throw conflict();
+    return c.json(describeState(course, state));
+  });
+  app.post('/courses/:language/:course/reviews', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, reviewSubmission);
+    let result: ReturnType<typeof submitReview> | undefined;
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
+      result = submitReview(course, previous, input.vocabId, input.input, currentDate());
+      return result.state;
+    });
+    if (!state) throw conflict();
+    return c.json({ answer: result!.answer, ...describeState(course, state) });
+  });
+  app.post('/courses/:language/:course/writing', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, writingSubmission);
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
+      if (!own(previous.progress.vocab, input.vocabId)) throw new ApiError(404, 'not_found', 'Learned word not found');
+      return { ...previous, progress: progressReducer(previous.progress, { type: 'writing-practised', vocabId: input.vocabId, at: currentDate() }) };
+    });
+    if (!state) throw conflict();
+    return c.json(describeState(course, state));
+  });
+  app.patch('/courses/:language/:course/errors', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, errorDismissal);
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => ({ ...previous,
+      progress: progressReducer(previous.progress, { type: 'error-dismiss', key: input.key }),
+    }));
+    if (!state) throw conflict();
+    return c.json(describeState(course, state));
+  });
+  app.post('/courses/:language/:course/reset', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, progressReset);
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => ({ ...previous,
+      progress: progressReducer(previous.progress, { type: 'reset' }),
+    }));
+    if (!state) throw conflict();
+    return c.json(describeState(course, state));
+  });
+  return app;
+}

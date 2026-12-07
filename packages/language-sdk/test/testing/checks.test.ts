@@ -100,6 +100,15 @@ describe('checkLanguageModule', () => {
     expect(await messageOf(13, frozen(tools({ compareAnswer: () => ({ correct: 'yes' }) })))).toContain('must return { correct: boolean }');
   });
 
+  it('13: optional feedback is validated, valid feedback passes the shape check', async () => {
+    const bad = (feedback: unknown) => messageOf(13, frozen(tools({ compareAnswer: () => ({ correct: false, feedback }) as never })));
+    expect(await bad({ kind: 'shout', message: { vi: 'x' } })).toContain('feedback must be');
+    expect(await bad({ kind: 'note', message: {} })).toContain('feedback must be');
+    expect(await bad({ kind: 'note', message: { vi: '' } })).toContain('feedback must be');
+    const good = await messageOf(13, frozen(tools({ compareAnswer: () => ({ correct: false, feedback: { kind: 'note', message: { vi: 'Gần đúng.' } } }) })));
+    expect(good).not.toContain('feedback must be');
+  });
+
   it('13: always-correct compareAnswer fails', async () => {
     const message = await messageOf(13, frozen(tools({ compareAnswer: () => ({ correct: true }) })));
     expect(message).toContain('compareAnswer("hello", ["world"]) expected correct=false');

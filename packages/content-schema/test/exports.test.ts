@@ -13,7 +13,7 @@ describe('public API', () => {
   });
 
   it('exports only the content checks from the testing subpath', () => {
-    expect(Object.keys(testing).sort()).toEqual(['checkContentHygiene', 'checkCurriculum', 'checkReleaseGate']);
+    expect(Object.keys(testing).sort()).toEqual(['checkContentHygiene', 'checkCurriculum', 'checkReleaseGate', 'checkTipStandard', 'prepareReleaseGate']);
     for (const name of Object.keys(testing)) expect(api).not.toHaveProperty(name);
   });
 });

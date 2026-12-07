@@ -207,3 +207,8 @@ Các mục sau là đề xuất cần cùng người dùng làm rõ trước khi
 3. Mastery và lịch ôn: tiêu chí gợi ý giảm tần suất; người dùng có được ghi đè gợi ý hay không.
 4. Đánh giá đầu vào: bổ sung nghe, viết, nói và độ tin cậy của kết quả.
 5. Tài khoản thật, lưu tiến độ trên server và kết nối Google OAuth.
+
+## Mục tiêu cá nhân
+
+- Mỗi khóa có mục tiêu {cấp đích, phút/ngày} lưu trong hồ sơ; mặc định là cấp cuối và 30 phút/ngày. Ước tính chỉ tính trên nội dung đã soạn (nhiệm vụ chính chưa xong + Daily Test chưa đạt, 5 phút/test là giả định).
+- Khi cấp đích chưa có ngày nào được soạn, thẻ nói rõ và nêu cấp cuối cùng đã có nội dung.

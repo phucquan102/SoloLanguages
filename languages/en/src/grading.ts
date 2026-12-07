@@ -42,9 +42,12 @@ export function gradeAnswer(input: unknown, question: Question): AnswerResult {
   if (mode === undefined) return compareAnswer(input, question.acceptedAnswers);
   if (!extensionSchemas['en:answer-mode'].safeParse(mode).success || typeof input !== 'string') return result(false);
   if (mode === 'case-sensitive') {
-    const value = withoutFinalPunctuation(normalizeText(input, true));
-    return result(value.length > 0 && question.acceptedAnswers.some((answer) =>
-      withoutFinalPunctuation(normalizeText(answer, true)) === value));
+    // Only the explicit target words must keep their capitals; sentence-initial case is not assessed.
+    const targets = extensionSchemas['en:capitalised'].safeParse(question.extensions?.['en:capitalised']);
+    if (!targets.success || !compareAnswer(input, question.acceptedAnswers).correct) return result(false);
+    const expected = new Map(targets.data.map((word) => [word.toLowerCase(), word]));
+    const words = normalizeText(input, true).match(/\p{L}+/gu) ?? [];
+    return result(words.every((word) => (expected.get(word.toLowerCase()) ?? word) === word));
   }
   if (mode === 'phone') {
     const value = phoneDigits(input);

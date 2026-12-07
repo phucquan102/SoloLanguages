@@ -1,0 +1,24 @@
+{
+  "name": "@solo/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=../../.env scripts/migrate.mjs",
+    "drizzle:migrate": "drizzle-kit migrate",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "postgres": "4.1.1",
+    "@solo/core": "0.1.0"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.11"
+  }
+}

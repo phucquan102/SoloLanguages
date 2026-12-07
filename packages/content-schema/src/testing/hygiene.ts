@@ -29,6 +29,15 @@ export function checkContentHygiene(pack: unknown, options: ContentHygieneOption
       }));
     }
     const seen = new Set<string>();
+    // Large packs repeat the same field names thousands of times. Validate each locale key once per audit.
+    const localeKeys = new Map<string, boolean>();
+    const isLocaleKey = (key: string): boolean => {
+      const known = localeKeys.get(key);
+      if (known !== undefined) return known;
+      const valid = localeTagSchema.safeParse(key).success;
+      localeKeys.set(key, valid);
+      return valid;
+    };
     const visit = (value: unknown, path: ContentIssuePath, target = false, localized = false, metadata = false): void => {
       if (typeof value === 'string') {
         if (/<[a-z/][^>]*>/i.test(value)) add(path, 'HTML tags are not allowed');
@@ -60,8 +69,8 @@ export function checkContentHygiene(pack: unknown, options: ContentHygieneOption
       }
       const keys = Object.keys(object);
       // Recognize locale maps, including module-owned extension text, using SDK locale rules.
-      const localeMap = keys.length > 0 && keys.every((key) => localeTagSchema.safeParse(key).success)
-        && Object.values(object).every((child) => typeof child === 'string');
+      const localeMap = keys.length > 0 && Object.values(object).every((child) => typeof child === 'string')
+        && keys.every(isLocaleKey);
       for (const [key, child] of Object.entries(object)) {
         const inVocab = path[0] === 'vocab';
         const question = object['kind'] === 'choice' || object['kind'] === 'typed';
@@ -69,6 +78,8 @@ export function checkContentHygiene(pack: unknown, options: ContentHygieneOption
           || (inVocab && ['headword', 'collocations', 'fields'].includes(key))
           || (inVocab && path.includes('examples') && key === 'text')
           || (object['kind'] === 'example' && (key === 'text' || key === 'transcription'))
+          // Narration segments declare their own language (`lang`), so their text is not a stray native string.
+          || (key === 'text' && typeof object['lang'] === 'string' && path.includes('segments'))
           || (object['kind'] === 'mistake' && (key === 'wrong' || key === 'right'))
           || (object['kind'] === 'explanation' && key === 'pattern')
           || (question && ['prompt', 'passage', 'options', 'acceptedAnswers'].includes(key));

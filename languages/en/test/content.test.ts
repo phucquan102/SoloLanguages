@@ -40,7 +40,7 @@ describe('English content pack', () => {
     it('provides a validator for every emitted extension and emits only English-owned keys', () => {
       const keys = new Set<string>();
       walk(pack, (object) => { if (object['extensions']) Object.keys(object['extensions']).forEach((key) => keys.add(key)); });
-      expect([...keys].sort()).toEqual(['en:activity', 'en:answer-mode', 'en:category-label', 'en:icon', 'en:onboarding', 'en:test-policy']);
+      expect([...keys].sort()).toEqual(['en:activity', 'en:answer-mode', 'en:capitalised', 'en:category-label', 'en:icon', 'en:onboarding', 'en:test-policy']);
       for (const key of keys) {
         expect(Object.hasOwn(extensionValidators, key)).toBe(true);
         expect(key.startsWith('en:')).toBe(true);

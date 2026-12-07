@@ -81,6 +81,7 @@ export const textToolsSchema = z.object({
   normalize: fn<TextTools['normalize']>(),
   compareAnswer: fn<TextTools['compareAnswer']>(),
   tokenize: fn<NonNullable<TextTools['tokenize']>>().optional(),
+  readingAid: fn<NonNullable<TextTools['readingAid']>>().optional(),
 });
 
 export const speechSchema = z.object({

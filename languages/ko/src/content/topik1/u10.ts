@@ -1,0 +1,168 @@
+import type { UnitContent } from '../unit-content.ts';
+import { t10Examples, t10GrammarManifest, t10VerbForms, t10Rows } from '../manifest/topik1-t10.ts';
+import { t9Rows } from '../manifest/topik1-t9.ts';
+import { buildTopikUnit, translate as tr } from './lesson-template.ts';
+import { vocabularyPairReviews } from './vocabulary-review.ts';
+import type { AssessmentSpec, LessonSpec } from './lesson-template.ts';
+
+// Source declarations: unit, lessons, practice, assessments, days, tests, quests.
+const lunch='식당 메뉴판\n비빔밥 팔천 원 / 국수 오천 원 / 만두 육천 원\n홍차 사천 원 / 두유 삼천 원';
+const routine='민수 씨\n오전 여섯 시: 일어나요\n오전 일곱 시: 아침밥을 먹어요\n오전 아홉 시부터 오후 다섯 시까지: 회사에서 일해요\n밤 열 시: 자요';
+const weekend='지은 씨\n토요일 오전: 빨래해요\n토요일 오후: 공원에서 산책해요\n일요일 오전: 독서해요\n일요일 오후: 집에서 쉬어요';
+const hours='가게 영업시간\n월요일부터 금요일까지: 오전 아홉 시부터 오후 일곱 시까지\n토요일: 오전 열 시부터 오후 네 시까지\n일요일: 오전 열한 시부터 오후 세 시까지';
+const models=(slugs:readonly string[])=>({caption:'Dạng từ điển và dạng lịch sự dùng trong bài',columns:['Từ điển','Dạng lịch sự'],rows:t10VerbForms.filter(v=>slugs.includes(v.lemma)).map(v=>[v.lemma,v.polite])});
+const pairReviews=(ids:readonly string[],keys:readonly [number,number])=>vocabularyPairReviews([...t9Rows,...t10Rows],ids,keys);
+const reviews={
+ morning:pairReviews(['gochu','maepda','mat','inbun','geureut','jeopsi','guk','banchan','jjigae','sutgarak','jeotgarak','naepkin'],[2,0]),
+ home:pairReviews(['inbun','geureut','jeopsi','guk','banchan','jjigae','sutgarak','jeotgarak','naepkin','mulkeop','apjeopsi','gochu'],[1,2]),
+ sequence:pairReviews(['mulkeop','apjeopsi','ireonada','jada','ssitda','sesuhada','yangchihada','syawohada','cheongsohada','ppallaehada','yorihada','seolgeojihada'],[2,0]),
+ 'time-range':pairReviews(['ireonada','jada','ssitda','sesuhada','yangchihada','syawohada','cheongsohada','ppallaehada','yorihada','seolgeojihada','swida','sanchaekhada'],[0,1]),
+ frequency:pairReviews(['swida','sanchaekhada','chulgeunhada','toegeunhada','junbihada','achimbap','jeomsimbap','jeonyeokbap','sueopsigan','jeomsimsigan','yeongeopsigan','hyusik'],[1,2]),
+ bathroom:pairReviews(['chulgeunhada','toegeunhada','junbihada','achimbap','jeomsimbap','jeonyeokbap','sueopsigan','jeomsimsigan','yeongeopsigan','hyusik','ilgwa','haru'],[0,1]),
+ leisure:pairReviews(['ilgwa','haru','jaju','gakkeum','hangsang','botong','iljjik','neutge','chitsol','chiyak','sugeon','semyeondae'],[1,2]),
+ 'my-day':pairReviews(['syampu','bit','meori','chitsol','chiyak','sugeon','semyeondae','gamda','yangchihada','syawohada','swida','sanchaekhada'],[2,0]),
+};
+const specs: readonly LessonSpec[] = [
+ {
+  slug:'morning',title:'Thức dậy, tắm rửa và đi ngủ',en:'Morning and sleep',skill:'vocabulary',
+  goal:'Nói giờ thức dậy, giờ ngủ và gọi tên các việc vệ sinh buổi sáng.',
+  rule:'Giữ giờ và tiểu từ 에 trước động từ: 일곱 시에 일어나요. 일어나다 → 일어나요; 자다 → 자요; 씻다 → 씻어요. Các động từ kết thúc bằng 하다 trong bài dùng 해요. Một câu hoàn chỉnh kết thúc bằng dạng lịch sự, không dùng nguyên dạng từ điển.',
+  lecture:'Một lịch sinh hoạt bắt đầu bằng việc thức dậy và kết thúc bằng giấc ngủ. Bạn đã biết nói giờ và đặt tiểu từ thời gian. Bây giờ hãy thêm hành động ở cuối câu. Trong tiếng Hàn, việc rửa mặt, đánh răng và tắm vòi sen có các động từ riêng. Từ chỉ tắm rửa nói chung rộng nghĩa hơn từ chỉ tắm vòi sen. Khi đọc bảng, đừng bỏ mất phần đầu của động từ thức dậy. Hãy nghe một câu, nhắc lại cả mốc giờ lẫn hành động rồi tự đổi sang một giờ khác. Chưa cần nối hai hành động trong một câu; ở bài này mỗi câu chỉ nói một việc.',
+  table:models(['일어나다','자다','씻다','세수하다','양치하다','샤워하다']),examples:t10Examples.morning,
+  chat:[['몇 시에 일어나요?','Bạn dậy lúc mấy giờ?'],['여섯 시에 일어나요','Tôi dậy lúc sáu giờ.']],
+  mistakes:[['일곱 시 일어나요','일곱 시에 일어나요','Mẫu đang luyện cần 에 để chỉ thời điểm của hành động; đặt ngay sau 시.'],['저는 자다','저는 자요','자다 là dạng từ điển; câu lịch sự trong bài dùng 자요, giữ nguyên nghĩa ngủ.']],
+  choices:[['Động từ nào chuyên chỉ việc đánh răng?',['씻다','양치하다','샤워하다'],1,'양치하다 là đánh răng; 세수하다 là rửa mặt.'],['일어나다 và 자다 lần lượt nghĩa là gì?',['đi ngủ và rửa mặt','rửa mặt và thức dậy','thức dậy và đi ngủ'],2,'일어나다 là thức dậy trong lịch buổi sáng; 자다 là ngủ.'],['Chọn câu lịch sự “tôi ngủ lúc chín giờ”.',['저는 아홉 시에 자요','저는 아홉 시에 씻어요','저는 열 시에 자요'],0,'Giữ chủ đề tôi, giờ chín và động từ ngủ.'],['세수해요 và 샤워해요 khác nhau thế nào?',['đánh răng và ngủ','rửa mặt và tắm vòi sen','thức dậy và nghỉ'],1,'Hai động từ có phạm vi khác nhau.']],
+  types:[[tr('Tôi dậy lúc tám giờ. Giữ chủ đề tôi.'),'저는 여덟 시에 일어나요','에 chỉ giờ thức dậy.'],[tr('Tôi tắm vòi sen vào buổi sáng. Giữ chủ đề tôi.'),'저는 아침에 샤워해요','샤워하다 chuyển thành 샤워해요.'],[tr('Tôi rửa mặt bây giờ. Giữ chủ đề tôi.'),'저는 지금 세수해요','Giữ 지금 trước động từ.'],[tr('Tôi đánh răng vào buổi tối. Giữ chủ đề tôi.'),'저는 저녁에 양치해요','Dùng 양치해요 cho việc đánh răng.']],
+  review:reviews['morning'],
+ },
+ {
+  slug:'home',title:'Việc nhà và nghỉ ngơi',en:'Housework and rest',skill:'vocabulary',goal:'Kể việc mình làm ở nhà hoặc công viên bằng động từ lịch sự.',
+  rule:'Nơi diễn ra việc làm dùng 에서: 집에서 청소해요; 공원에서 산책해요. 청소하다, 빨래하다, 요리하다, 설거지하다, 산책하다 chuyển 하다 thành 해요. 쉬다 → 쉬어요. Nơi đang có một đồ vật vẫn dùng 에 với 있어요, không thay bằng 에서.',
+  lecture:'Những hoạt động trong nhà dùng cùng cấu trúc nơi chốn bạn đã học. Hãy tưởng tượng một ngày cuối tuần: bạn dọn dẹp, giặt quần áo, nấu ăn hoặc nghỉ ngơi. Nấu ăn và rửa bát là hai việc khác nhau, vì vậy cần giữ đúng động từ khi nghe. Một số từ dài kết thúc bằng phần làm; phần này đổi sang dạng lịch sự giống nhau. Riêng động từ nghỉ ngơi không có phần đó, hãy đọc theo bảng. Khi tự viết, nêu nơi chốn rồi đặt hành động cuối câu. Bạn có thể bỏ chủ đề nếu ngữ cảnh đã rõ, nhưng bài yêu cầu giữ chủ đề thì cần viết đủ.',
+  table:models(['청소하다','빨래하다','요리하다','설거지하다','쉬다','산책하다']),examples:t10Examples.home,
+  chat:[['주말에 집에서 뭐 해요?','Cuối tuần bạn làm gì ở nhà?'],['집에서 청소해요','Tôi dọn dẹp ở nhà.']],
+  mistakes:[['집에 청소해요','집에서 청소해요','Hành động dọn dẹp diễn ra ở nhà nên mẫu này cần 에서, khác với vị trí tồn tại.'],['공원에서 산책하다','공원에서 산책해요','Trong câu nói lịch sự, đổi phần 하다 thành 해요 thay vì để dạng từ điển.']],
+  choices:[['빨래해요 là làm gì?',['giặt quần áo','rửa bát','đi dạo'],0,'빨래하다 là giặt quần áo.'],['Tôi rửa bát ở nhà. Chọn đúng động từ và tiểu từ.',['집에서 청소해요','집에서 산책해요','집에서 설거지해요'],2,'설거지하다 là rửa bát; nơi làm việc dùng 에서.'],['Từ nào là “nghỉ ngơi”?',['씻다','쉬다','자다'],1,'쉬다 là nghỉ, khác với 씻다 là rửa.'],['Chọn câu “tôi đi dạo ở công viên”.',['저는 공원에서 산책해요','저는 공원에서 청소해요','저는 집에서 요리해요'],0,'Công viên là nơi diễn ra hành động đi dạo.']],
+  types:[[tr('Tôi giặt quần áo vào thứ bảy. Giữ chủ đề tôi.'),'저는 토요일에 빨래해요','Mốc thứ bảy đi với 에.'],[tr('Tôi nấu ăn ở nhà vào chủ nhật. Giữ chủ đề tôi, đặt chủ nhật trước nơi chốn.'),'저는 일요일에 집에서 요리해요','Mốc thời gian rồi đến nơi hành động.'],[tr('Bạn tôi nghỉ ở nhà.'),'친구는 집에서 쉬어요','쉬다 có dạng lịch sự 쉬어요.'],[tr('Tôi rửa bát vào buổi tối. Giữ chủ đề tôi.'),'저는 저녁에 설거지해요','Dùng đúng động từ rửa bát.']],
+  review:reviews['home'],
+ },
+ {
+  slug:'sequence',title:'Nối hành động bằng 고',en:'Connecting routine actions',skill:'grammar',goal:'Nối hai hành động bằng gốc động từ và 고, giữ đúng trình tự đề yêu cầu.',
+  rule:'Bỏ 다 ở dạng từ điển rồi thêm 고: 먹다 → 먹고; 퇴근하다 → 퇴근하고. Động từ cuối câu mang đuôi lịch sự. 고 có thể liệt kê việc làm hoặc diễn tả trình tự theo ngữ cảnh; không phải câu nào có 고 cũng khẳng định quan hệ nguyên nhân. Bài này ghi rõ việc nào được kể trước.',
+  lecture:'Trong bài mong muốn, bạn đã gặp phần nối sau gốc động từ. Hôm nay phần nối đó liên kết hai hành động hoàn chỉnh. Hãy lấy dạng từ điển, bỏ đuôi từ điển rồi nối; không gắn phần nối sau một câu đã có đuôi lịch sự. Chỉ động từ cuối cùng cần kết thúc câu. Với một lịch sinh hoạt, thứ tự kể thường theo các việc làm trong ngày. Tuy vậy, phần nối này cũng dùng để liệt kê những việc độc lập. Vì thế hãy đọc ngữ cảnh và yêu cầu thứ tự của từng bài, đừng tự suy ra rằng mọi ví dụ đều nói nguyên nhân hay bắt buộc việc đầu hoàn tất trước.',
+  table:{caption:'Nối từ gốc, không nối sau dạng lịch sự',columns:['Từ điển','Dạng nối'],rows:[['먹다','먹고'],['준비하다','준비하고'],['퇴근하다','퇴근하고'],['쉬다','쉬고']]},examples:t10Examples.sequence,
+  chat:[['아침에 뭐 해요?','Buổi sáng bạn làm gì?'],['아침밥을 먹고 출근해요','Tôi ăn sáng rồi đi làm.']],
+  mistakes:[['아침밥을 먹어요고 출근해요','아침밥을 먹고 출근해요','Gắn 고 trực tiếp sau gốc 먹, không gắn sau 먹어요; giữ đuôi lịch sự ở cuối câu.'],['퇴근고 쉬어요','퇴근하고 쉬어요','Động từ là 퇴근하다 nên gốc là 퇴근하; cần giữ 하 khi thêm 고.']],
+  choices:[['Chọn câu kể ăn tối rồi nghỉ, theo đúng thứ tự.',['쉬고 저녁밥을 먹어요','저녁밥을 먹고 쉬어요','저녁밥을 먹어요고 쉬어요'],1,'Hành động ăn tối đứng trước 쉬어요 trong lịch được yêu cầu.'],['Dạng nối đúng của 준비하다 là gì?',['준비해요고','준비고','준비하고'],2,'Bỏ 다, giữ gốc 준비하 rồi thêm 고.'],['출근해요 và 퇴근해요 khác nhau thế nào?',['đi làm và tan làm','ngủ và thức dậy','đi dạo và nấu ăn'],0,'Một từ chỉ đi tới nơi làm việc, từ kia chỉ rời nơi làm việc.'],['Trong ba tên 아침밥, 점심밥, 저녁밥, từ thứ hai chỉ bữa nào?',['bữa sáng','bữa trưa','bữa tối'],1,'점심밥 là cơm trưa.']],
+  types:[[tr('Tôi ăn sáng rồi đi làm. Giữ chủ đề tôi, kể theo thứ tự đó.'),'저는 아침밥을 먹고 출근해요','먹고 nối với 출근해요.'],[tr('Tôi tan làm rồi tắm vòi sen. Giữ chủ đề tôi, kể theo thứ tự đó.'),'저는 퇴근하고 샤워해요','퇴근하다 có dạng nối 퇴근하고.'],[tr('Tôi chuẩn bị rồi đến trường. Giữ chủ đề tôi.'),'저는 준비하고 학교에 가요','Giữ địa điểm đích với 에.'],[tr('Tôi ăn trưa rồi đi dạo. Giữ chủ đề tôi.'),'저는 점심밥을 먹고 산책해요','Hành động cuối câu dùng dạng lịch sự.']],
+  review:reviews['sequence'],
+ },
+ {
+  slug:'time-range',title:'Từ mấy giờ đến mấy giờ?',en:'Time ranges',skill:'grammar',goal:'Đọc giờ học và giờ mở cửa; viết điểm bắt đầu với 부터 và điểm cuối với 까지.',
+  rule:'Gắn 부터 ngay sau mốc bắt đầu, 까지 ngay sau mốc cuối: 아홉 시부터 다섯 시까지 일해요. Đặt khoảng thời gian trước hành động. Khi kết câu bằng “là”, dùng 까지예요. Bài này tập trung phạm vi thời gian; không khẳng định 부터 chỉ có duy nhất cách dùng với thời gian.',
+  lecture:'Một giờ riêng lẻ chỉ cho biết lúc hành động diễn ra. Khi muốn nói cả khoảng làm việc hay giờ mở cửa, bạn cần hai đầu mốc. Đầu mốc thứ nhất là điểm bắt đầu, đầu thứ hai là điểm kết thúc. Phần tiểu từ viết liền ngay sau từ chỉ giờ, còn số giờ và đơn vị giờ vẫn tách nhau. Khi bảng có cả buổi sáng và buổi chiều, phải giữ hai nhãn đó để tránh đổi nghĩa. Trong bài đọc, đừng chỉ tìm con số quen: hãy kiểm tra đúng ngày và đúng dòng. Câu trả lời về giờ hoạt động có thể kết thúc bằng đuôi là, còn câu nói mình làm gì thì giữ động từ hành động ở cuối.',
+  examples:t10Examples['time-range'],chat:[['몇 시부터 몇 시까지 일해요?','Bạn làm từ mấy giờ đến mấy giờ?'],['아홉 시부터 여섯 시까지 일해요','Tôi làm từ chín giờ đến sáu giờ.']],
+  mistakes:[['아홉 시까지 다섯 시부터 일해요','아홉 시부터 다섯 시까지 일해요','Mẫu đang nói bắt đầu chín giờ, kết thúc năm giờ nên phải đặt đúng tiểu từ ở hai đầu.'],['점심시간은 열두 시부터 한 시까지이에요','점심시간은 열두 시부터 한 시까지예요','까지 kết thúc bằng nguyên âm, phần đuôi là dùng 예요; không thêm 이에요.']],
+  choices:[['점심시간은 열두 시부터 한 시까지예요 nói khoảng nào?',['từ 1 giờ đến 12 giờ','chỉ lúc 12 giờ, không nêu phạm vi','từ 12 giờ đến 1 giờ'],2,'부터 chỉ đầu khoảng, 까지 chỉ cuối khoảng.'],['Giờ mở cửa kinh doanh là mục nào?',['영업시간','점심시간','수업 시간'],0,'영업시간 chỉ thời gian cơ sở kinh doanh hoạt động.'],['Chọn cặp từ chỉ “sự nghỉ ngơi / một ngày”, theo thứ tự đó.',['일과 / 휴식','휴식 / 하루','하루 / 일과'],1,'휴식 là nghỉ ngơi; 하루 là một ngày.'],['Trong các từ 하루, 일과, 휴식, hai từ đầu lần lượt có nghĩa gì?',['giờ mở cửa và kỳ nghỉ','lịch trình và thời gian nghỉ','một ngày và sinh hoạt trong ngày'],2,'하루 là một ngày; 일과 là các việc trong ngày.']],
+  types:[[tr('Tôi làm ở công ty từ chín giờ đến bốn giờ. Giữ chủ đề tôi, đặt khoảng giờ trước nơi chốn.'),'저는 아홉 시부터 네 시까지 회사에서 일해요','Giữ điểm bắt đầu, điểm cuối và nơi làm việc.'],[tr('Giờ học là từ mười giờ đến mười hai giờ. Nêu giờ học làm chủ đề.'),'수업 시간은 열 시부터 열두 시까지예요','Số giờ dùng số thuần Hàn.'],[tr('Tôi nghỉ từ một giờ đến hai giờ. Giữ chủ đề tôi.'),'저는 한 시부터 두 시까지 쉬어요','Giữ cả hai mốc và động từ nghỉ.'],[tr('Theo bảng, thứ bảy cửa hàng mở từ mấy giờ đến mấy giờ? Viết khoảng giờ đầy đủ buổi và đuôi “là”.'),'오전 열 시부터 오후 네 시까지예요','Đọc đúng dòng 토요일.',undefined,hours]],
+  review:reviews['time-range'],
+ },
+ {
+  slug:'frequency',title:'Thường xuyên hay thỉnh thoảng?',en:'Frequency and timing',skill:'grammar',goal:'Phân biệt tần suất với giờ giấc, dùng 자주, 가끔, 항상, 보통, 일찍 và 늦게.',
+  rule:'자주 = thường xuyên; 가끔 = thỉnh thoảng; 항상 = luôn; 보통 = thường, thông thường. Đây không phải các tỷ lệ phần trăm cố định. 일찍 và 늦게 nói sớm/muộn so với mốc hoặc thói quen, không nói số lần. Trong mẫu của bài, đặt các từ này trước động từ, sau chủ đề và nơi chốn nếu có.',
+  lecture:'Một lịch không chỉ có giờ mà còn có mức độ lặp lại. Có việc bạn làm mỗi ngày, có việc chỉ thỉnh thoảng. Các từ thường xuyên và thỉnh thoảng thể hiện cách người nói nhìn tần suất, không phải một công thức phần trăm cố định. Từ luôn mang ý khái quát mạnh hơn. Từ thường dùng để nói một thói quen điển hình có thể có ngoại lệ. Hai từ sớm và muộn lại thuộc giờ giấc, không thuộc số lần. Khi đọc một câu, hãy tự hỏi nó đang trả lời lúc nào hay thường đến mức nào. Giữ từ chỉ tần suất khi dịch, vì bỏ nó có thể làm câu khẳng định một điều khác.',
+  examples:t10Examples.frequency,chat:[['자주 산책해요?','Bạn có thường đi dạo không?'],['네, 자주 산책해요','Có, tôi thường đi dạo.']],
+  mistakes:[['가끔 자주 산책해요','가끔 산책해요','Nếu muốn nói thỉnh thoảng đi dạo, chọn đúng một từ tần suất phù hợp trong mẫu đơn giản này.'],['저는 항상 자다','저는 항상 자요','Từ chỉ tần suất không thay cho đuôi câu; động từ cuối vẫn cần dạng lịch sự.']],
+  choices:[['Chọn nghĩa của 가끔.',['thỉnh thoảng','luôn luôn','thường xuyên'],0,'가끔 ít đều đặn hơn 자주 trong cách nói thông thường.'],['Từ nào nói muộn, không nói tần suất?',['항상','늦게','자주'],1,'늦게 mô tả muộn về thời điểm.'],['Chọn câu “tôi thường nghỉ ở nhà”, dùng 보통.',['저는 집에서 가끔 쉬어요','저는 집에서 항상 쉬어요','저는 집에서 보통 쉬어요'],2,'Giữ đúng 보통 thay vì thay bằng tần suất khác.'],['항상 일찍 자요 nghĩa là gì?',['luôn ngủ sớm','thỉnh thoảng ngủ muộn','thường dậy sớm'],0,'항상 nói luôn; 일찍 nói sớm; 자요 là ngủ.']],
+  types:[[tr('Tôi thường xuyên nấu ăn ở nhà. Giữ chủ đề tôi, nơi chốn rồi đến từ tần suất.'),'저는 집에서 자주 요리해요','Nơi chốn trước 자주 trong mẫu được yêu cầu.'],[tr('Tôi thỉnh thoảng giặt quần áo vào chủ nhật. Giữ chủ đề tôi, thứ rồi đến tần suất.'),'저는 일요일에 가끔 빨래해요','Giữ 가끔, không đổi thành luôn.'],[tr('Tôi luôn dậy sớm. Giữ chủ đề tôi.'),'저는 항상 일찍 일어나요','항상 chỉ tần suất; 일찍 chỉ sớm.'],[tr('Tôi thường đi ngủ muộn. Dùng 보통, giữ chủ đề tôi.'),'저는 보통 늦게 자요','보통 không đồng nghĩa tuyệt đối với 항상.']],
+  review:reviews['frequency'],
+ },
+ {
+  slug:'bathroom',title:'Đồ dùng vệ sinh',en:'Bathroom essentials',skill:'vocabulary',goal:'Nhận diện đồ vệ sinh và kết hợp với các hành động đã học.',
+  rule:'칫솔 là bàn chải; 치약 là kem đánh răng; 수건 là khăn; 세면대 là chậu rửa; 샴푸 là dầu gội; 빗 là lược; 감다 → 감아요 là gội đầu; 머리 có thể chỉ đầu hoặc tóc theo ngữ cảnh. 머리를 감아요 là gội đầu. Dùng 을/를 cho thứ được rửa, dùng 에 cho vị trí có một đồ vật.',
+  lecture:'Những đồ dùng quen thuộc giúp bạn nhớ động từ bằng tình huống thật. Hãy nhìn quanh nơi rửa mặt và gọi tên từng đồ. Bàn chải khác với kem đánh răng; dầu gội khác với lược. Một danh từ có thể nói về đầu hoặc tóc tùy câu đi cùng. Khi nói gội đầu, hãy dùng động từ chuyên chỉ việc gội thay cho từ rửa nói chung. Trong cả cụm, danh từ tóc là tân ngữ nên cần tiểu từ phù hợp. Nếu câu chỉ nói chiếc khăn ở đâu, dùng cấu trúc vị trí đã học. Hãy nghe cả danh từ và tiểu từ rồi mới chọn đáp án. Sau đó tự viết một câu nêu vị trí và một câu nêu việc làm với các từ vừa học.',
+  examples:t10Examples.bathroom,chat:[['수건은 어디에 있어요?','Khăn ở đâu?'],['세면대에 있어요','Ở chậu rửa mặt.']],
+  mistakes:[['머리에 감아요','머리를 감아요','머리 là đối tượng được rửa trong câu gội đầu, vì vậy dùng tiểu từ tân ngữ 를.'],['수건은 세면대에서 있어요','수건은 세면대에 있어요','Câu nói vị trí của khăn dùng 에 với 있어요, không dùng nơi hành động 에서.']],
+  choices:[['Bạn cần kem đánh răng. Chọn đúng danh từ.',['칫솔','샴푸','치약'],2,'치약 là kem đánh răng, không phải bàn chải hay dầu gội.'],['빗 và 샴푸 lần lượt là gì?',['lược và dầu gội','khăn và chậu rửa','dầu gội và bàn chải'],0,'Giữ đúng thứ tự của hai đồ dùng.'],['Chọn câu nói khăn ở chậu rửa mặt.',['수건은 세면대에서 씻어요','수건은 세면대에 있어요','치약은 세면대에 없어요'],1,'Câu về vị trí dùng 에 있어요.'],['머리를 감아요 trong tình huống vệ sinh nghĩa là gì?',['đánh răng','ngủ','gội đầu'],2,'머리 với 감다 ở đây là gội đầu.']],
+  types:[[tr('Tôi có bàn chải và kem đánh răng. Giữ chủ đề tôi, dùng từ nối danh từ gồm hai âm tiết và thứ tự đó.'),'저는 칫솔하고 치약이 있어요','Dùng 하고 để nối hai đồ.'],[tr('Khăn này ở chậu rửa mặt. Nêu khăn làm chủ đề.'),'이 수건은 세면대에 있어요','Vị trí dùng 에.'],[tr('Tôi gội đầu vào buổi sáng. Giữ chủ đề tôi, dùng động từ gội đầu vừa học.'),'저는 아침에 머리를 감아요','Tóc là tân ngữ; động từ gội đầu có dạng 감아요.'],[tr('Tôi không có lược. Giữ chủ đề tôi.'),'저는 빗이 없어요','빗 có patchim nên chủ ngữ dùng 이.']],
+  review:reviews['bathroom'],
+ },
+ {
+  slug:'leisure',title:'Lúc rảnh và sở thích',en:'Leisure habits',skill:'grammar',goal:'Nói sở thích và kể hoạt động lúc rảnh với tần suất đã học.',
+  rule:'취미는 N이에요/예요 giới thiệu tên sở thích: 제 취미는 게임이에요. 독서하다 → 독서해요 là đọc sách. 인터넷에서 뉴스를 봐요 nói việc xem tin tức trên Internet. 휴가 là kỳ nghỉ phép, khác với khoảng nghỉ ngắn 휴식. Kết hợp từ tần suất với động từ cuối câu lịch sự.',
+  lecture:'Lịch sinh hoạt còn có những việc bạn thích làm lúc rảnh. Hôm nay bạn giới thiệu một sở thích bằng danh từ và kể một thói quen bằng động từ. Đây là hai khung câu khác nhau, nên hãy chọn trước mình đang gọi tên sở thích hay đang nói một việc làm. Đọc sách và xem tin tức không nhất thiết là cùng một hoạt động. Nơi xem tin có thể là trên Internet; câu đó vẫn dùng tiểu từ chỉ nơi hành động. Kỳ nghỉ phép dài hơn một khoảng nghỉ giữa buổi, vì vậy đừng đổi hai từ cho nhau. Khi tự viết, giữ đúng một từ tần suất phù hợp rồi nói hoạt động cụ thể.',
+  examples:t10Examples.leisure,chat:[['취미가 뭐예요?','Sở thích của bạn là gì?'],['제 취미는 게임이에요','Sở thích của tôi là chơi trò chơi.']],
+  mistakes:[['저는 인터넷에 뉴스를 봐요','저는 인터넷에서 뉴스를 봐요','Mẫu xem tin tức trên Internet dùng 에서 để nêu môi trường diễn ra việc xem.'],['저는 독서하다','저는 독서해요','Khi kể hoạt động trong câu lịch sự, dùng 독서해요 thay vì dạng từ điển độc lập.']],
+  choices:[['휴가 là gì?',['kỳ nghỉ phép','thời gian trong ngày','một bữa cơm'],0,'휴가 là kỳ nghỉ phép, không phải động từ nghỉ.'],['Chọn câu “tôi thường xuyên đọc sách”, giữ chủ đề tôi.',['저는 가끔 독서해요','저는 자주 독서해요','저는 뉴스를 봐요'],1,'Giữ 자주 và động từ độc서해요.'],['제 취미는 게임이에요 nói về điều gì?',['giờ tan làm','địa điểm nghỉ','sở thích'],2,'취미 chỉ sở thích.'],['Từ nào chỉ tin tức?',['뉴스','인터넷','게임'],0,'뉴스 là tin tức; 인터넷 là môi trường truy cập.']],
+  types:[[tr('Tôi thường xuyên xem tin tức trên Internet. Giữ chủ đề tôi, nơi chốn trước tần suất.'),'저는 인터넷에서 자주 뉴스를 봐요','Giữ tên hoạt động và nơi xem.'],[tr('Tôi thỉnh thoảng đọc sách ở nhà. Giữ chủ đề tôi, nơi chốn trước tần suất.'),'저는 집에서 가끔 독서해요','독서하다 chuyển sang 독서해요.'],[tr('Trong kỳ nghỉ phép tôi nghỉ ở nhà. Giữ chủ đề tôi, thời gian trước nơi chốn.'),'저는 휴가에 집에서 쉬어요','휴가 đi với 에 để nêu khoảng nghỉ.'],[tr('Sở thích của bạn tôi là trò chơi. Giữ “sở thích của bạn tôi” làm chủ đề.'),'친구의 취미는 게임이에요','Sở hữu dùng 의 và danh từ 게임 đi với 이에요.']],
+  review:reviews['leisure'],
+ },
+ {
+  slug:'my-day',title:'Đọc và kể lịch sinh hoạt',en:'Reading a daily routine',skill:'reading',goal:'Đọc lịch ngày và cuối tuần, tìm đúng người, giờ và hành động rồi viết câu ngắn.',
+  rule:'Đọc tiêu đề tên người trước, rồi tìm đúng dòng thời gian và động từ. 생활 습관 là thói quen sinh hoạt; 계획표 là bảng kế hoạch, 일정표 là bảng lịch trình. 일기 là nhật ký; 알람 là chuông hoặc đồng hồ báo thức; 침대 là giường. Dùng các mẫu giờ, phạm vi, tần suất và 고 đã học, không tự thêm quá khứ.',
+  lecture:'Bài cuối ghép các mảnh kiến thức thành một lịch dễ đọc. Trước hết nhìn người được nhắc đến, sau đó xác định ngày hoặc buổi, cuối cùng tìm hành động. Có câu hỏi cần cả khoảng giờ, có câu chỉ hỏi mốc bắt đầu hoặc kết thúc. Hai loại đó cần cách trả lời khác nhau. Trong cuộc sống, bạn có thể dùng bảng kế hoạch, lịch trình và nhật ký để theo dõi thói quen. Nhật ký là thứ mình viết lại, còn bảng kế hoạch thường giúp sắp xếp việc làm. Khi trả lời câu đọc hiểu, lấy đúng thông tin trên bảng thay vì đoán theo lịch của chính mình. Đọc xong hãy kể ba việc trong ngày của bạn bằng những mẫu đã học.',
+  examples:t10Examples['my-day'],chat:[['일기는 언제 써요?','Bạn viết nhật ký khi nào?'],['저녁에 일기를 써요','Tôi viết nhật ký buổi tối.']],
+  mistakes:[['침대에서 알람이 있어요','침대에 알람이 있어요','Câu đang nêu vị trí của đồ vật, không nêu nơi hành động nên dùng 에.'],['일기를 써요고 자요','일기를 쓰고 자요','Khi nối bằng 고, trở lại gốc 쓰 của 쓰다; không ghép sau đuôi lịch sự 써요.']],
+  choices:[['Trong việc xây dựng 생활 습관, 계획표 và 일정표 giúp bạn làm gì?',['gội đầu','sắp xếp kế hoạch và lịch trình','đếm đồ dùng vệ sinh'],1,'Hai loại bảng giúp theo dõi việc và thời gian.'],['Chọn câu nói viết nhật ký mỗi ngày.',['매일 일기를 읽어요','침대에 알람이 있어요','매일 일기를 써요'],2,'Giữ tần suất 매일 và động từ viết.'],['생활 습관 là gì?',['thói quen sinh hoạt','bảng giá thức ăn','giờ học'],0,'Cụm này nói về các nếp sinh hoạt.'],['침대 và 알람 lần lượt là gì?',['khăn và chuông báo','giường và báo thức','lịch trình và giường'],1,'Giữ đúng thứ tự của hai danh từ.']],
+  types:[[tr('Tôi viết nhật ký rồi đi ngủ. Giữ chủ đề tôi, kể đúng thứ tự.'),'저는 일기를 쓰고 자요','쓰다 → 쓰고, kết câu bằng 자요.'],[tr('Theo lịch, Minsu dậy lúc mấy giờ? Viết buổi, giờ và đuôi “là”.'),'오전 여섯 시예요','Đọc dòng có 일어나요.',undefined,routine],[tr('Theo lịch cuối tuần, Jieun làm gì sáng chủ nhật? Viết đủ tên và hậu tố lịch sự làm chủ đề, rồi buổi và hành động.'),'지은 씨는 일요일 오전에 독서해요','Lấy đúng dòng 일요일 오전.',undefined,weekend],[tr('Tôi có bảng kế hoạch và bảng lịch trình. Giữ chủ đề tôi, dùng từ nối danh từ gồm hai âm tiết và thứ tự đó.'),'저는 계획표하고 일정표가 있어요','Nối hai bảng với 하고.']],
+  review:reviews['my-day'],
+ },
+];
+const assessment: readonly AssessmentSpec[] = [
+ [37,'lesson-a',[tr('Tôi dậy lúc năm giờ. Giữ chủ đề tôi.'),'저는 다섯 시에 일어나요','Dùng 에 cho giờ thức dậy.']],
+ [37,'lesson-a',[tr('Bạn tôi ngủ lúc chín giờ.'),'친구는 아홉 시에 자요','Giữ chủ đề bạn và giờ chín.']],
+ [37,'lesson-a',['Chọn câu “tôi rửa mặt buổi tối”, giữ chủ đề tôi.',['저는 저녁에 세수해요','저는 저녁에 양치해요','저는 아침에 세수해요'],0,'Đúng thời điểm buổi tối và đúng hành động rửa mặt.']],
+ [37,'lesson-a',['Lịch ghi 샤워해요. Người đó làm gì?',['đánh răng sau bữa ăn','tắm dưới vòi sen','rửa bát trong bếp'],1,'샤워하다 chỉ tắm vòi sen.']],
+ [37,'lesson-b',[tr('Tôi dọn dẹp vào chủ nhật. Giữ chủ đề tôi.'),'저는 일요일에 청소해요','Giữ động từ dọn dẹp và mốc chủ nhật.']],
+ [37,'lesson-b',[tr('Bạn tôi rửa bát ở nhà.'),'친구는 집에서 설거지해요','Nơi rửa bát dùng 에서.']],
+ [37,'lesson-b',['Chọn câu nói tôi nghỉ ở nhà vào thứ bảy, giữ chủ đề và thứ tự thời gian trước nơi chốn.',['저는 토요일에 집에서 요리해요','저는 일요일에 집에서 쉬어요','저는 토요일에 집에서 쉬어요'],2,'Giữ thứ bảy và hành động nghỉ.']],
+ [37,'review',['Ôn T9: '+tr('Tôi muốn ăn canh kim chi ở nhà hôm nay. Giữ chủ đề tôi, thời gian trước nơi chốn.'),'저는 오늘 집에서 김치찌개를 먹고 싶어요','Ôn mong muốn với động từ ăn.']],
+ [37,'review',['Ôn T9: '+tr('Món mì sợi này không ngon. Nêu món làm chủ đề.'),'이 국수는 맛없어요','Giữ nhận xét không ngon.']],
+ [37,'review',['Ôn T9: '+tr('Tôi không uống trà đen ở nhà. Giữ chủ đề tôi, dùng phủ định dài.'),'저는 집에서 홍차를 마시지 않아요','Đặt 지 sau gốc động từ uống.']],
+ [38,'lesson-a',[tr('Tôi tan làm rồi đi dạo. Giữ chủ đề tôi, kể đúng thứ tự.'),'저는 퇴근하고 산책해요','Nối gốc 퇴근하 với 고.']],
+ [38,'lesson-a',[tr('Tôi ăn trưa rồi đi làm. Giữ chủ đề tôi.'),'저는 점심밥을 먹고 출근해요','Giữ đúng bữa trưa rồi đến việc đi làm.']],
+ [38,'lesson-a',['Chọn câu kể “tôi chuẩn bị rồi ăn sáng”, có chủ đề tôi.',['저는 아침밥을 먹고 준비해요','저는 준비하고 아침밥을 먹어요','저는 준비하고 저녁밥을 먹어요'],1,'Không đảo trình tự của đề.']],
+ [38,'lesson-a',['Lịch ghi 퇴근하고 저녁밥을 먹어요. Hoạt động được kể sau là gì?',['chuẩn bị đi làm','ăn cơm trưa','ăn cơm tối'],2,'Đọc hành động đứng sau phần nối.']],
+ [38,'lesson-b',[tr('Tôi học từ mười giờ đến mười hai giờ. Giữ chủ đề tôi.'),'저는 열 시부터 열두 시까지 공부해요','Dùng 부터 ở đầu, 까지 ở cuối khoảng.']],
+ [38,'lesson-b',[tr('Giờ nghỉ trưa là từ mười hai giờ đến hai giờ. Nêu giờ nghỉ trưa làm chủ đề.'),'점심시간은 열두 시부터 두 시까지예요','Giữ danh từ giờ nghỉ trưa và đuôi là.']],
+ [38,'lesson-b',['Một nơi mở cửa từ chín giờ sáng đến bảy giờ chiều. Chọn câu tương ứng.',['오전 아홉 시부터 오후 일곱 시까지예요','오전 열 시부터 오후 네 시까지예요','오전 열한 시부터 오후 세 시까지예요'],0,'Giữ hai nhãn buổi và hai mốc giờ.']],
+ [38,'review',['Ôn ngày 37: '+tr('Tôi đánh răng lúc bảy giờ. Giữ chủ đề tôi.'),'저는 일곱 시에 양치해요','Ôn giờ hành động.']],
+ [38,'review',['Ôn ngày 37: '+tr('Tôi giặt quần áo ở nhà vào thứ hai. Giữ chủ đề tôi, thứ trước nơi chốn.'),'저는 월요일에 집에서 빨래해요','Ôn việc nhà và 에서.']],
+ [38,'review',['Ôn T9: '+tr('Theo thực đơn, cơm trộn giá bao nhiêu? Viết tiền bằng chữ và đuôi “là”.'),'팔천 원이에요','Tra hàng 비빔밥.',undefined,lunch]],
+ [39,'lesson-a',[tr('Tôi luôn đi ngủ sớm. Giữ chủ đề tôi.'),'저는 항상 일찍 자요','Giữ luôn và sớm, không nhầm với tần suất thấp.']],
+ [39,'lesson-a',[tr('Tôi thỉnh thoảng rửa bát. Giữ chủ đề tôi.'),'저는 가끔 설거지해요','Giữ 가끔.']],
+ [39,'lesson-a',['Chọn câu “tôi thường xuyên dọn dẹp vào buổi sáng”, giữ chủ đề tôi, thời gian trước tần suất.',['저는 아침에 항상 청소해요','저는 아침에 자주 청소해요','저는 저녁에 가끔 청소해요'],1,'자주 chỉ thường xuyên; giữ buổi sáng.']],
+ [39,'lesson-a',['보통 늦게 일어나요 nói điều gì?',['luôn đi ngủ sớm','thỉnh thoảng ăn sáng','thường thức dậy muộn'],2,'보통 chỉ thông thường; 늦게 chỉ muộn.']],
+ [39,'lesson-b',[tr('Tôi có kem đánh răng và dầu gội. Giữ chủ đề tôi, dùng từ nối danh từ gồm hai âm tiết và thứ tự đó.'),'저는 치약하고 샴푸가 있어요','Nối hai vật rồi chia tiểu từ theo 샴푸.']],
+ [39,'lesson-b',[tr('Lược này ở chậu rửa mặt. Nêu lược làm chủ đề.'),'이 빗은 세면대에 있어요','Vị trí tồn tại dùng 에.']],
+ [39,'lesson-b',['Chọn câu nói tôi không có bàn chải đánh răng.',['저는 칫솔이 없어요','저는 치약이 없어요','저는 칫솔이 있어요'],0,'Giữ tên vật 칫솔 và nghĩa không có.']],
+ [39,'review',['Ôn ngày 38: '+tr('Tôi ăn sáng rồi giặt quần áo. Giữ chủ đề tôi.'),'저는 아침밥을 먹고 빨래해요','Nối hai hành động đúng thứ tự.']],
+ [39,'review',['Ôn ngày 38: '+tr('Tôi làm từ tám giờ đến ba giờ. Giữ chủ đề tôi.'),'저는 여덟 시부터 세 시까지 일해요','Ôn hai đầu mốc.']],
+ [39,'review',['Ôn ngày 37: '+tr('Bạn tôi tắm vòi sen vào buổi sáng.'),'친구는 아침에 샤워해요','Ôn chủ đề bạn và việc tắm vòi sen.']],
+ [40,'lesson-a',[tr('Tôi đọc sách vào buổi tối. Giữ chủ đề tôi.'),'저는 저녁에 독서해요','Động từ cuối dùng 독서해요.']],
+ [40,'lesson-a',[tr('Sở thích của tôi là trò chơi.'),'제 취미는 게임이에요','Giới thiệu sở thích bằng danh từ.']],
+ [40,'lesson-a',['Chọn câu “tôi thường xem tin trên Internet”, dùng 보통 và chủ đề tôi, nơi chốn trước tần suất.',['저는 인터넷에서 보통 뉴스를 봐요','저는 인터넷에서 항상 뉴스를 봐요','저는 집에서 보통 독서해요'],0,'Giữ đúng môi trường, tần suất và hoạt động.']],
+ [40,'lesson-a',['Câu 저는 휴가에 쉬어요 có nghĩa nào?',['tôi rửa bát trong giờ học','tôi nghỉ ngơi trong kỳ nghỉ phép','tôi ngủ muộn mỗi ngày'],1,'휴가 là kỳ nghỉ phép.']],
+ [40,'lesson-b',[tr('Theo lịch, Minsu đi ngủ lúc mấy giờ? Viết buổi, giờ và đuôi “là”.'),'밤 열 시예요','Đọc đúng dòng 자요.',undefined,routine]],
+ [40,'lesson-b',[tr('Theo lịch cuối tuần, Jieun làm gì chiều chủ nhật? Viết đủ tên và hậu tố lịch sự làm chủ đề, rồi buổi, nơi chốn và hành động.'),'지은 씨는 일요일 오후에 집에서 쉬어요','Đọc dòng 일요일 오후.',undefined,weekend]],
+ [40,'lesson-b',['Đọc ý “tôi viết nhật ký vào thứ hai”. Chọn câu có chủ đề tôi.',['저는 화요일에 일기를 써요','저는 월요일에 일기를 읽어요','저는 월요일에 일기를 써요'],2,'Giữ thứ hai và động từ viết.']],
+ [40,'lesson-b',['Chọn câu nói có báo thức trên giường.',['침대에 알람이 있어요','세면대에 알람이 없어요','침대에서 자요'],0,'Câu nêu vị trí của đồ vật, không phải hành động ngủ.']],
+ [40,'review',['Ôn ngày 37: '+tr('Tôi rửa mặt lúc tám giờ. Giữ chủ đề tôi.'),'저는 여덟 시에 세수해요','Ôn thời điểm với 에.']],
+ [40,'review',['Ôn ngày 37: '+tr('Tôi nghỉ ở công viên vào thứ bảy. Giữ chủ đề tôi, thứ trước nơi chốn.'),'저는 토요일에 공원에서 쉬어요','Giữ nơi diễn ra hoạt động nghỉ.']],
+ [40,'review',['Ôn ngày 37: '+tr('Tôi nấu ăn vào buổi sáng. Giữ chủ đề tôi.'),'저는 아침에 요리해요','Ôn động từ nấu ăn.']],
+ [40,'review',['Ôn ngày 38: '+tr('Tôi tan làm rồi ăn trưa. Giữ chủ đề tôi.'),'저는 퇴근하고 점심밥을 먹어요','Giữ đúng bữa trưa trong lịch này.']],
+ [40,'review',['Ôn ngày 38: '+tr('Tôi nghỉ từ ba giờ đến bốn giờ. Giữ chủ đề tôi.'),'저는 세 시부터 네 시까지 쉬어요','Giữ đúng hai đầu khoảng.']],
+ [40,'review',['Ôn ngày 38: '+tr('Theo bảng giờ mở cửa, thứ bảy bắt đầu lúc mấy giờ? Viết buổi, giờ và đuôi “là”.'),'오전 열 시예요','Lấy mốc đầu của thứ bảy.',undefined,hours]],
+ [40,'review',['Ôn ngày 39: '+tr('Tôi thường dậy sớm. Dùng 보통, giữ chủ đề tôi.'),'저는 보통 일찍 일어나요','Giữ hai từ có chức năng khác nhau.']],
+ [40,'review',['Ôn ngày 39: '+tr('Tôi không có khăn. Giữ chủ đề tôi.'),'저는 수건이 없어요','Ôn vật dụng vệ sinh.']],
+ [40,'review',['Ôn ngày 39: '+tr('Tôi thường xuyên gội đầu. Giữ chủ đề tôi, dùng động từ gội đầu vừa học.'),'저는 자주 머리를 감아요','Giữ tần suất và tân ngữ.']],
+ [40,'review',['Ôn T9: '+tr('Tôi không ăn mandu ở nhà. Giữ chủ đề tôi, dùng phủ định dài.'),'저는 집에서 만두를 먹지 않아요','Ôn phủ định hành động ăn.']],
+ [40,'review',['Ôn T9: '+tr('Tôi muốn uống trà đen hôm nay. Giữ chủ đề tôi.'),'저는 오늘 홍차를 마시고 싶어요','Ôn mong muốn của người nói.']],
+ [40,'review',['Ôn T9: '+tr('Món bulgogi này không ngon. Nêu món làm chủ đề.'),'이 불고기는 맛없어요','Phân biệt dở với cay.']],
+];
+
+export const {unit,rawLessons,lessons,schedule,assessments,tests,quests,days}=buildTopikUnit({
+ file:'languages/ko/src/content/topik1/u10.ts',id:'ko:unit:t10',order:10,startDay:37,title:'Một ngày của tôi',en:'My daily routine',icon:'⏰',authoredAt:'2026-12-02T00:00:00.000Z',
+ goals:['Nói giờ thức dậy, đi ngủ, làm việc nhà và hoạt động lúc rảnh.','Nối hành động với 고, nêu khoảng thời gian và tần suất.','Đọc lịch sinh hoạt, lấy đúng người, mốc giờ và hoạt động.'],specs,grammar:t10GrammarManifest,assessment,aliases:[['시부터','시에서']],
+});
+export default {unit,lessons,quests,assessments,days,tests} satisfies UnitContent;

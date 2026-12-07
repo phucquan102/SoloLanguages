@@ -55,10 +55,19 @@ export interface VocabField {
   readonly required?: boolean;
 }
 
+/** Near-miss feedback shown with a result. `nudge` accompanies an accepted answer, `note` a wrong one. */
+export interface AnswerFeedback {
+  readonly kind: 'nudge' | 'note';
+  /** Text per interface locale (canonical BCP 47 keys); the app picks the one it shows. */
+  readonly message: Readonly<Record<Locale, string>>;
+}
+
 export interface AnswerResult {
   readonly correct: boolean;
   /** 0..1 */
   readonly score?: number;
+  /** Optional explanation of a near miss (additive; modules that never set it are unaffected). */
+  readonly feedback?: AnswerFeedback;
 }
 
 /** Methods must not rely on `this`: the registry stores a validated copy of this object. */
@@ -66,6 +75,8 @@ export interface TextTools {
   normalize(text: string): string;
   compareAnswer(input: string, accepted: readonly string[]): AnswerResult;
   tokenize?(text: string): string[];
+  /** Optional, curated pronunciation aid for the learner locale; undefined for unsupported text. */
+  readingAid?(text: string, locale: string): { readonly text: string; readonly note?: string } | undefined;
 }
 
 export interface SpeechVoice {

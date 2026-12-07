@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: solo-languages
+    branch: codex/render-free
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile.web
+    dockerContext: .
+    # Background health probes must not keep Neon compute awake. Migrations run before startup.
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: WEB_ROOT
+        value: /app/apps/web/dist
+      - key: STUDY_TIME_ZONE
+        value: Asia/Ho_Chi_Minh

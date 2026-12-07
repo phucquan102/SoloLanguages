@@ -248,3 +248,45 @@ Best practice khi import:
 12. Plan Curricular Cervantes: điều khoản tái sử dụng bản online; référentiels Beacco.
 13. Số câu tiếng Việt trên Tatoeba; độ phủ tiếng Việt trên Wiktionary/Wikidata Lexemes.
 14. Từ điển Nhật–Việt có license mở: không tìm thấy.
+
+
+### Bổ sung đối chiếu lộ trình Hàn cấp2 — 2026-12-03
+
+Nguồn và phạm vi đọc chi tiết ở [kế hoạch cấp2](../curriculum/plan-ko-topik2.md). Đã đối chiếu mô tả SNU LEI, mục lục công khai Sejong2A/2B và bảng tương ứng khóa, NIKL chuẩn2017/cổng ngữ pháp, NIIED mô tả năng lực lịch sử2021. Một số trang Sejong mở trực tiếp yêu cầu đăng nhập; không tuyên bố đã đọc toàn sách. Mục lục Sejong2A hiển thị điều kiện KOGL4; dự án chỉ tham khảo chủ đề/chức năng, không sao chép văn bản bài, bài tập, ảnh hoặc file nghe, không nhập dataset. Các ví dụ, gloss Việt, hội thoại và câu hỏi trong manifest/topik2.ts/topik2/u1.ts/u2.ts tự soạn. KRdict/NIKL dùng đối chiếu nghĩa và cách chia, không tải lại audio/tập dữ liệu vào repo. Các tài liệu chỉ là nguồn tham khảo, không xác nhận giáo trình của app được tổ chức nguồn phê duyệt.
+
+
+Chặng3 cấp2 (2026-12-03): nguồn ngữ pháp và phát âm mới ghi trong `plan-ko-topik2.md`, mục “Chặng3”. Đã đọc trực tiếp NIKL336515 xác nhận 다음번 [다음뻔], tham khảo KRdict71493/54908 cho 직접/결정하다. Một số entry KRdict73971/78337 mở trực tiếp bị lỗi hoặc không có nội dung mục, nên phạm vi đối chiếu bao gồm kết quả tìm kiếm được lập chỉ mục của nguồn chính thống; không tuyên bố đọc đầy đủ bài hoặc các PDF. Nội dung bài/câu hỏi/giải thích tự soạn, không nhập nguyên ví dụ hay file nghe nguồn.
+
+### Cấp2 chặng4 — xin phép/quy tắc (2026-12-03)
+
+Đối chiếu trích đoạn được lập chỉ mục từ hướng dẫn giáo viên Sejong3 của NIKL, trang162/166 (cấm/xin phép), nghiên cứu ngữ pháp giai đoạn3 trang592 (câu hỏi phủ định có thể xin phép), và đọc trực tiếp NIKL327114 (안 되다 viết cách). KRdict đối chiếu 출입72142, 흡연87484, 촬영72131, 벗다58494, 넣다64509 qua kết quả lập chỉ mục. Link và phạm vi đọc ghi tại [plan cấp2, chặng4](../curriculum/plan-ko-topik2.md#chặng4-xin-phép-và-quy-tắc-nơi-công-cộng). Chưa đọc toàn PDF/mục từ, không sao chép bài tập/audio. Nội dung tự soạn được hai agent chia phần biên soạn và review độc lập, sau đó tích hợp và kiểm tra; không thay thế dữ liệu đánh giá từ người học.
+
+### Cấp2 chặng5 — việc cần làm/lời nhắc (2026-12-03)
+
+Hai agent biên soạn/review độc lập, root tích hợp. Đọc trực tiếp KRdict말다72580 và câu trả lời NIKL326374 về 해야 하다 viết cách; đối chiếu trích đoạn được lập chỉ mục NIKL313136/326485/326972, hướng dẫn Sejong2 trang262 và các mục từ 목록/기한/과제/피로/완료/마감하다. Link/phạm vi đọc ghi tại [plan cấp2, chặng5](../curriculum/plan-ko-topik2.md#chặng5-việc-cần-làm-và-lời-nhắc-đừng-làm). Chưa đọc toàn PDF; ví dụ/bài tập/audio tự soạn. Nguồn gốc mixed của 충분히 là nhận định theo gốc Hán + hậu tố 히, không phải trích nguyên nhãn từ điển. Phân biệt nghĩa vụ/cho phép/đã làm, hoàn tất/nộp bài, lời nhắc/không làm; không suy dữ liệu sức khỏe ngoài tình huống.
+
+### Cấp2 chặng6 — mô tả và so sánh (2026-12-03)
+
+Hai agent biên soạn/review độc lập. Đối chiếu trích đoạn chính thống Sejong2 trang155, NIKL309790, tài liệu dạy đọc trang89, tài liệu so sánh trang91 và phân tích chuẩn so sánh2025 trang299. Tác giả đọc trực tiếp KRdict제일92032 và NIKL308439 về đồng hạng. Link/phạm vi đọc ghi tại [plan cấp2, chặng6](../curriculum/plan-ko-topik2.md#chặng6-mô-tả-ngườivật-và-so-sánh). Chưa đọc toàn PDF; không nhập bài tập/audio nguồn. Phân biệt hiện tại/quá khứ, đối tượng/chuẩn so sánh và phạm vi nhóm; gợi đọc dựa cách đọc đã khai cho 길이/높이/손잡이/편리하다.
+
+### Cấp2 chặng7 — chọn/mua/đổi hàng (2026-12-04)
+
+Hai agent soạn/review độc lập, đối chiếu trích đoạn chính thống KRdict중79404/반품57621, NIKL tài liệu dạy học trang79, Sejong5 trang138 và NIKL334735 về vai hoàn/nhận tiền. Link/phạm vi đọc ở [plan cấp2, chặng7](../curriculum/plan-ko-topik2.md#chặng7-chọn-mua-và-đổi-hàng). Không nhận đã đọc toàn PDF; chỉ tham khảo chức năng giao tiếp của Sejong5, không gán cấp nguồn bằng cấp TOPIK hoặc nhập ngữ pháp trung cấp. Bảng sản phẩm và quy tắc cửa hàng tự soạn; không coi đó là chính sách ngoài đời. Yêu cầu, được phép, hoàn tất và nhận lại tiền được kiểm riêng.
+
+### Cấp2 chặng8 — mời/từ chối/tự nhận việc (2026-12-05)
+
+Hai agent soạn/review độc lập. Đối chiếu trích đoạn chính thống KRdict80987, NIKL304406/313256/318679 và Sejong2 trang253 về -(으)ㄹ게요, cách viết 게요/cách đọc [께요], thân ㄹ và 듣다→들을게요. KRdict참석하다62321/수락하다64943/대신66262 đối chiếu từ/cách đọc/nguồn gốc. Link/phạm vi ở [plan cấp2, chặng8](../curriculum/plan-ko-topik2.md#chặng8-mời-từ-chối-và-đề-nghị-phương-án-khác). Chưa đọc toàn PDF; không dạy giới hạn tuyệt đối cho mọi cách dùng hiện đại hoặc mọi lời hứa phủ định. Ý định/겠어요 có thể phù hợp ngữ cảnh khác; đề thực hành yêu cầu rõ mẫu đang luyện. Ví dụ/câu hỏi tự soạn, phân biệt từ chối một lịch với thái độ và đề nghị với việc đã được đồng ý.
+
+### Cấp2 chặng9 — chỗ ở/sự cố/nêu bối cảnh (2026-12-06)
+
+Hai agent soạn/review độc lập. Đối chiếu trích đoạn chính thống Sejong6 trang20, NIKL308712/314370, Sogang3B đáp án chính thức trang1 và hướng dẫn biểu ghi NIKL trang30 về -는데/-(으)ㄴ데, cách chia và đuôi nối khác danh từ phụ thuộc 데. KRdict15629/18381/77958/71049 cùng tài liệu NIKL trang99 đối chiếu từ hỏng/sửa/kiểm tra và từ loại. Link/phạm vi ở [plan cấp2, chặng9](../curriculum/plan-ko-topik2.md#chặng9-chỗ-ở-sự-cố-và-nêu-bối-cảnh). Chưa đọc toàn PDF; chỉ dùng chức năng/dạng chia trong bài tự soạn, không gán cấp nguồn bằng điểm TOPIK hoặc nhập đáp án nguồn. Hiện tượng khác nguyên nhân; yêu cầu/lịch/cam kết khác kết quả sửa.
+
+
+### Cấp2 chặng10 — bưu điện/ngân hàng/biểu mẫu (2026-12-06)
+
+Hai agent soạn/review độc lập. Đối chiếu trích đoạn chính thống HRD Korea EPS-TOPIK trang22, NIKL tài liệu trung cấp trang95 và tài liệu dạy học trang60; KRdict작성하다24808/입금하다73312/송금64660/잔액77883 và NIKL337128. Link và giới hạn đọc ở [plan cấp2, chặng10](../curriculum/plan-ko-topik2.md#chặng10-bưu-điện-ngân-hàng-và-nhãn-biểu-mẫu). Chưa đọc toàn PDF/mục từ; chỉ tham khảo chức năng/nhãn/nghĩa/cách đọc, không nhập bài tập/audio nguồn. 입금/송금 có phạm vi giao nhau; 수취인 giữ nghĩa chung người nhận. Mẫu và bản ghi tự soạn, không đưa phí/lịch giả định thành quy định thật; tách yêu cầu/kiểm tra/đã chuyển/đã nhận theo từng bản ghi.
+
+
+### Cấp2 chặng11 — đi lại/thời điểm/khoảng thời gian (2026-12-07)
+
+Hai agent soạn/review đủ8 bài/50 câu/12 từ. Đối chiếu KRdict -ㄹ 때83929/동안70749, Sejong2 hướng dẫn giáo viên trang297, NIKL323540 và KRdict26701/75612/30920/14277/49243/76858/69263; thêm tài liệu chính phủ trang166 cho 예상. Link/phạm vi đọc ở [plan chặng11](../curriculum/plan-ko-topik2.md#chặng11-đi-lại-thời-điểm-và-khoảng-thời-gian). Mở trực tiếp mục 운행, phần còn lại chủ yếu indexed excerpts, chưa đọc toàn PDF/mục từ. Không gán -(으)ㄹ 때 luôn là tương lai hoặc 때/동안 luôn loại trừ nhau; 소요 chỉ dùng nghĩa lượng cần thiết trong nhãn thời gian. Bảng tuyến/lịch/nhân vật tự soạn, không là lịch giao thông thật.

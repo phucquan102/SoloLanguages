@@ -72,10 +72,16 @@ export interface Vocab extends ContentRecord {
  * transcription and the wrong/right pair of a mistake hold target-language text.
  */
 export type LessonBlock =
+  | { readonly kind: 'table'; readonly caption: LocalizedText; readonly columns: readonly LocalizedText[]; readonly rows: readonly (readonly string[])[] }
   | { readonly kind: 'text'; readonly text: LocalizedText | string }
   | {
     readonly kind: 'example';
     readonly text: string;
+    /**
+     * What speech synthesis reads when it differs from `text` (symbols and bare letters read badly). Items separated by
+     * ` | ` are spoken one at a time with a pause. When absent, `text` is spoken.
+     */
+    readonly speak?: string;
     readonly translations?: LocalizedText;
     /** Reading aid such as IPA or a romanization; its notation belongs to the owning module. */
     readonly transcription?: string;
@@ -85,13 +91,44 @@ export type LessonBlock =
   | { readonly kind: 'objective'; readonly text: LocalizedText }
   | { readonly kind: 'explanation'; readonly text: LocalizedText; readonly pattern?: string }
   | { readonly kind: 'mistake'; readonly wrong: string; readonly right: string; readonly note: LocalizedText }
-  | { readonly kind: 'tip'; readonly text: LocalizedText };
+  | { readonly kind: 'tip'; readonly text: LocalizedText; readonly variant?: TipVariant }
+  | { readonly kind: 'narration'; readonly title?: LocalizedText; readonly segments: readonly NarrationSegment[] };
+
+/**
+ * One spoken part of a teacher walkthrough. `lang` is a BCP-47 tag (for example vi-VN for the explanation, ko-KR for a
+ * demonstration); `pauseAfterMs` is silence after the segment.
+ */
+export interface NarrationSegment {
+  readonly text: string;
+  readonly lang: string;
+  readonly pauseAfterMs?: number;
+}
+
+/**
+ * What a tip is for (optional; a tip without a variant stays valid). mnemonic: a memory aid; articulation: how to
+ * shape the sound; pattern: the rule or logic behind a form; compare: a hedged contrast with the learner's language;
+ * strategy: one or two concrete study actions for this lesson.
+ */
+export type TipVariant = 'mnemonic' | 'articulation' | 'pattern' | 'compare' | 'strategy';
 
 export type LessonBlockKind = LessonBlock['kind'];
+
+/**
+ * Listening stimulus. `text` is target-language text read by speech synthesis (never shown before
+ * answering); `lang` optionally overrides the module's speech tag; `fallback.prompt` replaces the
+ * audio prompt when no matching voice exists.
+ */
+export interface AudioStimulus {
+  readonly kind: 'audio';
+  readonly text: string;
+  readonly lang?: string;
+  readonly fallback: { readonly prompt: LocalizedText };
+}
 
 export interface QuestionBase extends ContentRecord {
   readonly prompt: LocalizedText | string;
   readonly passage?: string;
+  readonly stimulus?: AudioStimulus;
   readonly explanations?: LocalizedText;
   readonly group?: string;
   /** Display category formerly stored in the free-form kind field. */
@@ -100,6 +137,8 @@ export interface QuestionBase extends ContentRecord {
 }
 
 export interface ChoiceQuestion extends QuestionBase {
+  /** Optional self-contained illustrations in original option order; text remains the grading fallback. */
+  readonly optionImages?: readonly {readonly src:string;readonly alt:LocalizedText}[];
   readonly kind: 'choice';
   readonly options: readonly (string | LocalizedText)[];
   readonly correctIndex: number;
@@ -109,6 +148,12 @@ export interface ChoiceQuestion extends QuestionBase {
 export interface TypedQuestion extends QuestionBase {
   readonly kind: 'typed';
   readonly acceptedAnswers: readonly string[];
+  /** Presentation only: input language and instructions, independent of the grading mode. */
+  readonly answerInput?: {
+    readonly lang: string;
+    readonly hint?: LocalizedText;
+    readonly guide?: LocalizedText;
+  };
 }
 
 export type Question = ChoiceQuestion | TypedQuestion;
@@ -159,12 +204,21 @@ export interface Day extends ContentRecord {
 
 export type TestKind = 'daily' | 'unit';
 
+/** Self-study exam structure; timing is a browser practice aid, not proctoring. */
+export interface ExamSettings {
+  readonly instructions: LocalizedText;
+  readonly sections: readonly { readonly title: LocalizedText; readonly durationSeconds: number; readonly questionIds: readonly string[] }[];
+  readonly weights: Readonly<Record<string, number>>;
+  readonly passPoints: number;
+}
+
 /** Question ids may point at questions of any lesson, placement or assessments. */
 export interface Test extends ContentRecord {
   readonly kind: TestKind;
   readonly questionIds: readonly string[];
-  /** Fraction of correct answers needed to pass, greater than 0 and at most 1. */
+  /** Fraction of available score needed to pass; ordinary tests weight every question equally. */
   readonly passRatio: number;
+  readonly exam?: ExamSettings;
   readonly reviewVocabIds?: readonly string[];
 }
 

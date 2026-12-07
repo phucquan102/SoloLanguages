@@ -1,11 +1,12 @@
 import { generalVocabManifest } from './manifest/general.ts';
 import { ieltsVocabManifest } from './manifest/ielts.ts';
 
-// Do not expand arbitrary possessive 's or ambiguous 'd.
+// Do not expand arbitrary possessive 's or ambiguous 'd. Only the listed 's forms (is) are generated.
 const pairs = [
   ["I'm", 'I am'], ["you're", 'you are'], ["we're", 'we are'], ["they're", 'they are'],
   ["he's", 'he is'], ["she's", 'she is'], ["it's", 'it is'], ["what's", 'what is'],
   ["name's", 'name is'], ["that's", 'that is'], ["there's", 'there is'],
+  ["here's", 'here is'], ["tomorrow's", 'tomorrow is'], ["colour's", 'colour is'],
   ["don't", 'do not'], ["doesn't", 'does not'], ["didn't", 'did not'],
   ["isn't", 'is not'], ["aren't", 'are not'], ["wasn't", 'was not'], ["weren't", 'were not'],
   ["can't", 'cannot'], ["won't", 'will not'], ["couldn't", 'could not'], ["shouldn't", 'should not'],

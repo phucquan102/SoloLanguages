@@ -1,0 +1,62 @@
+import type { AuthResponse, LearningResponse, LessonResponse, ProfileUpdate, ReviewResponse, Submission, TestResponse } from '@solo/api-contract';
+import type { Profile, ProgressScope } from '@solo/core';
+
+export class RequestError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) { super(code); this.status = status; this.code = code; }
+}
+export type Answers = Submission['answers'];
+export type ProfileSnapshot = { data: Profile; revision: number };
+const segment = encodeURIComponent;
+const coursePath = (scope: ProgressScope) => `/v1/courses/${segment(scope.language)}/${segment(scope.course)}`;
+
+export class ApiClient {
+  readonly base: string;
+  readonly fetcher: typeof fetch;
+  constructor(base = '/api', fetcher: typeof fetch = globalThis.fetch.bind(globalThis)) {
+    this.base = base.replace(/\/$/u, ''); this.fetcher = fetcher;
+  }
+  async request<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal): Promise<T> {
+    let response: Response;
+    try {
+      response = await this.fetcher(`${this.base}${path}`, { method, credentials: 'include', cache: 'no-store',
+        ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+        ...(signal ? { signal } : {}),
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new RequestError(0, 'network_error');
+    }
+    if (!response.ok) {
+      const parsed: unknown = await response.json().catch(() => undefined);
+      const code = parsed && typeof parsed === 'object' && 'error' in parsed
+        && typeof parsed.error === 'object' && parsed.error && 'code' in parsed.error && typeof parsed.error.code === 'string'
+        ? parsed.error.code : 'request_failed';
+      throw new RequestError(response.status, code);
+    }
+    if (response.status === 204) return undefined as T;
+    try { return await response.json() as T; } catch { throw new RequestError(0, 'invalid_response'); }
+  }
+  me(signal?: AbortSignal) { return this.request<AuthResponse>('/v1/me', 'GET', undefined, signal); }
+  login(email: string, password: string) { return this.request<AuthResponse>('/v1/auth/login', 'POST', { email, password }); }
+  register(email: string, password: string, displayName: string) { return this.request<AuthResponse>('/v1/auth/register', 'POST', { email, password, displayName }); }
+  logout() { return this.request<void>('/v1/auth/logout', 'POST'); }
+  profile(input: ProfileUpdate) { return this.request<ProfileSnapshot>('/v1/me/profile', 'PATCH', input); }
+  progress(scope: ProgressScope, signal?: AbortSignal) { return this.request<LearningResponse>(`${coursePath(scope)}/progress`, 'GET', undefined, signal); }
+  lesson(scope: ProgressScope, questId: string, lessonId: string, revision: number, answers: Answers) {
+    return this.request<LessonResponse>(`${coursePath(scope)}/quests/${segment(questId)}/lessons/${segment(lessonId)}/submit`, 'POST', { revision, answers });
+  }
+  test(scope: ProgressScope, testId: string, revision: number, answers: Answers) {
+    return this.request<TestResponse>(`${coursePath(scope)}/tests/${segment(testId)}/submit`, 'POST', { revision, answers });
+  }
+  review(scope: ProgressScope, revision: number, vocabId: string, input: string) {
+    return this.request<ReviewResponse>(`${coursePath(scope)}/reviews`, 'POST', { revision, vocabId, input });
+  }
+  vocabulary(scope: ProgressScope, revision: number, vocabId: string, state: 'reviewing' | 'paused') {
+    return this.request<LearningResponse>(`${coursePath(scope)}/vocabulary`, 'PATCH', { revision, vocabId, state });
+  }
+  dismiss(scope: ProgressScope, revision: number, key: string) { return this.request<LearningResponse>(`${coursePath(scope)}/errors`, 'PATCH', { revision, key }); }
+  reset(scope: ProgressScope, revision: number) { return this.request<LearningResponse>(`${coursePath(scope)}/reset`, 'POST', { revision }); }
+  writing(scope: ProgressScope, revision: number, vocabId: string) { return this.request<LearningResponse>(`${coursePath(scope)}/writing`, 'POST', { revision, vocabId }); }
+}

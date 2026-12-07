@@ -1,0 +1,25 @@
+name: Check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.10
+        env:
+          POSTGRES_DB: solo_test
+          POSTGRES_USER: solo
+          POSTGRES_PASSWORD: test_only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U solo -d solo_test" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://solo:test_only@127.0.0.1:5432/solo_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run build:web

@@ -120,6 +120,12 @@ function answerShape(r: unknown): string | null {
   const a = r as AnswerResult | null;
   if (typeof a !== 'object' || a === null || typeof a.correct !== 'boolean') return 'must return { correct: boolean }';
   if (a.score !== undefined && !(typeof a.score === 'number' && a.score >= 0 && a.score <= 1)) return 'score must be within 0..1';
+  const f = a.feedback;
+  if (f !== undefined) {
+    const ok = typeof f === 'object' && f !== null && (f.kind === 'nudge' || f.kind === 'note') && typeof f.message === 'object' && f.message !== null
+      && Object.values(f.message).length > 0 && Object.values(f.message).every((m) => typeof m === 'string' && m.trim() !== '');
+    if (!ok) return "feedback must be { kind: 'nudge' | 'note', message: non-empty locale -> text map }";
+  }
   return null;
 }
 

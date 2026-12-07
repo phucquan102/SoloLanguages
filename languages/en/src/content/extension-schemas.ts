@@ -48,6 +48,8 @@ const onboarding = z.strictObject({
 export const extensionSchemas = {
   /** Per-question grading objective; consumed by gradeAnswer. */
   'en:answer-mode': z.enum(['sequence', 'spelling', 'phone', 'case-sensitive']),
+  /** Case-sensitive questions only: the words whose capitalisation is the target (I, English, weekdays, names). */
+  'en:capitalised': z.array(text).min(1),
   /** Vocab record extension. */
   'en:source-variants': z.array(sourceVariant).min(1),
   /** Quest record extension: the mockup's glyph for the quest. */

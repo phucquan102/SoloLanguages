@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17.10
+    environment:
+      POSTGRES_DB: solo
+      POSTGRES_USER: solo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - solo_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U solo -d solo']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+volumes:
+  solo_data:

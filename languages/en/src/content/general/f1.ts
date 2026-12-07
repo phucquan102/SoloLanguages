@@ -30,12 +30,12 @@ function choice({ key, prompt, options, correctIndex, explanation, vocabIds }: {
   return { id: `en:question:${key}`, kind: 'choice', prompt: { vi: prompt }, options, correctIndex,
     explanations: { vi: explanation }, vocabIds, ...meta({ declaration: 'practice', item: key }) };
 }
-function typed({ key, prompt, answers, explanation, vocabIds, mode }: {
+function typed({ key, prompt, answers, explanation, vocabIds, mode, capitalised }: {
   key: string; prompt: string; answers: string[]; explanation: string;
-  vocabIds: string[]; mode?: AnswerMode;
+  vocabIds: string[]; mode?: AnswerMode; capitalised?: string[];
 }): Question {
   return { id: `en:question:${key}`, kind: 'typed', prompt: { vi: prompt }, acceptedAnswers: acceptedForms(...answers),
-    ...(mode ? { extensions: { 'en:answer-mode': mode } } : {}),
+    ...(mode ? { extensions: { 'en:answer-mode': mode, ...(capitalised ? { 'en:capitalised': capitalised } : {}) } } : {}),
     explanations: { vi: explanation }, vocabIds, ...meta({ declaration: 'practice', item: key }) };
 }
 function example({ text, translation, vocabIds, transcription }: {
@@ -151,6 +151,7 @@ export const lessons: readonly Lesson[] = [
         explanation: 'Tên ngôn ngữ viết hoa chữ đầu: English.',
         vocabIds: ids({ slugs: ["english"] }),
         mode: 'case-sensitive',
+        capitalised: ['English'],
       }),
       typed({
         key: `${alphabetFirstHalf}-learn`,
@@ -545,6 +546,7 @@ export const lessons: readonly Lesson[] = [
         explanation: 'I luôn viết hoa; tên riêng Mai viết hoa chữ đầu.',
         vocabIds: ids({ slugs: ["i", "am"] }),
         mode: 'case-sensitive',
+        capitalised: ['I', 'Mai'],
       }),
       choice({
         key: `${introductions}-listener`,
@@ -996,6 +998,7 @@ export const assessments: readonly Question[] = [
       explanation: 'Tên ngôn ngữ English viết hoa; alphabet là danh từ thường.',
       vocabIds: ids({ slugs: ['english', 'alphabet'] }),
       mode: 'case-sensitive',
+      capitalised: ['English'],
     }),
     day: 1,
     category: 'lesson-a',
@@ -1176,6 +1179,7 @@ export const assessments: readonly Question[] = [
       explanation: 'Viết hoa đầu câu My và tên riêng Vy.',
       vocabIds: ids({ slugs: ['my', 'name', 'is'] }),
       mode: 'case-sensitive',
+      capitalised: ['My', 'Vy'],
     }),
     day: 2,
     category: 'lesson-b',

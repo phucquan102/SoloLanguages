@@ -1,0 +1,87 @@
+# Deploy miễn phí: Render + Neon
+
+Cấu hình cho bản học thử1–2 người, đối chiếu ngày2026-12-08. Một Render Web Service Free phục vụ FE và `/api` chung origin; PostgreSQL dùng Neon Free. Không tạo Render Postgres có thời hạn30 ngày hoặc dịch vụ trả phí. Không cần domain riêng.
+
+## Nguồn và giới hạn
+
+- [Render Free](https://render.com/docs/free): service ngủ sau15 phút không có truy cập. Giữ gói Free, theo dõi hạn mức băng thông/build. Nếu không thêm phương thức thanh toán, Render đình chỉ khi hết hạn mức thay vì tính phí vượt hạn mức. Không dùng cron/uptime bot để giữ service thức.
+- [Neon Free](https://neon.com/docs/introduction/plans): hiện100 CU-hour/project/tháng,1GB Postgres/project,5GB public network transfer/project/tháng; tự ngủ sau5 phút. Đây là hạn mức, không phải cam kết tải. Schema/tài khoản/tiến độ nằm trong Neon; audio nằm trong bản build, không chiếm dung lượng DB.
+- Render health path là `/health`, chỉ kiểm tiến trình. Không dùng `/health/ready` cho probe lặp vì truy vấn DB liên tục sẽ cản Neon ngủ. Sau deploy cần kiểm `/health/ready` một lần và đăng nhập/lưu bài thật.
+
+## Những gì đã chuẩn bị
+
+- `Dockerfile.web`: build Node24, lấy audio đã tạo, build FE, chỉ giữ dependency production và chạy user node. `Dockerfile` cũ vẫn phục vụ API riêng.
+- `render.yaml`: chỉ một web service `plan: free`, Singapore, nhánh `codex/render-free`; không định nghĩa DB hoặc đĩa trả phí. CORS lấy HTTPS origin do Render cung cấp; nếu dùng domain riêng thì đặt CORS_ORIGIN chính xác.
+- WEB_ROOT bật static hosting và `/api`. API-only/dev không đổi. SPA refresh ở `/learn/...` hoạt động; file asset bị thiếu không trả nhầm HTML. Cookie production giữ Secure/HttpOnly/SameSite=Lax.
+- Free không có pre-deploy command. `start:render` chạy migration trước khi mở server, chỉ cho triển khai một instance này. Migration lỗi thì không mở web. Khi chuyển sang nhiều replica, chuyển migration thành bước phát hành riêng.
+- Audio không đưa vào Git source hoặc sinh bằng giọng macOS trên Linux. Release chứa file M4A đã tạo; manifest có SHA256/size/count. Build tải và xác minh trước khi giải nén; thiếu release hoặc sai checksum thì dừng, tránh deploy mất audio âm thầm.
+
+## 1. Chuẩn bị/publish audio
+
+Trên máy Mac đã có audio đầy đủ:
+
+```sh
+npm run deploy:prepare -- --repo=phucquan102/SoloLanguages
+```
+
+Lệnh tạo `deploy/audio.json` và `artifacts/deploy/audio-<hash>/speech.tar`. Thư mục artifacts bị Git/Docker bỏ qua; archive chỉ chứa audio, không có tài khoản/DB/.env. Upload `speech.tar` thành asset của GitHub Release đúng tag `audio-<hash>` trong manifest. Release phải truy cập công khai để Docker build không cần GitHub token.
+
+Khi có GitHub CLI đã đăng nhập, dùng tag/path do lệnh trên trả về:
+
+```sh
+gh release create audio-<hash> artifacts/deploy/audio-<hash>/speech.tar \
+  --repo phucquan102/SoloLanguages --target codex/render-free \
+  --title "Generated speech audio-<hash>" --notes "Generated audio for the learning app; verified by deploy/audio.json."
+```
+
+Đưa manifest và code lên nhánh deploy trước, publish release, rồi mới tạo service Render. Không upload archive180MB vào Git source (vượt giới hạn một file của GitHub); GitHub Release asset tách riêng. Thay đổi nội dung/audio sau này thì tạo release/manifest mới trước lần deploy tiếp. Không xóa release cũ đang được bản deploy dùng.
+
+## 2. Tạo Neon Free
+
+Tạo project Free, PostgreSQL17, region gần Singapore nếu có. Copy **direct/unpooled connection string** từ Connect, gồm SSL; không chọn URL có `-pooler` ở lần triển khai này. Migration và driver hiện dùng kết nối PostgreSQL trực tiếp. Không đưa DATABASE_URL lên Git hoặc dán vào chat công khai.
+
+DB cloud ban đầu mới/rỗng; migration chỉ tạo schema. Không tự chuyển tài khoản/tiến độ cá nhân trên máy hoặc thay DB local. Người học đăng ký tài khoản trên URL cloud để lưu tiến độ mới. Việc chuyển dữ liệu cũ cần thao tác riêng; giữ nguyên bản local.
+
+## 3. Tạo Render Free
+
+Trong Render, New → Blueprint, chọn repo `phucquan102/SoloLanguages`, nhánh `codex/render-free` có `render.yaml`. Xác nhận chỉ có một web service Free. Điền DATABASE_URL từ Neon khi Render yêu cầu; giữ cả Render/Neon ở Free, không thêm dịch vụ/đĩa trả phí.
+
+Nếu tạo Web Service thủ công:
+
+| Trường | Giá trị |
+| --- | --- |
+| Repository | `https://github.com/phucquan102/SoloLanguages` |
+| Branch | `codex/render-free` |
+| Runtime | Docker |
+| Dockerfile | `Dockerfile.web` |
+| Docker context | gốc repository |
+| Instance type | Free |
+| Region | Singapore |
+| Health check | `/health` |
+
+Biến môi trường DATABASE_URL là secret duy nhất cần nhập. Docker đã đặt NODE_ENV=production, HOST=0.0.0.0, WEB_ROOT=/app/apps/web/dist; Render cấp PORT và RENDER_EXTERNAL_URL. Không đặt VITE_API_URL sang domain API khác; FE được build dùng `/api`. Không khai TRUSTED_PROXY_IPS chung chung hoặc nới cookie/CORS. Chưa cấu hình IP proxy thì các người dùng có thể chia sẻ giới hạn đăng nhập theo peer của Render; bản1–2 người cần theo dõi lỗi429.
+
+## 4. Kiểm chứng trên URL thật
+
+1. `/health` trả200; `/health/ready` trả200 sau khi DB thức.
+2. Mở trang gốc và refresh trực tiếp một đường dẫn `/learn/ko/topik/...`.
+3. Đăng ký/đăng nhập, hoàn thành bài, đăng xuất/đăng nhập lại kiểm tiến độ.
+4. Daily Test sang câu2 rồi reload vẫn câu2; nhậpư, nghe audio trên trình duyệt có và không có giọng Hàn.
+5. Thử một thiết bị khác bằng cùng tài khoản: kết quả đã nộp lưu DB; nháp đang làm vẫn riêng trình duyệt.
+6. Rời app một lúc, quay lại chấp nhận thời gian khởi động Free; theo dõi Render/Neon usage. Không coi test local là chứng minh đã deploy.
+
+## Kiểm chứng local
+
+```sh
+npm run deploy:restore-audio
+npm run check
+npm run build:web
+```
+
+Docker build cần Docker daemon đang chạy và audio release đã publish:
+
+```sh
+docker build -f Dockerfile.web -t solo-web .
+```
+
+Không dùng DATABASE_URL chứa tiến độ học thật cho integration/smoke test. `.env` local không vào Docker/Git; dùng env riêng ở Render. Không bật keepalive ping hoặc tạo bản trả phí tự động.

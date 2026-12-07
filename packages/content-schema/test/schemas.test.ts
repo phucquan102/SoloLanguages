@@ -218,7 +218,13 @@ describe('curriculum schema additions', () => {
     { kind: 'explanation', text: { vi: 'Explain' }, pattern: 'a + b' },
     { kind: 'mistake', wrong: 'wrong', right: 'right', note: { vi: 'Note' } },
     { kind: 'tip', text: { vi: 'Tip' } },
+    { kind: 'tip', text: { vi: 'Tip' }, variant: 'mnemonic' },
+    { kind: 'tip', text: { vi: 'Tip' }, variant: 'articulation' },
+    { kind: 'tip', text: { vi: 'Tip' }, variant: 'pattern' },
+    { kind: 'tip', text: { vi: 'Tip' }, variant: 'compare' },
+    { kind: 'tip', text: { vi: 'Tip' }, variant: 'strategy' },
     { kind: 'example', text: 'Sample', transcription: '/s/' },
+    { kind: 'example', text: 'a / b', speak: 'a | b' },
     { kind: 'example', text: 'Sample', vocabIds: ['word-1'] },
   ])('accepts new block shape %#', (block) => {
     expect(lessonBlockSchema.safeParse(block).success).toBe(true);
@@ -231,7 +237,8 @@ describe('curriculum schema additions', () => {
     { kind: 'mistake', wrong: 'wrong', right: 'right' }, { kind: 'mistake', wrong: '', right: 'right', note: { vi: 'Note' } },
     { kind: 'mistake', wrong: 'wrong', right: { vi: 'right' }, note: { vi: 'Note' } },
     { kind: 'tip', text: 'Plain string' }, { kind: 'tip', text: { vi: 'Tip' }, extra: true },
-    { kind: 'example', text: 'Sample', transcription: '' }, { kind: 'example', text: 'Sample', vocabIds: [''] },
+    { kind: 'tip', text: { vi: 'Tip' }, variant: 'other' }, { kind: 'tip', text: { vi: 'Tip' }, variant: '' },
+    { kind: 'example', text: 'Sample', transcription: '' }, { kind: 'example', text: 'Sample', speak: '' }, { kind: 'example', text: 'Sample', vocabIds: [''] },
   ])('rejects malformed new block shape %#', (block) => {
     expect(lessonBlockSchema.safeParse(block).success).toBe(false);
   });

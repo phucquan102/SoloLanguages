@@ -16,7 +16,15 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "check:literals": "node tools/literal-check/bin/check-no-language-literals.mjs",
-    "check": "npm run check:literals && npm run typecheck && npm test"
+    "check": "npm run check:literals && npm run typecheck && npm test",
+    "dev:web": "npm run dev -w @solo/web",
+    "dev:api": "npm run dev -w @solo/api",
+    "build:web": "npm run build -w @solo/web",
+    "deploy:prepare": "node tools/deploy/audio.mjs prepare",
+    "deploy:restore-audio": "node tools/deploy/audio.mjs restore",
+    "start:render": "node tools/deploy/start.mjs",
+    "db:generate": "npm run db:generate -w @solo/db",
+    "db:migrate": "npm run db:migrate -w @solo/db"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

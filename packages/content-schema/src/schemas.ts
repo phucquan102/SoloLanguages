@@ -72,11 +72,24 @@ export const vocabSchema = z.strictObject({
   levelCode: nonEmpty.optional(),
 });
 
+export const TIP_VARIANTS = ['mnemonic', 'articulation', 'pattern', 'compare', 'strategy'] as const;
+
+export const NARRATION_MAX_SEGMENTS = 40;
+export const NARRATION_MAX_TEXT = 600;
+export const NARRATION_MAX_PAUSE_MS = 10_000;
+export const narrationSegmentSchema = z.strictObject({
+  text: z.string().trim().min(1).max(NARRATION_MAX_TEXT),
+  lang: z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u),
+  pauseAfterMs: z.number().int().min(0).max(NARRATION_MAX_PAUSE_MS).optional(),
+});
+
 export const lessonBlockSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('table'), caption: localizedTextSchema, columns: z.array(localizedTextSchema).min(1).max(6), rows: z.array(z.array(nonEmpty).min(1).max(6)).min(1).max(30) }).refine(table => table.rows.every(row => row.length === table.columns.length), { message: 'Each table row must match the column count' }),
   z.strictObject({ kind: z.literal('text'), text: z.union([localizedTextSchema, z.string()]) }),
   z.strictObject({
     kind: z.literal('example'),
     text: z.string(),
+    speak: nonEmpty.optional(),
     translations: localizedTextSchema.optional(),
     transcription: nonEmpty.optional(),
     vocabIds: z.array(nonEmpty).optional(),
@@ -84,13 +97,26 @@ export const lessonBlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('objective'), text: localizedTextSchema }),
   z.strictObject({ kind: z.literal('explanation'), text: localizedTextSchema, pattern: nonEmpty.optional() }),
   z.strictObject({ kind: z.literal('mistake'), wrong: nonEmpty, right: nonEmpty, note: localizedTextSchema }),
-  z.strictObject({ kind: z.literal('tip'), text: localizedTextSchema }),
+  z.strictObject({ kind: z.literal('tip'), text: localizedTextSchema, variant: z.enum(TIP_VARIANTS).optional() }),
+  z.strictObject({
+    kind: z.literal('narration'),
+    title: localizedTextSchema.optional(),
+    segments: z.array(narrationSegmentSchema).min(1).max(NARRATION_MAX_SEGMENTS),
+  }),
 ]);
+
+export const audioStimulusSchema = z.strictObject({
+  kind: z.literal('audio'),
+  text: nonEmpty,
+  lang: nonEmpty.optional(),
+  fallback: z.strictObject({ prompt: localizedTextSchema }),
+});
 
 const questionBase = {
   ...contentRecord,
   prompt: z.union([localizedTextSchema, z.string()]),
   passage: z.string().optional(),
+  stimulus: audioStimulusSchema.optional(),
   explanations: localizedTextSchema.optional(),
   group: nonEmpty.optional(),
   category: nonEmpty.optional(),
@@ -103,13 +129,19 @@ export const questionSchema = z.discriminatedUnion('kind', [
     kind: z.literal('choice'),
     options: z.array(z.union([nonEmpty, localizedTextSchema])).min(2),
     correctIndex: z.number().int().nonnegative(),
+    optionImages: z.array(z.strictObject({src:z.string().max(60000).regex(/^data:image\/(?:svg\+xml;charset=utf-8,|(?:png|jpeg|webp);base64,)/u),alt:localizedTextSchema})).min(2).optional(),
   }).refine((question) => question.correctIndex < question.options.length, {
     path: ['correctIndex'], message: 'Answer index must be within options',
-  }),
+  }).refine(question=>!question.optionImages||question.optionImages.length===question.options.length,{path:['optionImages'],message:'Every option needs one illustration in original order'}),
   z.strictObject({
     ...questionBase,
     kind: z.literal('typed'),
     acceptedAnswers: z.array(nonEmpty).min(1),
+    answerInput: z.strictObject({
+      lang: localeTagSchema,
+      hint: localizedTextSchema.optional(),
+      guide: localizedTextSchema.optional(),
+    }).optional(),
   }),
 ]);
 
@@ -161,6 +193,20 @@ export const testSchema = z.strictObject({
   questionIds: z.array(nonEmpty),
   passRatio: z.number().gt(0).lte(1),
   reviewVocabIds: z.array(nonEmpty).optional(),
+  exam: z.strictObject({
+    instructions: localizedTextSchema,
+    sections: z.array(z.strictObject({ title: localizedTextSchema, durationSeconds: z.number().int().min(1).max(86400), questionIds: z.array(nonEmpty).min(1) })).min(1).max(20),
+    weights: z.record(nonEmpty, z.number().int().min(1).max(100)),
+    passPoints: z.number().int().positive(),
+  }).optional(),
+}).superRefine((test, ctx) => {
+  if (!test.exam) return;
+  const ids = test.exam.sections.flatMap(section => section.questionIds);
+  if (new Set(ids).size !== ids.length || JSON.stringify(ids) !== JSON.stringify(test.questionIds)) ctx.addIssue({code:'custom',path:['exam','sections'],message:'Exam sections must partition the test questions in order, exactly once'});
+  const weights = test.exam.weights;
+  if (Object.keys(weights).length !== ids.length || ids.some(id => !Object.hasOwn(weights,id))) ctx.addIssue({code:'custom',path:['exam','weights'],message:'Exam needs exactly one weight per question'});
+  const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
+  if (test.exam.passPoints > total || Math.abs(test.passRatio - test.exam.passPoints / total) > 1e-9) ctx.addIssue({code:'custom',path:['exam','passPoints'],message:'Exam pass points must fit the total and agree with passRatio'});
 });
 
 /** Structural schemas; use validateContentPack for references and lossless JSON checks. */

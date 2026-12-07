@@ -91,6 +91,26 @@ describe('opt-in testNovelty', () => {
     };
     expect(has(pack, { testNovelty: true, answerKey }, 'Test novelty:')).toBe(true);
   });
+  it('observes changed answer normalization on the next audit', () => {
+    const pack = novelPack();
+    const practice = pack.lessons[0]!.questions.find((question) => question.kind === 'typed')!;
+    if (practice.kind !== 'typed') throw new Error('Typed fixture');
+    const test = pack.assessments[0]!;
+    if (test.kind !== 'choice') throw new Error('Choice fixture');
+    test.options[test.correctIndex] = 'equivalent answer';
+    let equivalent = false;
+    const answerKey: NonNullable<CurriculumOptions['answerKey']> = (question) => {
+      const answer = question.kind === 'typed' ? question.acceptedAnswers[0]! : question.options[question.correctIndex]!;
+      const text = typeof answer === 'string' ? answer : Object.values(answer)[0]!;
+      return equivalent && text === 'equivalent answer' ? practice.acceptedAnswers[0]! : text;
+    };
+    const options = { testNovelty: true, answerKey };
+    expect(has(pack, options, 'Test novelty:')).toBe(false);
+    equivalent = true;
+    expect(has(pack, options, 'Test novelty:')).toBe(true);
+    equivalent = false;
+    expect(has(pack, options, 'Test novelty:')).toBe(false);
+  });
   it.each([() => { throw new Error('bad callback'); }, () => null, () => 42])('reports a broken answerKey without throwing', (answerKey) => {
     const options = { testNovelty: true, answerKey: answerKey as never };
     expect(() => check(novelPack(), options)).not.toThrow();

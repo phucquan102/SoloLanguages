@@ -60,3 +60,5 @@ Vấn đề cần giải quyết, ràng buộc hiện có, các lực tác độ
 | Phương án A | ... |
 | Phương án B | ... |
 ```
+
+- [0003: Backend Hono và danh mục module chung](0003-backend-and-shared-catalog.md)

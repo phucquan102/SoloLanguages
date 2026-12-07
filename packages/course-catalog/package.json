@@ -1,0 +1,21 @@
+{
+  "name": "@solo/course-catalog",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@solo/core": "0.1.0",
+    "@solo/content-schema": "0.1.0",
+    "@solo/language-sdk": "0.1.0",
+    "@solo/lang-en": "0.1.0",
+    "@solo/lang-zh": "0.1.0",
+    "@solo/lang-ko": "0.1.0"
+  }
+}

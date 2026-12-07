@@ -23,3 +23,12 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Generated speech files (npm run audio -w @solo/lang-ko)
+languages/*/audio/
+
+# Deployment release archives; only the checksum manifest is versioned.
+artifacts/

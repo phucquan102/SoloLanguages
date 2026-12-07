@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+.claude
+.codex
+.agents
+.aws
+mockup
+languages/*/audio
+artifacts
+**/*.pem
+**/*.key

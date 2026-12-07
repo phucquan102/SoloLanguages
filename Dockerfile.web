@@ -1,0 +1,22 @@
+FROM node:24.20.0-bookworm-slim AS build
+WORKDIR /app
+COPY . .
+RUN npm ci --include=dev --ignore-scripts
+RUN npm run deploy:restore-audio
+ENV VITE_API_URL=/api
+RUN npm run build:web
+RUN npm prune --omit=dev --ignore-scripts && npm cache clean --force && rm -rf languages/*/audio
+
+FROM node:24.20.0-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=10000 WEB_ROOT=/app/apps/web/dist
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/package.json ./package.json
+COPY --from=build --chown=node:node /app/apps/api ./apps/api
+COPY --from=build --chown=node:node /app/apps/web/dist ./apps/web/dist
+COPY --from=build --chown=node:node /app/packages ./packages
+COPY --from=build --chown=node:node /app/languages ./languages
+COPY --from=build --chown=node:node /app/tools/deploy/start.mjs ./tools/deploy/start.mjs
+USER node
+EXPOSE 10000
+CMD ["node", "tools/deploy/start.mjs"]

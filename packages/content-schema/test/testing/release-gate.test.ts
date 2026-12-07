@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkReleaseGate } from '@solo/content-schema/testing';
+import { checkReleaseGate, prepareReleaseGate } from '@solo/content-schema/testing';
 import { provenance } from '../fixtures/pack.ts';
 import { curriculumPack, STAGE, withReview } from '../fixtures/curriculum.ts';
 import type { MutablePack } from '../fixtures/curriculum.ts';
@@ -109,4 +109,28 @@ describe('checkReleaseGate', () => {
     checkReleaseGate(pack, [STAGE]);
     expect(JSON.stringify(pack)).toBe(before);
   });
+});
+
+
+describe('prepared release snapshot',()=>{
+ it('matches independent stage checks while reading the source only during preparation',()=>{
+  const pack=approvedPack();pack.lessons[0]!.review=draft;
+  let reads=0;const observed=new Proxy(pack,{ownKeys(target){reads++;return Reflect.ownKeys(target);}});
+  const prepared=prepareReleaseGate(observed),initialReads=reads;expect(initialReads).toBeGreaterThan(0);
+  for(const ids of [[],[STAGE],['missing'],[STAGE,STAGE]])expect(prepared(ids)).toEqual(checkReleaseGate(pack,ids));
+  expect(reads).toBe(initialReads);
+ });
+ it('isolates a snapshot from later input edits and a later audit sees those edits',()=>{
+  const pack=approvedPack(),prepared=prepareReleaseGate(pack);
+  pack.lessons[0]!.review=draft;
+  expect(prepared([STAGE])).toEqual([]);
+  expect(prepareReleaseGate(pack)([STAGE]).length).toBeGreaterThan(0);
+ });
+ it('retains invalid-input safety and keeps failed-query results independent',()=>{
+  const prepared=prepareReleaseGate({schemaVersion:2});
+  const issues=prepared([STAGE]);expect(issues.length).toBeGreaterThan(0);issues.splice(0);
+  expect(prepared([STAGE]).length).toBeGreaterThan(0);
+  expect(prepared([1] as never)).toEqual([{path:['stageIds'],message:expect.any(String)}]);
+  expect(()=>prepareReleaseGate(new Proxy({},{ownKeys(){throw null;}}))([STAGE])).not.toThrow();
+ });
 });

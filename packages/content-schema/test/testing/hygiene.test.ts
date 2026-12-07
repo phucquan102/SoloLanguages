@@ -87,6 +87,16 @@ describe('checkContentHygiene', () => {
     expect(checkContentHygiene(typedPack, options)).toEqual([]);
   });
 
+  it('distinguishes repeated locale maps from mixed objects and still checks their markup', () => {
+    const pack = { ...validPack(), extensions: { 'qaa:details': [{ vi: 'hệ' }, { vi: { instruction: 'hệ' } }, { 'en-US': 'hệ' }, { instruction: 'hệ' }, { vi: '${unfinished}' }] } };
+    const paths = checkContentHygiene(pack, options).map(issue => issue.path.join('.'));
+    expect(paths).toEqual([
+      'extensions.qaa:details.1.vi.instruction',
+      'extensions.qaa:details.3.instruction',
+      'extensions.qaa:details.4.vi',
+    ]);
+  });
+
   it('accepts a complete curriculum pack with every new block kind, review and collection', () => {
     expect(checkContentHygiene(withReview(curriculumPack()), options)).toEqual([]);
   });

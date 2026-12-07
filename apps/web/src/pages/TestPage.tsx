@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DAILY_TEST_XP, findTestAccess, getLocalStorage, own, resolveTestQuestions, resolveText, resolveThreshold, scoreTest,
+} from '@solo/core';
+import type { TestScore } from '@solo/core';
+import type { Question } from '@solo/content-schema';
+import {createExamDraftStore,examDraftKey,sessionDraftStorage} from '../exam/draft.ts';
+import {continueDailyTest,createDailyTestDraftStore,dailyTestDraftKey,dailyTestWithInput,newDailyTestRun,submitDailyTestInput} from '../daily-test/draft.ts';
+import type {DailyTestDraftStore,DailyTestRun} from '../daily-test/draft.ts';
+import {UI_LOCALE} from '../config.ts';
+import type { Answers } from '../api/client.ts';
+import { NearMissNote } from '../components/NearMissNote.tsx';
+import { Notice } from '../components/Notice.tsx';
+import {PracticeExamRunner} from '../components/PracticeExamRunner.tsx';
+import { QuestionView } from '../components/QuestionView.tsx';
+import { ReviewList } from '../components/ReviewList.tsx';
+import { t } from '../i18n/t.ts';
+import { SpeechProvider } from '../speech/SpeechProvider.tsx';
+import { Link, paths } from '../router.tsx';
+import { useCourse, useStreak, useServices } from '../state.tsx';
+
+/** Daily Test: one pass through the day's questions, 85% (or the test's own ratio) to pass, XP only on the first pass. */
+export function TestPage({ testId }: { readonly testId: string }) {
+  const { entry, course } = useCourse();
+  const access = findTestAccess(course, testId);
+  const test = entry.index.tests.get(testId);
+  const back = <Link className="btn btn-ghost" to={paths.course(entry.language, entry.course)}>{t('test.backToToday')}</Link>;
+  if (!test || !access) return <><Notice tone="warn">{t('test.notFound')}</Notice>{back}</>;
+  if (!access.open) return <><Notice tone="warn">{t('test.locked')}</Notice>{back}</>;
+  return <TestRunner testId={testId} dayId={access.dayId} />;
+}
+
+function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId: string }) {
+  const { entry, progress, dispatch, course, server } = useCourse();
+  const streak = useStreak();
+  const {remote}=useServices();
+  const test = entry.index.tests.get(testId)!;
+  const resolved = useMemo(() => resolveTestQuestions(entry.index, test), [entry.index, test]);
+  const draftStore=useMemo(()=>test.exam?createExamDraftStore(sessionDraftStorage(),examDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,testId}),test.exam,resolved.questions):undefined,[test,remote?.initial.user.id,entry.language,entry.course,testId,resolved.questions]);
+  const dailyKey=dailyTestDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,testId});
+  const dailyDraft=useMemo(()=>createDailyTestDraftStore(getLocalStorage(),dailyKey,test.passRatio,resolved.questions,entry.grader),[dailyKey,test.passRatio,resolved.questions,entry.grader]);
+  const [attempt, setAttempt] = useState(0);
+  // True once the test has been passed at any time; from then on no attempt pays XP.
+  const passedBefore = useRef(own(progress.tests, testId)?.passed ?? false);
+  const dayIndex = course.days.findIndex((day) => day.day.id === dayId);
+  const nextDayId = course.days[dayIndex + 1]?.day.id;
+  const today = streak.today;
+  const record = streak.record;
+
+  const submitted = useCallback((score: TestScore, answers: Answers): void | Promise<TestScore> => {
+    if (server) return server.test(testId, answers).then((result) => result.score);
+    dispatch({
+      type: 'test-submitted', testId, correct: score.correct, total: score.total, passed: score.passed,
+      ...(score.points!==undefined&&score.maxPoints!==undefined&&score.requiredPoints!==undefined?{examScore:{points:score.points,maxPoints:score.maxPoints,requiredPoints:score.requiredPoints}}:{}),
+      wrongQuestionIds: score.wrongQuestionIds, at: today,
+    });
+    record();
+  }, [dispatch, testId, today, record, server]);
+
+  const back = <Link className="btn btn-ghost" to={paths.day(entry.language, entry.course, dayId)}>{t('test.backToToday')}</Link>;
+  return (
+    <SpeechProvider speech={entry.speech}>
+      <div className="lesson-wrap">
+      <p className="lesson-top"><Link className="back-link" to={paths.day(entry.language, entry.course, dayId)}><span aria-hidden="true">← </span>{t('test.exit')}</Link></p>
+      <article className="test card-lg">
+        <h1>{t(test.exam?'exam.title':'test.title')}</h1>
+        {resolved.missing.length > 0 ? <Notice tone="warn">{t('test.missing', { n: resolved.missing.length })}</Notice> : null}
+        {resolved.questions.length === 0 ? <><Notice tone="warn">{t('test.empty')}</Notice>{back}</> : (
+          test.exam?<PracticeExamRunner key={`${testId}-${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back}/>:<Attempt
+            key={`${dailyKey}:${dailyDraft.fingerprint}:${attempt}`}
+            draftStore={dailyDraft}
+            passRatio={test.passRatio}
+            questions={resolved.questions}
+            paysXp={!passedBefore.current}
+            online={Boolean(server)}
+            dayId={dayId}
+            nextDayId={nextDayId}
+            onSubmitted={submitted}
+            onDiscard={()=>setAttempt(attempt+1)}
+            onRetake={(score) => { passedBefore.current = passedBefore.current || score.passed; setAttempt(attempt + 1); }}
+          />
+        )}
+      </article>
+      </div>
+    </SpeechProvider>
+  );
+}
+
+interface AttemptProps {
+  readonly draftStore:DailyTestDraftStore;
+  readonly passRatio: number;
+  readonly questions: readonly Question[];
+  /** False when the test was passed earlier: this attempt earns no XP. */
+  readonly paysXp: boolean;
+  readonly dayId: string;
+  readonly nextDayId: string | undefined;
+  readonly onSubmitted: (score: TestScore, answers: Answers) => void | Promise<TestScore>;
+  readonly online: boolean;
+  readonly onRetake: (score: TestScore) => void;
+  readonly onDiscard:()=>void;
+}
+
+function Attempt({ passRatio, questions, paysXp, dayId, nextDayId, onSubmitted, onRetake, onDiscard, online, draftStore }: AttemptProps) {
+  const { entry, course } = useCourse();
+  const [loaded]=useState(()=>draftStore.load());
+  const [run,setRun]=useState(()=>loaded.run??newDailyTestRun(questions,`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`));
+  const live=useRef(run);
+  const {session,pending,seed}=run;
+  const reported = useRef(run.delivery==='pending');
+  const [confirmedScore, setConfirmedScore] = useState<TestScore>();
+  const [saveError, setSaveError] = useState(run.delivery==='pending');
+  const [draftError,setDraftError]=useState(loaded.status==='unavailable');
+  const [discard,setDiscard]=useState(false);
+  const persist=(next:DailyTestRun)=>{const saved=draftStore.save(next);setDraftError(!saved);return saved;};
+  const update=(next:DailyTestRun|undefined)=>{if(!next)return;live.current=next;persist(next);setRun(next);};
+  useEffect(()=>{if(live.current.delivery==='active')setDraftError(!draftStore.save(live.current));},[draftStore]);
+  const localScore = useMemo(() => (session.finished ? scoreTest(session.answers, passRatio) : undefined), [session, passRatio]);
+  const score = confirmedScore;
+  const question = questions[session.index];
+
+  useEffect(() => {
+    if (!localScore || reported.current) return;
+    reported.current = true;
+    // A reload while the server response is pending must not submit this attempt twice.
+    if(online&&!draftStore.save(live.current)){setDraftError(true);setSaveError(true);return;}
+    const saved=(result:TestScore)=>{if(!draftStore.clear(seed))setDraftError(true);setConfirmedScore(result);};
+    try{
+      const response = onSubmitted(localScore, live.current.answers);
+      if (response) void response.then(saved).catch(() => setSaveError(true));
+      else saved(localScore);
+    }catch{setSaveError(true);}
+  }, [localScore, onSubmitted,online,draftStore,seed]);
+
+  if (localScore && !score) return <>
+    <Notice tone={saveError?'warn':'info'}>{t(saveError?'test.submissionUnconfirmed':'sync.saving')}</Notice>
+    {saveError?<>
+      <details><summary>{t('test.savedAnswers')}</summary>{run.answers.map((answer,index)=>{const q=questions[index]!;const text=typeof answer.input==='number'&&q.kind==='choice'?resolveText(q.options[answer.input]!,UI_LOCALE):String(answer.input);return <p key={answer.questionId}>{t('test.savedAnswer',{n:index+1,answer:text})}</p>;})}</details>
+      {discard?<div role="group" aria-label={t('test.discardWarning')}><p>{t('test.discardWarning')}</p><button className="btn btn-ghost" onClick={()=>setDiscard(false)}>{t('exam.keepDraft')}</button><button className="btn btn-primary" onClick={()=>{if(draftStore.clear(seed))onDiscard();else setDraftError(true);}}>{t('exam.confirmDiscard')}</button></div>:<button className="btn btn-ghost" onClick={()=>setDiscard(true)}>{t('exam.discard')}</button>}
+      <Link className="btn btn-ghost" to={paths.day(entry.language,entry.course,dayId)}>{t('test.backToToday')}</Link>
+    </>:null}
+    {draftError?<Notice tone="warn">{t('test.draftUnavailable')}</Notice>:null}
+  </>;
+
+  if (score) {
+    const percent = Math.round(resolveThreshold(passRatio) * 100);
+    const nextDay = course.days.find((day) => day.day.id === nextDayId);
+    return (
+      <section className={`result ${score.passed ? 'result-pass' : 'result-fail'}`} aria-label={t('test.result')}>
+        <div className="result-mark" aria-hidden="true">{score.passed ? '✓' : '↻'}</div>
+        <h2>{score.passed ? t('test.passed') : t('test.failed')}</h2>
+        <p className="score">{t('test.score', { correct: score.correct, total: score.total, percent: score.percent })}</p>
+        <p className="muted">{t('test.threshold', { percent, required: score.required, total: score.total })}</p>
+        <Notice tone={score.passed ? 'info' : 'warn'}>
+          {score.passed && paysXp ? t('test.xpFirst', { n: DAILY_TEST_XP }) : t('test.xpNone')}
+        </Notice>
+        <ReviewList entry={entry} questionIds={score.wrongQuestionIds} />
+        <div className="actions">
+          <button type="button" className="btn btn-ghost" onClick={() => onRetake(score)}>{t('test.retake')}</button>
+          {score.passed && nextDay?.unlocked ? <Link className="btn btn-ghost" to={paths.day(entry.language, entry.course, nextDay.day.id)}>{t('test.nextDay')}</Link> : null}
+          <Link className="btn btn-primary" to={paths.day(entry.language, entry.course, dayId)}>{t('test.backToToday')}</Link>
+        </div>
+      </section>
+    );
+  }
+
+  if (!question) return null;
+  const last = session.index + 1 >= session.total;
+  return (
+    <section aria-label={t('test.title')}>
+      {draftError?<Notice tone="warn">{t('test.draftUnavailable')}</Notice>:<p className="muted" role="status">{t(loaded.status==='ok'?'test.restored':'test.autosave')}</p>}
+      {loaded.status==='invalid'?<Notice tone="warn">{t('test.draftInvalid')}</Notice>:null}
+      {session.index === 0 ? <p className="muted">{t('test.intro')}</p> : null}
+      <p className="progress-line">{t('lesson.question', { n: session.index + 1, total: session.total })}</p>
+      <div className="bar test-bar" role="progressbar" aria-label={t('test.title')} aria-valuemin={0} aria-valuemax={session.total} aria-valuenow={session.index}>
+        <i style={{ width: `${(session.index / Math.max(session.total, 1)) * 100}%` }} />
+      </div>
+      <QuestionView
+        key={question.id}
+        question={question} lang={entry.bcp47} listening={question.category === 'listening'} seed={seed}
+        locked={pending !== undefined} submitLabel={last ? t('test.submit') : t('test.next')}
+        initialInput={live.current.input}
+        onInput={(input)=>{const next=dailyTestWithInput(live.current,input,questions);if(next){live.current=next;persist(next);}}}
+        onSubmit={(input) => update(submitDailyTestInput(live.current,input,questions,entry.grader))}
+      >
+        {pending ? (
+          <div className={`feedback ${pending.correct ? 'feedback-correct' : 'feedback-wrong'}`} role="status">
+            <p><strong>{pending.correct ? t('lesson.correct') : t('test.noted')}</strong></p>
+            <NearMissNote feedback={pending.feedback} />
+            <div className="actions">
+              <button type="button" className="btn btn-primary" onClick={() => update(continueDailyTest(live.current,questions))}>
+                {last ? t('test.submit') : t('test.next')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </QuestionView>
+    </section>
+  );
+}

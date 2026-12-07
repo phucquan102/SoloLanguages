@@ -1,0 +1,24 @@
+{
+  "name": "@solo/lang-ko",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "audio": "node scripts/gen-audio.mjs",
+    "review-sheet": "node scripts/review-sheet.mjs",
+    "curriculum:audit": "node scripts/audit-curriculum.mjs",
+    "curriculum:release-check": "node scripts/audit-curriculum.mjs --release",
+    "curriculum:standards": "node scripts/audit-standardization.mjs"
+  },
+  "dependencies": {
+    "@solo/language-sdk": "0.1.0",
+    "@solo/content-schema": "0.1.0",
+    "@solo/core": "0.1.0",
+    "zod": "4.6.7"
+  }
+}

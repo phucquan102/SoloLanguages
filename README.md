@@ -1,113 +1,106 @@
 # SoloLanguages
 
-Hệ thống học IELTS theo lộ trình cá nhân, từ Level 0 đến mục tiêu 7.0+, với nhiệm vụ, XP, cây kỹ năng và ôn tập bằng quiz.
+Ứng dụng học ngôn ngữ bằng React + Vite, ưu tiên tiếng Hàn: học theo ngày, luyện bài, Daily Test, từ vựng, ôn tập SRS và sổ lỗi. Module ngôn ngữ tách khỏi engine chung để thêm ngôn ngữ và khóa học mới.
+
+## Chạy ứng dụng
+
+Cần Node theo `.nvmrc` và npm workspaces; không cài CLI toàn cục.
+
+```sh
+npm ci --ignore-scripts
+npm run dev:web
+```
+
+Web mặc định ở `http://127.0.0.1:5173`. Màn đầu cho đăng nhập/tạo tài khoản để lưu tiến độ trên server, hoặc chọn **Học trên thiết bị này** để dùng dữ liệu localStorage cũ. Chế độ tài khoản cần chạy API ở phần dưới; khi API mất kết nối, web không tự chuyển dữ liệu sang chế độ local. Âm thanh bài tiếng Hàn được tạo riêng bằng `npm run audio -w @solo/lang-ko` trên macOS; file tạo ra không nằm trong Git. Script tạo tuần tự để tránh giọng macOS bị kẹt; có thể chỉnh `SOLO_AUDIO_CONCURRENCY` từ 1 đến 8 nếu cần. Khi chưa có file audio, xem thông báo khả dụng âm thanh trong ứng dụng.
+
+## Backend
+
+API Node + Hono, PostgreSQL và Drizzle có đăng ký/đăng nhập, session cookie, hồ sơ, chấm bài/kiểm tra, XP, tiến độ và ôn từ. Web và API dùng cùng một danh mục module ngôn ngữ. Giao diện đã nối tài khoản, bài học, Daily Test, hồ sơ, từ vựng và lịch ôn gõ từ sang API. Không tự động nhập điểm local vào server. Các chế độ quiz hỗn hợp/nghe/nghĩa trong tài khoản hiện là luyện thêm, không cập nhật SRS.
+
+```sh
+cp .env.example .env
+# Đổi mật khẩu và DATABASE_URL trong .env cho khớp.
+docker compose up -d db
+npm run db:migrate
+npm run dev:api
+```
+
+API local: `http://127.0.0.1:8787`; health: `/health`, readiness: `/health/ready`. Đọc [hướng dẫn backend và triển khai](docs/architecture/backend.md) để xem hợp đồng API, xử lý xung đột hai thiết bị, cấu hình HTTPS/proxy, Docker và các phần còn lại trước phát hành. Chưa deploy lên dịch vụ bên ngoài.
+
+## Kiểm tra
+
+```sh
+npm run check          # literal checker, typecheck, toàn bộ unit/contract test
+npm run build:web      # build giao diện
+# Tùy chọn: PostgreSQL dùng riêng cho kiểm thử
+TEST_DATABASE_URL=postgresql://.../solo_test npm test -- --project db
+```
+
+Không dùng database thật cho `TEST_DATABASE_URL`. Khi không có biến này, test tích hợp PostgreSQL được skip; GitHub Actions cung cấp database riêng. `npm run db:generate` sinh migration khi thay schema; `npm run db:migrate` áp dụng migration đã có.
+
+Bài học thường tự lưu câu đang làm, đáp án chọn/gõ dở, phản hồi, số lần sai và vị trí đọc trên trình duyệt. Mở lại đúng bài để tiếp tục; bản nháp tách theo tài khoản/khóa/nhiệm vụ/bài, chưa đồng bộ nhiều thiết bị. Xóa dữ liệu trình duyệt có thể mất nháp; nội dung bài thay đổi sẽ bắt đầu bản mới và báo rõ. Nút “Làm lại bài này” cho phép chủ động bắt đầu lại. Việc hoàn thành và cộng XP vẫn theo luồng xác nhận hiện có.
+
+Daily Test thường cũng tự lưu câu hiện tại, đáp án đã nộp/chọn/gõ dở và thứ tự lựa chọn trên trình duyệt, riêng theo tài khoản/khóa/đề. Reload ở câu2 tiếp tục câu2. Khi lần nộp cuối chưa xác nhận, app giữ nháp và không tự gửi lại; kiểm tra kết quả trước khi chủ động bỏ nháp/làm lượt mới. Đề thay đổi thì nháp cũ không áp dụng.
+
+Ô nhập để bộ gõ hệ điều hành hoàn tất ghép chữ trước khi nhận đáp án, tránh ghi đè ký tự tiếng Việt/Hàn lúc giao diện cập nhật. Bài yêu cầu gợi đọc Việt có thêm nút chèn ă/â/ê/ô/ơ/ư/đ tại con trỏ nếu bộ gõ gặp trục trặc.
+
+Deploy thử miễn phí bằng **Render Free + Neon Free**: xem [hướng dẫn](docs/deploy-render-free.md). `render.yaml` chỉ tạo web service Free; `Dockerfile.web` phục vụ FE và BE cùng origin. Audio dùng GitHub Release có checksum; DB và tài khoản nhà cung cấp cần cấu hình riêng.
+
+## Phạm vi giáo trình tiếng Hàn
+
+Hiện có **287 bài, 143 buổi và 948 mục từ**: Hangul H1–H5 (29 bài) T1–T22 (170 bài/85 buổi/737 mục riêng cấp1), và mười một chặng cấp2 (88 bài/44 buổi/134 mục mới). T21 củng cố người nhận, ý định, lời rủ và không thể làm; T22 thêm giao tiếp điện thoại/tin nhắn cùng lựa chọn, cam kết và danh từ hóa hoạt động. Các mẫu mở rộng sơ cấp không mặc định là ngữ pháp bắt buộc cấp 1. Mọi từ mới có gợi đọc Việt và hai ngày ôn sau khi giới thiệu. T20 gồm hai bài chuẩn bị và đề tự soạn 30 nghe/40 đọc, có chọn tranh/phản hồi, đồng hồ 40/60 phút và BE chấm trên 200 điểm. Đã có ma trận kỹ năng và kiểm tra độ phủ; độ khó chưa được kiểm định bằng dữ liệu học viên. Trọng số từng câu là rubric riêng; hướng dẫn Việt/nghe lại khác kỳ thi. Đáp án và thời hạn được khôi phục khi tải lại/quay lại trong cùng tab, riêng theo tài khoản/đề; đóng tab/xóa dữ liệu có thể mất nháp. Cấp2 đã có sinh hoạt, trình tự, du lịch, trải nghiệm, lịch hẹn, xin phép/quy tắc, việc cần làm, lời nhắc, mô tả/so sánh người/vật, chọn/mua/đổi hàng, mời/từ chối/tự nhận việc báo sự cố/nhờ sửa đọc biểu mẫu bưu điện/ngân hàng và xử lý lịch đi lại/thời điểm/khoảng chờ; [lộ trình tổng hợp](docs/curriculum/plan-ko-topik2.md) dự kiến16 chặng, mới có11 chặng. Cấp3–6 chưa có bài; chưa đủ toàn TOPIK I. Nội dung vẫn `ai-draft`; AI đối chiếu giáo trình và nguồn chính thống, chưa phê duyệt toàn khóa. Test xanh hoặc điểm đề luyện không chứng minh đạt điểm thi chính thức.
+
+Sơ cấp [TOPIK I gồm cấp 1–2](https://www.niied.go.kr/web/NIIED/contents/niiedEng/eng_topikOverview): hiện cấp1 có T1–T22, cấp2 đã có11/16 chặng theo lộ trình dự kiến. Kiểm kê tách riêng độ phủ, kiểm tra kỹ thuật và duyệt nội dung; kiểm tra thêm việc bài nghe không nhận đáp án đã bỏ từ nghe được.
+
+```sh
+npm run curriculum:audit -w @solo/lang-ko
+npm run curriculum:audit -w @solo/lang-ko -- --json
+npm run curriculum:standards -w @solo/lang-ko
+npm run curriculum:release-check -w @solo/lang-ko
+```
+
+Lệnh audit báo số bài/độ phủ và lỗi tự động riêng biệt. `release-check` hiện trả exit 1 có chủ đích vì giáo trình thiếu và chưa được duyệt. Chỉ tiêu bài/ngày/unit là kế hoạch biên soạn của dự án, không phải định mức chính thức của TOPIK. `curriculum:standards` kiểm tra tám điểm ngữ pháp/giao tiếp đã đối chiếu nguồn và ma trận đề; có thể phân tích dữ liệu thử nghiệm thật theo hướng dẫn trong [review cấp 1](docs/curriculum/review-ko-level1-20261202.md). Khi chưa có dữ liệu, trạng thái độ khó là `unmeasured`.
+
+## Luyện từ vựng và viết tiếng Hàn
+
+- **Sổ từ vựng → Luyện viết** trên từng thẻ từ, hoặc **Ôn tập thông minh → Luyện viết** để chọn từ đã học.
+- Viết bằng chuột, bút hoặc cảm ứng trên từng ô âm tiết. Có mẫu để viết đè, ẩn mẫu để tự nhớ, hoàn tác và xóa nét; phải viết đủ các ô rồi mới ghi nhận một lượt.
+- Lượt viết thử được lưu theo từ và khóa học, trên server khi đăng nhập hoặc trên thiết bị ở chế độ local. Nét vẽ chỉ giữ trong lượt luyện đang mở; chưa lưu hình, chưa chấm nét/thứ tự nét, không cộng XP hoặc thay đổi SRS.
+- Từ chưa học vẫn có thể viết thử khi bật **Hiện cả từ chưa học**, nhưng chưa ghi nhận vào tiến độ đã học.
 
 ## Cấu trúc
 
 ```text
-SoloLanguages/
-├── mockup/                 # Bản HTML tương tác, chạy độc lập; chỉ để đối chiếu giao diện
-│   ├── index.html
-│   ├── onboarding.css
-│   ├── onboarding.js
-│   ├── review-quiz.css
-│   ├── review-quiz.js
-│   ├── admin.html          # Không gian quản trị độc lập
-│   ├── admin.css
-│   └── admin.js
-├── apps/                   # Dự kiến, chưa tồn tại: web/, api/
-├── packages/
-│   ├── language-sdk/       # Hiện có: src/contract/, src/registry/, src/testing/
-│   ├── core/               # Dự kiến
-│   ├── db/                 # Dự kiến
-│   ├── i18n/               # Dự kiến
-│   ├── ui/                 # Dự kiến
-│   └── feature-*/          # Dự kiến: capability dùng chung giữa các ngôn ngữ
-├── languages/
-│   ├── _fixture/           # Hiện có: module qaa để kiểm thử; không discover ở production
-│   ├── _template/          # Dự kiến
-│   └── en/, zh/, ja/        # Dự kiến: module ngôn ngữ thật
-├── tools/
-│   ├── literal-check/      # Hiện có: bin/, src/, config/, test/
-│   └── create-language/    # Dự kiến
-├── docs/
-│   ├── product-notes.md    # Luồng sử dụng, quy tắc và phạm vi đã chốt
-│   ├── adr/                # Quyết định kiến trúc (ADR)
-│   ├── architecture/       # Tài liệu kiến trúc, hợp đồng module ngôn ngữ
-│   └── research/           # Tư liệu nghiên cứu
-├── package.json            # Monorepo npm workspaces
-├── package-lock.json
-├── tsconfig.base.json
-├── vitest.config.ts
-├── .editorconfig
-├── .nvmrc
-├── .gitattributes
-├── .gitignore
-└── README.md
+apps/web/                 React + Vite: giao diện học
+apps/api/                 Hono: HTTP, auth, dịch vụ học
+packages/course-catalog/  Đăng ký module chung cho web/API
+packages/api-contract/    Schema request và type response
+packages/core/            Engine, XP, SRS, mở bài, thống kê
+packages/db/              PostgreSQL, repository, migration
+packages/content-schema/  Định dạng và kiểm tra nội dung
+packages/language-sdk/    Hợp đồng và registry module
+languages/ko/             Hangul và TOPIK; ưu tiên hiện tại
+languages/en/             Khóa tiếng Anh; tạm dừng soạn thêm
+languages/zh/             Khóa tiếng Trung; tạm dừng soạn thêm
+languages/_fixture/       Module chỉ dùng kiểm thử
+tools/literal-check/      Giữ engine trung lập về ngôn ngữ
+mockup/                   Bản HTML tham khảo; không sửa/import vào ứng dụng
+docs/                     Kiến trúc, chương trình và bàn giao
 ```
 
-## Mở mockup
+Thêm ngôn ngữ bằng package `languages/<code>` theo hợp đồng SDK và đăng ký trong `packages/course-catalog`; không thêm nhánh ngôn ngữ vào route API hoặc engine. Mỗi ngôn ngữ có thể có nhiều khóa học, tiến độ được phân tách theo tài khoản/ngôn ngữ/khóa.
 
-Mở `mockup/index.html` bằng trình duyệt hiện đại. Không cần cài dependency hay build. Giữ các file CSS/JS cạnh file HTML.
+## Tài liệu
 
-Có thể dùng Live Server trong VS Code để mở thư mục `mockup/`. Đường dẫn trang bắt đầu sau khi chuyển thư mục là `mockup/index.html`.
+- [Bàn giao và trạng thái](docs/HANDOFF.md)
+- [Backend, API và triển khai](docs/architecture/backend.md)
+- [Hợp đồng module ngôn ngữ](docs/architecture/language-module-contract.md)
+- [Quyết định kiến trúc](docs/adr/README.md)
+- [Kế hoạch tiếng Hàn](docs/curriculum/plan-ko-hangul-topik1.md)
+- [Ghi chú sản phẩm](docs/product-notes.md)
 
-Mở `mockup/admin.html` để dùng giao diện quản trị: tổng quan, hồ sơ học viên, bài học, kho từ, ngân hàng câu hỏi, nhật ký và cấu hình học tập. Các thao tác thêm/sửa, lưu trữ/khôi phục và lọc/xuất CSV dùng dữ liệu admin mẫu riêng trên trình duyệt, chưa đồng bộ sang học viên. Trang admin chưa có xác thực hoặc phân quyền thật.
-
-### Thử hộp thư học viên ↔ admin
-
-Mở `index.html` và `admin.html` bằng cùng một Live Server (cùng trình duyệt và origin). Sau khi vào không gian học viên, bấm **Nhắn quản trị viên**, chọn **Hỏi đáp / Báo lỗi / Góp ý** và gửi tin. Trong admin, mở **Tin nhắn học viên** để xem, phản hồi và đánh dấu đã xử lý. Học viên xem trả lời trong cùng cuộc trò chuyện. Đây là mô phỏng dùng localStorage, chưa có gửi/nhận qua server.
-
-Tiến độ demo được lưu trong localStorage theo tài khoản trên trình duyệt. Chuyển từ đường dẫn file cũ sang thư mục mới hoặc đổi sang localhost có thể tạo vùng dữ liệu trình duyệt khác; dữ liệu này không nằm trong Git.
-
-## Luồng chính
-
-**Các trang học tập đã có mẫu ở cả hai khóa:** Cây kỹ năng, Sổ từ vựng, Ôn tập, Sổ lỗi, Kiểm tra, Tiến độ và Cài đặt. Tiếng Trung có Pinyin và luyện viết ngay trong thẻ từ/lượt ôn; cả hai khóa có nghe phát âm từ/câu và nghe chậm. Cài đặt âm thanh ở trang Cài đặt hoặc thanh âm thanh tại Sổ từ vựng. Âm thanh dùng giọng đọc trình duyệt nếu có, chưa phải bộ audio chuẩn của khóa học.
-
-**Trợ lý chibi:** Vào **Cài đặt → Trợ lý chibi của bạn** để chọn Naruto, Sasuke, Sakura, Luffy, Gojo hoặc Anya, đổi góc đứng, bật/tắt hoạt ảnh và gợi ý tự động. Bấm nhân vật ở góc màn hình để xem mẹo theo trang hoặc mở trợ lý hội thoại. Ảnh được tạo bằng imagegen và lưu tại `mockup/assets/companions/`; prompt và mô tả atlas nằm trong README của thư mục đó.
-
-**Cách học hiện tại:** Tổng quan hiển thị khung nhiệm vụ chính rộng. Người học hoàn thành đầy đủ theo thứ tự lộ trình rồi làm Daily Test; nhiệm vụ phụ và ôn tập là tùy chọn. Đã bỏ chọn nhịp và khái niệm phiên học. Trợ lý Người đồng hành hỗ trợ giải thích và hướng dẫn, không thay đổi số nhiệm vụ.
-
-1. Nhận thông điệp hệ thống và đồng ý tiếp nhận.
-2. Tạo tài khoản email hoặc đăng nhập; Google có luồng demo riêng.
-3. Đặt tên người dùng.
-4. Làm khảo sát ngắn hoặc chọn trực tiếp trình độ.
-5. Vào dashboard, học bài mẫu và quản lý từ vựng.
-6. Ôn bằng quiz trắc nghiệm, gõ từ, điền từ, đúng/sai và ghép cặp.
-
-## Phạm vi hiện tại
-
-Đây là mockup để phát triển trải nghiệm và nghiệp vụ, chưa phải ứng dụng production. Đăng nhập email dùng tài khoản cục bộ, Google chưa kết nối OAuth. Khảo sát ngắn chỉ gợi ý điểm xuất phát, không xác nhận CEFR hay band IELTS. Spaced repetition tự động và chương trình bài học đầy đủ chưa triển khai.
-
-## Phát triển ứng dụng sau này
-
-Giữ `mockup/` làm tài liệu đối chiếu giao diện; không sửa và không import mã từ đó vào mã mới. Mã ứng dụng nằm trong monorepo npm workspaces ở thư mục gốc, gồm lõi dùng chung và các module ngôn ngữ độc lập.
-
-Đọc theo thứ tự:
-
-1. [ADR 0001: Monorepo, lõi dùng chung và module ngôn ngữ](docs/adr/0001-monorepo-language-modules.md): vì sao tách lõi và module, quy tắc "không literal ngôn ngữ trong lõi".
-2. [ADR 0002: Toolchain TypeScript, Vitest, Zod và `tsconfig`](docs/adr/0002-toolchain-tsconfig.md): phiên bản ghim và cấu hình.
-3. [Hợp đồng module ngôn ngữ](docs/architecture/language-module-contract.md): giao diện `LanguageModule`, vòng đời registry, mã lỗi, bật/tắt module và ví dụ thêm tiếng Nhật (JLPT).
-4. [Cấu trúc repository](docs/architecture/repository-structure.md): workspace, quy ước tên, bố trí test và cách thêm module, tool, shared feature.
-5. [Danh mục ADR](docs/adr/README.md): mẫu và quy ước khi thêm quyết định mới.
-
-### Phạm vi hiện có (Phase 1)
-
-SDK module ngôn ngữ, registry, contract suite dùng lại, module mẫu `languages/_fixture` và công cụ `tools/literal-check/bin/check-no-language-literals.mjs`. Chưa có ứng dụng web, API, cơ sở dữ liệu hay module ngôn ngữ thật.
-
-Dự kiến ở các phase sau (chưa tồn tại): `packages/core`, `packages/i18n`, `packages/db`, `packages/ui`, `packages/feature-*`, `apps/web` (React + Vite), `apps/api` (NestJS), PostgreSQL, `languages/en`, `languages/zh`, `languages/ja`, `languages/_template` và `tools/create-language`. Thư mục dự kiến chỉ được tạo khi bắt đầu phase tương ứng.
-
-### Chạy lệnh
-
-Cần Node 24 (xem `.nvmrc`) và npm. Không cần cài công cụ toàn cục; mọi công cụ đến từ `npm install`.
-
-```bash
-npm install       # cài toàn bộ workspace
-npm test          # chạy Vitest: unit test và contract test
-npm run check:literals # kiểm tra literal ngôn ngữ trong lõi và SDK
-npm run check     # check:literals, typecheck rồi test
-```
-
-`check:literals` dùng TypeScript compiler API; tên mã ngôn ngữ bị cắm cờ tại key, method, accessor, enum member, import/export specifier, shorthand destructuring và property access (`o.en`), ngoài các string và thuật ngữ trong cấu hình. Biến hoặc parameter thuần không bị cắm cờ chỉ vì tên mã ngôn ngữ. Exit code: `0` sạch, `1` có finding, `2` có scan error. Xem [quy tắc literal checker](docs/architecture/repository-structure.md#quy-tắc-literal-checker).
-
-Xem [ghi chú sản phẩm](docs/product-notes.md) để tiếp tục phân tích và triển khai.
+Nội dung AI draft chưa thay thế việc duyệt chuyên môn. Tài khoản Google/OAuth, email verification, quên mật khẩu và trang quản trị thật chưa triển khai. `mockup/` là bản mô phỏng riêng, có thể mở bằng Live Server; đăng nhập và dữ liệu của mockup không dùng chung với app hoặc API.
+Backend
+cd "/Users/apple/Downloads/SoloLanguages-main/apps/api" && npm run dev
+Frontend
+cd "/Users/apple/Downloads/SoloLanguages-main/apps/web" && npm run dev

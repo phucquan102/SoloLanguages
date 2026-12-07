@@ -1,0 +1,221 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildCourseIndex, createGrader, createMemoryStorage, createProgressStore } from '@solo/core';
+import type { Services } from '../src/state.tsx';
+import { App } from '../src/App.tsx';
+import { ApiClient } from '../src/api/client.ts';
+import { AccountGate } from '../src/account/AccountGate.tsx';
+import { createApp } from '../../api/src/app.ts';
+import { parseEnv } from '../../api/src/env.ts';
+import { hashPassword } from '../../api/src/password.ts';
+import { memoryRepository } from '../../api/test/fixtures/repository.ts';
+import { answerChoice, answerTyped, click, clickLink, COURSE, LANG, makeCatalog, makeModule, makePack } from './fixtures.tsx';
+
+const base = `/learn/${LANG}/${COURSE}`;
+const apiBase = `/v1/courses/${LANG}/${COURSE}`;
+const password = 'test-password-123456';
+beforeEach(() => sessionStorage.removeItem('solo:data-mode'));
+
+async function setup() {
+  const initialPack = makePack();
+  const pack = { ...initialPack, lessons: initialPack.lessons.map((lesson) => ({ ...lesson, vocabIds: ['v1'] })), vocab: [{ id: 'v1', headword: '가', glosses: { vi: 'từ thử' }, fields: {}, examples: [], provenance: initialPack.stages[0]!.provenance }] };
+  const module = makeModule();
+  const repository = memoryRepository();
+  const user = await repository.createAccount('learner@example.com', await hashPassword(password), 'Minh');
+  await repository.updateProfile(user!.id, 1, { version: 1, displayName: 'Minh', onboarded: true, course: { language: LANG, course: COURSE } });
+  const now = new Date('2026-11-27T01:00:00Z');
+  const backend = createApp({ env: parseEnv({ DATABASE_URL: 'postgres://test@localhost/test', NODE_ENV: 'test' }), repository, now: () => now, ping: async () => {}, courses: [{ language: LANG, course: COURSE, module, pack, index: buildCourseIndex(pack, COURSE), grader: createGrader({ textTools: module.textTools }) }] });
+  let cookie = '';
+  let hold = false;
+  let release: (() => void) | undefined;
+  let loseResponse = false;
+  const bodies: { path: string; data: unknown }[] = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const path = String(input).replace(/^\/api/u, '');
+    const headers = new Headers(init?.headers);
+    headers.set('Origin', 'http://127.0.0.1:5173');
+    if (cookie) headers.set('Cookie', cookie);
+    if (path.endsWith('/submit') && hold) await new Promise<void>((resolve) => { release = resolve; });
+    if (init?.body) bodies.push({ path, data: JSON.parse(String(init.body)) });
+    const response = await backend.request(`http://api.test${path}`, { ...init, headers });
+    if (response.headers.get('set-cookie')) cookie = response.headers.get('set-cookie')!.split(';')[0]!;
+    if (path.endsWith('/submit') && loseResponse) { loseResponse = false; throw new TypeError('lost response after server commit'); }
+    return response;
+  };
+  const client = new ApiClient('/api', fetcher);
+  const initial = await client.login('learner@example.com', password);
+  const store = createProgressStore(createMemoryStorage());
+  const saveProgress = vi.spyOn(store, 'saveProgress');
+  const loadProgress = vi.spyOn(store, 'loadProgress');
+  const expired = vi.fn();
+  const services: Services = { store, now: () => now, remote: { client, initial, expired } };
+  const catalog = makeCatalog(pack);
+  const mount = (path = base) => { window.history.pushState(null, '', path); return render(<App load={async () => catalog} services={services} />); };
+  return { repository, user: user!, client, initial, services, catalog, bodies, mount, saveProgress, loadProgress, expired,
+    pause: () => { hold = true; }, release: () => { hold = false; release?.(); }, lose: () => { loseResponse = true; }, clearCookie: () => { cookie = ''; },
+  };
+}
+const change = (label: string, value: string) => act(() => fireEvent.change(screen.getByLabelText(label), { target: { value } }));
+
+async function finishFirstLesson() {
+  clickLink('Bắt đầu: Nhiệm vụ một');
+  await screen.findByText('Nội dung một');
+  click('Bắt đầu luyện'); answerChoice('b'); click('Xem kết quả');
+}
+
+describe('server-backed learner experience', () => {
+  it('persists handwriting activity from the vocabulary dialog without changing XP or SRS', async () => {
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect() {}, fillRect() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {}, arc() {}, fill() {} } as unknown as CanvasRenderingContext2D);
+    try {
+      const app = await setup();
+      await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
+      app.mount(`${base}/vocabulary`); await screen.findByText('가'); click('Luyện viết: 가');
+      const canvas = screen.getByRole('img', { name: 'Ô luyện viết: 가' });
+      act(() => { fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 30, clientY: 40, isPrimary: true }); fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 80, clientY: 100 }); fireEvent.pointerUp(canvas, { pointerId: 1 }); });
+      click('Mình đã viết thử');
+      await screen.findByText('Đã ghi nhận lượt viết thử.');
+      const state = await app.client.progress({ language: LANG, course: COURSE });
+      expect(state.progress.writing?.v1?.attempts).toBe(1);
+      expect(state.progress.xp).toBe(10);
+      expect(state.progress.vocab.v1?.box).toBe(1);
+      expect(app.saveProgress).not.toHaveBeenCalled();
+    } finally { context.mockRestore(); }
+  });
+  it('requires explicit reload after a revision conflict instead of paying or retrying a stale submission', async () => {
+    const app = await setup(); app.mount();
+    await screen.findByText('Nhiệm vụ hôm nay');
+    await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
+    await finishFirstLesson();
+    await screen.findByText('Tiến độ đã thay đổi ở thiết bị khác. Tải lại trước khi học tiếp.');
+    expect(screen.queryByText('Bạn nhận +10 XP.')).toBeNull();
+    expect(app.bodies.filter((item) => item.path.endsWith('/submit'))).toHaveLength(2);
+    click('Tải lại tiến độ'); await screen.findByText('Nội dung một');
+    expect((await app.client.progress({ language: LANG, course: COURSE })).progress.xp).toBe(10);
+  });
+  it('waits for server confirmation, submits original choice indices and preserves local data', async () => {
+    const app = await setup();
+    app.pause(); app.mount();
+    await screen.findByText('Nhiệm vụ hôm nay');
+    await finishFirstLesson();
+    expect(screen.queryByText('Bạn nhận +10 XP.')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Về Nhiệm vụ hôm nay' })).toBeNull();
+    await act(async () => app.release());
+    await screen.findByText('Bạn nhận +10 XP.');
+    const body = app.bodies.find((item) => item.path.endsWith('/lessons/l1/submit'))!.data;
+    expect(body).toEqual({ revision: 0, answers: [{ questionId: 'q1', input: 1 }] });
+    expect(app.saveProgress).not.toHaveBeenCalled();
+    expect(app.loadProgress).not.toHaveBeenCalled();
+    const saved = await app.client.progress({ language: LANG, course: COURSE });
+    expect(saved.progress.xp).toBe(10);
+    expect(saved.progress.vocab.v1?.box).toBe(1);
+  });
+  it('recovers an uncertain write by reading server progress without automatically resubmitting', async () => {
+    const app = await setup(); app.lose(); app.mount();
+    await screen.findByText('Nhiệm vụ hôm nay'); await finishFirstLesson();
+    await screen.findByText(/Chưa xác nhận được dữ liệu đã lưu/u);
+    expect(screen.queryByText('Bạn nhận +10 XP.')).toBeNull();
+    click('Tải lại tiến độ');
+    await screen.findByText('Nội dung một');
+    const submissions = app.bodies.filter((item) => item.path.endsWith('/submit'));
+    expect(submissions).toHaveLength(1);
+    expect((await app.client.progress({ language: LANG, course: COURSE })).progress.xp).toBe(10);
+  });
+  it('shows server results for Daily Tests and persists learned-word reviews', async () => {
+    const app = await setup();
+    await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
+    await app.client.lesson({ language: LANG, course: COURSE }, 'm2', 'l2', 1, [{ questionId: 'q2', input: 'hello' }]);
+    app.mount(`${base}/test/t1`);
+    await screen.findByRole('heading', { name: 'Daily Test' });
+    for (let i = 0; i < 3; i++) {
+      act(() => fireEvent.click(screen.getByLabelText(i === 1 ? 'q' : 'p')));
+      click('Câu tiếp theo');
+    }
+    act(() => fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ok' } }));
+    click('Nộp bài');
+    await screen.findByRole('heading', { name: 'Đạt' });
+    expect((await app.client.progress({ language: LANG, course: COURSE })).progress.tests.t1?.passed).toBe(true);
+    clickLink(/Ôn tập thông minh/u);
+    await screen.findByText(/từ cần ôn hôm nay/u);
+    click(/Ôn 1 từ đến hạn/u);
+    await screen.findByText('từ thử');
+    act(() => fireEvent.change(screen.getByRole('textbox'), { target: { value: '가' } })); click('Kiểm tra');
+    await screen.findByText('Kết quả đã được lưu và lịch ôn đã cập nhật.');
+    expect((await app.client.progress({ language: LANG, course: COURSE })).progress.vocab.v1?.box).toBe(2);
+  });
+  it('resumes Daily Test question two online and never resends an uncertain final submission on reload',async()=>{
+    const app=await setup();
+    await app.client.lesson({language:LANG,course:COURSE},'m1','l1',0,[{questionId:'q1',input:1}]);
+    await app.client.lesson({language:LANG,course:COURSE},'m2','l2',1,[{questionId:'q2',input:'hello'}]);
+    const first=app.mount(`${base}/test/t1`);await screen.findByText('Câu 1/4');
+    fireEvent.click(screen.getByLabelText('p'));click('Câu tiếp theo');fireEvent.click(screen.getByLabelText('q'));first.unmount();
+    const second=app.mount(`${base}/test/t1`);await screen.findByText('Câu 2/4');expect((screen.getByLabelText('q')as HTMLInputElement).checked).toBe(true);
+    click('Câu tiếp theo');fireEvent.click(screen.getByLabelText('p'));click('Câu tiếp theo');fireEvent.change(screen.getByRole('textbox'),{target:{value:'ok'}});
+    app.lose();click('Nộp bài');await screen.findByText(/Chưa xác nhận được lần nộp này/u);second.unmount();
+    app.mount(`${base}/test/t1`);await screen.findByText(/Chưa xác nhận được lần nộp này/u);
+    expect(app.bodies.filter(item=>item.path.endsWith('/tests/t1/submit'))).toHaveLength(1);
+    expect(screen.queryByText('Kết quả: 4/4 câu đúng (100%)')).toBeNull();
+    expect((await app.client.progress({language:LANG,course:COURSE})).progress.tests.t1?.attempts).toBe(1);
+    expect(app.saveProgress).not.toHaveBeenCalled();
+    click('Bỏ nháp và làm lượt mới');click('Giữ lại bản nháp');expect(screen.getByText(/Chưa xác nhận được lần nộp này/u)).toBeTruthy();
+    click('Bỏ nháp và làm lượt mới');click('Xác nhận bỏ nháp');await screen.findByText('Câu 1/4');
+    expect(app.bodies.filter(item=>item.path.endsWith('/tests/t1/submit'))).toHaveLength(1);
+  });
+  it('reloads server progress after a new mount and reports session expiry', async () => {
+    const app = await setup();
+    await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
+    const view = app.mount(); await screen.findByText('Nhiệm vụ hôm nay');
+    expect(document.querySelector('[data-stat="xp"] .stat-number')?.textContent).toBe('10');
+    view.unmount(); app.clearCookie(); app.mount();
+    await waitFor(() => expect(app.expired).toHaveBeenCalled());
+    expect(app.saveProgress).not.toHaveBeenCalled();
+  });
+  it('saves profile changes before showing success and supports pause/error/reset on the server', async () => {
+    const app = await setup();
+    await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
+    app.mount(`${base}/settings`); await screen.findByLabelText('Tên hiển thị');
+    change('Tên hiển thị', 'Lan Anh'); click('Lưu');
+    await screen.findByText('Đã lưu tên.');
+    expect((await app.client.me()).profile.data.displayName).toBe('Lan Anh');
+    clickLink(/Sổ từ vựng/u); await screen.findByText('가'); click('Tạm bỏ ôn: 가');
+    await waitFor(async () => expect((await app.client.progress({ language: LANG, course: COURSE })).progress.vocab.v1?.state).toBe('paused'));
+    clickLink(/Cài đặt/u); await screen.findByText('Đặt lại tiến độ…'); click('Đặt lại tiến độ…'); click('Xác nhận đặt lại');
+    await screen.findByText('Đã đặt lại tiến độ của khóa này.');
+    expect((await app.client.progress({ language: LANG, course: COURSE })).progress.xp).toBe(0);
+  });
+});
+
+describe('account entry', () => {
+  it('registers and completes course onboarding on the server', async () => {
+    const app = await setup(); app.clearCookie();
+    render(<AccountGate client={app.client}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    await screen.findByRole('heading', { name: 'Đăng nhập' }); click('Chưa có tài khoản? Tạo tài khoản');
+    change('Tên hiển thị', 'Học viên mới'); change('Email', 'new@example.com'); change('Mật khẩu', password); click('Tạo tài khoản');
+    await screen.findByText(/hệ thống lựa chọn/u); click('Đồng ý tiếp nhận hệ thống');
+    expect(screen.queryByText('Tiếp tục trên thiết bị này')).toBeNull();
+    click('Xác nhận danh tính');
+    const course = await screen.findByRole('button', { name: /Ngôn ngữ thử · Khóa thử,/u });
+    act(() => fireEvent.click(course)); click('Mở nhiệm vụ ngày 1');
+    await screen.findByText('Nhiệm vụ hôm nay');
+    const profile = (await app.client.me()).profile.data;
+    expect(profile.onboarded).toBe(true);
+    expect(profile.course).toEqual({ language: LANG, course: COURSE });
+  });
+  it('signs in through the form and logs out without falling back to the local profile', async () => {
+    const app = await setup(); app.clearCookie();
+    render(<AccountGate client={app.client}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    change('Email', 'learner@example.com'); change('Mật khẩu', password); click('Đăng nhập');
+    await screen.findByText('Nhiệm vụ hôm nay');
+    clickLink(/Cài đặt/u); await screen.findByText('learner@example.com'); click('Đăng xuất');
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    expect(screen.queryByText('Nhiệm vụ hôm nay')).toBeNull();
+  });
+  it('allows explicit device mode when the API is unavailable', async () => {
+    const client = new ApiClient('/api', async () => { throw new TypeError('offline'); });
+    render(<AccountGate client={client}>{() => <p>Device workspace</p>}</AccountGate>);
+    await screen.findByText('Chưa kết nối được server. Kiểm tra kết nối rồi thử lại.');
+    expect(screen.queryByText('Device workspace')).toBeNull();
+    click('Học trên thiết bị này');
+    expect(screen.getByText('Device workspace')).toBeTruthy();
+  });
+});

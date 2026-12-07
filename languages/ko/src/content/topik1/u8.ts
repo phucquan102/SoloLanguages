@@ -1,0 +1,206 @@
+import type {UnitContent} from '../unit-content.ts';
+import {t8Examples, t8GrammarManifest} from '../manifest/topik1-t8.ts';
+import {buildTopikUnit, translate as tr} from './lesson-template.ts';
+import type {AssessmentSpec, LessonSpec} from './lesson-template.ts';
+
+// Source declarations: unit, lessons, practice, assessments, days, tests, quests.
+// The prices on the labels and receipts are fictional prices for these exercises.
+const writing = '오늘 일정\n민수 씨는 수영장에서 수영해요.\n지은 씨는 운동장에서 운동해요. 카페에서 편지를 써요.\n수진 씨는 단어를 써요. 제목을 읽어요. 문장을 읽어요. 메모를 써요.\n저녁: 집에서 영화를 봐요. 드라마를 봐요. 녹차를 마셔요.';
+const clothing = '백화점 옷가게 가격표\n바지: 삼만 원 / 치마: 이만 원\n셔츠: 만 원 / 코트: 오만 원\n목도리: 오천 원 / 티셔츠: 팔천 원\n양말: 이천 원 / 장갑: 사천 원\n손님: 이 양말은 싸요. 그 코트는 비싸요.';
+const fruit = '시장 가격표\n딸기: 한 개에 삼백 원 / 복숭아: 한 개에 천 원\n배: 한 개에 이천 원 / 수박: 한 개에 만 원';
+const produce = '마트 가격표\n양파: 한 개에 오백 원 / 감자: 한 개에 삼백 원\n당근: 한 개에 천 원 / 호박: 한 개에 삼천 원\n오렌지: 한 개에 이천 원 / 레몬: 한 개에 천오백 원';
+const supplies = '문구점 가격표\n자: 천 원 / 지우개: 오백 원 / 필통: 삼천 원\n색연필: 이천 원 / 풀: 칠백 원';
+
+const request = (text: string) => `Viết bằng chữ Hangul (câu lịch sự kết thúc bằng -요), dùng mẫu xin món trực tiếp và bỏ tiểu từ tân ngữ: “${text}”`;
+const specs: readonly LessonSpec[] = [
+  {
+    slug:'market', title:'Mua và bán ở chợ', en:'Buying and selling', skill:'grammar',
+    goal:'Nói ai mua hoặc bán món gì ở chợ, siêu thị và tiệm quần áo.',
+    rule:'사다 → 사요 là mua, 팔다 → 팔아요 là bán. Khách mua một món thì dùng 사요; người bán hoặc cửa hàng bán món đó thì dùng 팔아요. Địa điểm giao dịch đi với 에서. Tân ngữ đi với 을/를.',
+    lecture:'Hãy hình dung bạn và người bán đứng ở hai phía của cùng một quầy. Cả hai nói về cùng một đôi giày nhưng động từ khác nhau tùy vai người nói. Bạn mua giày, còn người bán bán giày. Khi kể lại, đặt nơi giao dịch trước tân ngữ và để động từ ở cuối. Nghe xem người nói kéo dài phần nào ở từ bán. Chữ cuối của gốc vẫn còn khi nối với đuôi lịch sự đang học. Hãy đổi địa điểm từ chợ sang cửa hàng bách hóa rồi đọc lại câu.',
+    examples:t8Examples.market, chat:[['어디에서 신발을 사요?','Bạn mua giày ở đâu?'],['백화점에서 사요','Tôi mua ở cửa hàng bách hóa.']],
+    mistakes:[['시장에서 신발을 팔다요','시장에서 신발을 팔아요','Bỏ đuôi từ điển 다 rồi nối 아요 vào gốc 팔 để nói cửa hàng bán giày.'],['시장에 신발을 사요','시장에서 신발을 사요','Việc mua diễn ra tại chợ, nên đặt 에서 sau tên chợ hoặc địa điểm mua.']],
+    choices:[
+      ['Bạn là khách mua giày. Chọn động từ ở cuối câu.',['사요','팔아요','입어요'],0,'사요 chỉ hành động của khách mua món hàng.'],
+      ['백화점 là nơi nào?',['chợ','cửa hàng bách hóa','tiệm quần áo'],1,'백화점 là cửa hàng bách hóa, có nhiều gian hàng.'],
+      ['Chọn nơi bán quần áo chuyên biệt.',['학교','시장','옷가게'],2,'옷가게 là tiệm quần áo.'],
+      ['Người nói bán giày ở chợ. Chọn câu đúng.',['시장에서 신발을 팔아요','시장에서 신발을 사요','마트에서 신발을 사요'],0,'시장에서 nêu nơi bán, 신발을 là mặt hàng.'],
+    ],
+    types:[[tr('Tôi mua quần áo ở siêu thị.'),'저는 마트에서 옷을 사요','Nơi mua đi với 에서.'],[tr('Bạn tôi mua giày ở cửa hàng bách hóa.'),'친구는 백화점에서 신발을 사요','신발 có patchim nên gắn 을.'],[tr('Tôi bán giày ở chợ.'),'저는 시장에서 신발을 팔아요','Động từ bán ở cuối là 팔아요.'],[tr('Anh Minsu làm việc ở tiệm quần áo.'),'민수 씨는 옷가게에서 일해요','Nêu nơi làm việc bằng 에서.']],
+    review:[[tr('Theo lịch, Jieun viết thư ở đâu? Bắt đầu bằng tên và hậu tố lịch sự, nêu cô ấy làm chủ đề.'),'지은 씨는 카페에서 편지를 써요','Đọc dòng của Jieun và chọn đúng nơi viết thư.',undefined,writing],[tr('Tôi đọc tiêu đề ở thư viện.'),'저는 도서관에서 제목을 읽어요','Ôn nơi đọc và tiểu từ của 제목.']],
+  },
+  {
+    slug:'prices', title:'Hỏi giá trên nhãn', en:'Asking the price', skill:'grammar',
+    goal:'Hỏi giá một món và trả lời bằng số Hán-Hàn với 원.',
+    rule:'Dùng N은/는 얼마예요? để hỏi món đó giá bao nhiêu. Nếu đang chỉ món hàng, có thể hỏi ngắn 얼마예요? Trả lời bằng số Hán-Hàn + 원이에요. Phân biệt 몇 개 (bao nhiêu cái) và 얼마예요 (giá bao nhiêu trong ngữ cảnh này).',
+    lecture:'Một nhãn hàng thường có cả tên món và giá tiền. Đọc tên món trước để biết mình đang nhìn quần, váy, áo sơ mi hay áo khoác. Khi nói với người bán, có thể nêu món đang chỉ làm chủ đề rồi hỏi giá. Khi cả hai đã biết món nào, câu hỏi ngắn vẫn đủ. Người bán trả lời bằng số tiền và đơn vị won. Với giá hàng chục nghìn, tìm tiếng chỉ vạn trước rồi mới đọc phần nghìn hay trăm phía sau. Lắng nghe phần cuối để phân biệt hỏi một món giá bao nhiêu với hỏi có bao nhiêu món.',
+    examples:t8Examples.prices, chat:[['그 셔츠는 얼마예요?','Áo sơ mi đó giá bao nhiêu?'],['이만 원이에요','Hai mươi nghìn won.']],
+    mistakes:[['이 코트는 몇 개예요','이 코트는 얼마예요','몇 개 hỏi số cái, trong khi người mua đang muốn biết giá của áo khoác này.'],['이만 원예요','이만 원이에요','Đơn vị nguyên âm hay phụ âm quyết định đuôi. 원 kết thúc bằng ㄴ nên dùng 이에요.']],
+    choices:[
+      ['Bạn muốn biết giá của chiếc váy. Chọn câu hỏi.',['치마는 몇 개예요?','치마는 얼마예요?','치마는 어디에 있어요?'],1,'얼마예요 hỏi giá của món đã nêu.'],
+      ['Chọn câu quần giá 40.000 won.',['바지는 사천 원이에요','셔츠는 사만 원이에요','바지는 사만 원이에요'],2,'Bốn lần một vạn là 사만.'],
+      ['가격표 cho biết thông tin gì?',['giá của hàng','quầy có bao nhiêu khách','tên của khách'],0,'가격표 là nhãn hoặc bảng giá.'],
+      ['셔츠 và 코트 lần lượt là gì?',['váy và quần','áo sơ mi và áo khoác dài','áo khoác dài và áo sơ mi'],1,'Nhận diện hai món trước khi hỏi giá.'],
+    ],
+    types:[[tr('Chiếc váy này giá hai mươi nghìn won. Viết số bằng chữ.'),'이 치마는 이만 원이에요','Dùng số Hán-Hàn 이만 trước 원.'],[tr('Áo khoác dài đó giá bao nhiêu? Dùng chủ đề.'),'그 코트는 얼마예요','코트 kết thúc bằng nguyên âm nên gắn 는.','question'],[tr('Nhãn giá ở trên bàn học.'),'가격표가 책상 위에 있어요','위에 chỉ vị trí ở trên.'],[tr('Quần đó giá ba mươi nghìn won. Viết số bằng chữ.'),'그 바지는 삼만 원이에요','Giá ba vạn won viết 삼만 원.']],
+    review:[[tr('Tôi viết câu văn ở quán cà phê.'),'저는 카페에서 문장을 써요','Ôn nơi viết và tân ngữ.'],[tr('Tôi bán quần áo ở cửa hàng bách hóa.'),'저는 백화점에서 옷을 팔아요','Vai người bán dùng 팔아요.']],
+  },
+  {
+    slug:'value', title:'Miêu tả giá đắt và rẻ', en:'Cheap and expensive', skill:'grammar',
+    goal:'Dùng 싸요 và 비싸요 để miêu tả giá quần áo, tất, găng tay và khăn.',
+    rule:'싸다 → 싸요, 비싸다 → 비싸요. Hai tính từ này tự làm vị ngữ, không thêm copula sau chúng. N이/가 싸요 giới thiệu nhận xét; nêu món làm chủ đề với 은/는 nếu muốn đối chiếu hai món.',
+    lecture:'Khi đã biết giá, bạn có thể nói mình thấy món nào rẻ, món nào đắt. Hai từ chỉ giá ở đây là tính từ và đứng cuối câu như động từ đã chia. Trong cả hai từ, nguyên âm cuối của gốc đã là âm a nên dạng lịch sự không thêm một âm a thứ hai. Nghe kỹ âm đầu căng của từ rẻ. Sau đó đọc hai câu liền nhau về hai món khác nhau, một món rẻ và một món đắt. Người nghe sẽ hiểu bạn đang đối chiếu chúng qua tên món, tiểu từ chủ đề và tính từ cuối câu.',
+    examples:t8Examples.value, chat:[['이 장갑은 비싸요?','Găng tay này đắt không?'],['아니요 싸요','Không, rẻ.']],
+    mistakes:[['이 양말은 싸다요','이 양말은 싸요','Bỏ 다 của nguyên dạng 싸다 rồi dùng dạng lịch sự 싸요 để miêu tả giá.'],['목도리를 비싸요','목도리가 비싸요','Khăn là món mang đặc điểm đắt, nên dùng tiểu từ chủ ngữ khi giới thiệu nhận xét này.']],
+    choices:[
+      ['Bạn thấy găng tay rẻ. Chọn câu có đúng nghĩa.',['장갑이 없어요','장갑이 비싸요','장갑이 싸요'],2,'싸요 nghĩa là rẻ.'],
+      ['Chọn món đeo ở cổ.',['목도리','티셔츠','양말'],0,'목도리 là khăn quàng cổ.'],
+      ['Người bán nói 티셔츠는 비싸요. Thông tin chính là gì?',['Áo đã hết.','Áo thun đắt.','Áo thun rẻ.'],1,'비싸요 miêu tả giá đắt.'],
+      ['Chọn cặp tất rồi găng tay.',['장갑 양말','목도리 장갑','양말 장갑'],2,'양말 là tất, 장갑 là găng tay.'],
+    ],
+    types:[[tr('Áo thun đó đắt. Nêu áo làm chủ đề.'),'그 티셔츠는 비싸요','Dùng trực tiếp tính từ 비싸요.'],[tr('Tất này rẻ. Dùng tiểu từ chủ ngữ.'),'이 양말이 싸요','양말 có patchim nên chọn 이.'],[tr('Khăn quàng đó rẻ. Nêu khăn làm chủ đề.'),'그 목도리는 싸요','Dùng dạng ngắn 싸요.'],[tr('Găng tay đó đắt à? Nêu găng tay làm chủ đề.'),'그 장갑은 비싸요','Dạng chữ giống câu kể, ngữ điệu thay đổi khi hỏi.','question']],
+    review:[[tr('Theo lịch, Sujin viết thứ gì ngoài ghi chú? Nêu đó là một từ, trả lời bằng tên món và “là”.'),'단어예요','Dòng về Sujin nhắc đến việc viết từ và ghi chú.',undefined,writing],[tr('Bạn tôi mua váy ở tiệm quần áo.'),'친구는 옷가게에서 치마를 사요','Ôn mua, loại cửa hàng và váy.']],
+  },
+  {
+    slug:'requests', title:'Xin món hàng bằng 주세요', en:'Requesting an item', skill:'grammar',
+    goal:'Gọi món hàng hoặc xin biên lai, nói đúng số lượng trước 주세요.',
+    rule:'N 주세요 là lời đề nghị lịch sự “cho tôi N”. Có thể nêu rõ tân ngữ bằng 을/를. Khi nêu số lượng, nói tên món + số thuần Hàn dạng định từ + loại từ + 주세요. Ví dụ 한 개, 두 개. Đặt khoảng trắng trước 주세요.',
+    lecture:'Đến lượt mua, bạn nói tên món rồi thêm cụm yêu cầu lịch sự ở cuối. Bạn cũng có thể dùng cụm này khi xin túi hay xin biên lai. Nếu mua trái cây và muốn nói số lượng thì thêm số và loại từ ngay sau tên quả. Trong mẫu đếm quen thuộc, từ chỉ hai đổi sang dạng ngắn khi đứng ngay trước loại từ. Khi nghe người bán nhắc lại đơn, tách tên quả, số lượng và lời yêu cầu. Cuối cùng hãy đổi một quả đào thành hai quả lê và giữ nguyên phần kết của câu.',
+    examples:t8Examples.requests, chat:[['수박 있어요?','Có dưa hấu không ạ?'],['네 있어요','Vâng, có.']],
+    mistakes:[['복숭아 둘 개 주세요','복숭아 두 개 주세요','Trước đơn vị 개, số hai đổi từ dạng đếm độc lập 둘 sang dạng định từ 두.'],['주세요 봉투','봉투 주세요','Nêu thứ cần xin trước, rồi đặt lời yêu cầu lịch sự 주세요 ở cuối câu.']],
+    choices:[
+      ['Ở quầy, bạn cần hóa đơn. Chọn lời xin.',['영수증 주세요','봉투 주세요','수박 주세요'],0,'영수증 là biên lai mua hàng.'],
+      ['Người nghe muốn hai quả lê. Chọn lời đúng.',['배 둘 개 주세요','배 두 개 주세요','배 두 병 주세요'],1,'Quả nguyên đếm bằng 개, dạng hai là 두.'],
+      ['Dâu tây, đào, dưa hấu theo đúng thứ tự là gì?',['배 딸기 수박','복숭아 딸기 배','딸기 복숭아 수박'],2,'Ba tên tương ứng lần lượt là 딸기, 복숭아, 수박.'],
+      ['Chọn lời xin túi ở quầy.',['봉투 주세요','영수증 주세요','가격표가 있어요'],0,'봉투 để đựng món hàng.'],
+    ],
+    types:[[request('Cho tôi ba quả đào.'),'복숭아 세 개 주세요','세 개 đứng sau tên món.'],[request('Cho tôi hai quả dưa hấu.'),'수박 두 개 주세요','두 개 chỉ hai quả.'],[request('Cho tôi một quả lê.'),'배 한 개 주세요','한 개 dùng cho một quả.'],[request('Cho tôi bốn quả dâu tây.'),'딸기 네 개 주세요','Dùng 네 trước 개 rồi đến 주세요.']],
+    review:[[tr('Theo bảng, món giá năm mươi nghìn won là gì? Trả lời “Là…” với tên món.'),'코트예요','Tra bảng và tìm đúng hàng có giá 오만 원.',undefined,clothing],[tr('Tôi mua áo sơ mi ở siêu thị.'),'저는 마트에서 셔츠를 사요','Nhớ nơi mua và tên mặt hàng.']],
+  },
+  {
+    slug:'lists', title:'Nối hai món bằng 하고', en:'Listing purchases with hago', skill:'grammar',
+    goal:'Nêu hai món cần mua hoặc cần xin bằng một lượt lời có 하고.',
+    rule:'Gắn 하고 vào danh từ đầu tiên, rồi viết cách trước danh từ thứ hai. 하고 dùng được sau cả phụ âm và nguyên âm. Khi cả nhóm làm tân ngữ, có thể gắn 을/를 sau món cuối. Hôm nay xét nghĩa liệt kê “và”.',
+    lecture:'Thay vì nói hai câu riêng, bạn có thể gọi hai món trong một câu. Dấu hiệu nối danh sách đứng ngay sau tên món đầu tiên. Phần kết của tên món ấy không làm dấu hiệu này đổi dạng. Sau tên món thứ hai, chọn tiểu từ theo vai trò của cả nhóm. Khi xin món ở quầy, bạn có thể bỏ tiểu từ tân ngữ và kết thúc với lời yêu cầu quen thuộc. Hãy thử đọc danh sách rau củ, rồi đổi thành tên hai loại quả. Giữ thứ tự các món khi nhắc lại đơn để người bán dễ đối chiếu.',
+    examples:t8Examples.lists, chat:[['감자하고 당근 있어요?','Có khoai tây và cà rốt không?'],['네 있어요','Vâng, có.']],
+    mistakes:[['양파 감자하고 주세요','양파하고 감자 주세요','Trong danh sách hai món của bài, 하고 nối từ thứ nhất với từ thứ hai.'],['양파하고 감자를 비싸요','양파하고 감자가 비싸요','Cả nhóm là chủ ngữ mang đặc điểm đắt, nên gắn 가 sau 감자 trong câu này.']],
+    choices:[
+      ['Người mua xin hành tây và bí ngô. Chọn đúng hai món.',['양파하고 당근 주세요','양파하고 호박 주세요','감자하고 호박 주세요'],1,'양파 là hành tây, 호박 là bí ngô.'],
+      ['하고 được gắn ở đâu khi nối hai danh từ?',['sau động từ cuối','trước cả hai món','ngay sau danh từ đầu'],2,'Viết liền danh từ đầu với 하고.'],
+      ['레몬하고 오렌지가 있어요 nói gì?',['Có chanh vàng và cam.','Chanh vàng đắt.','Mua một quả cam.'],0,'하고 liệt kê hai loại quả.'],
+      ['Chọn cụm “khoai tây và cà rốt”, dùng 하고.',['감자 당근하고','감자하고 당근','호박하고 당근'],1,'Tên món đầu là 감자.'],
+    ],
+    types:[[tr('Tôi mua cà rốt và hành tây, theo đúng thứ tự, dùng từ nối vừa học.'),'저는 당근하고 양파를 사요','Kết thúc nhóm tân ngữ với 양파를.'],[request('Cho tôi cam và khoai tây, theo đúng thứ tự, dùng 하고.'),'오렌지하고 감자 주세요','Gắn 하고 vào 오렌지.'],[tr('Có bí ngô và chanh vàng, theo đúng thứ tự. Dùng 하고 và tiểu từ chủ ngữ.'),'호박하고 레몬이 있어요','레몬 có patchim nên dùng 이.'],[tr('Tôi bán hành tây và khoai tây ở chợ, theo đúng thứ tự, dùng 하고.'),'저는 시장에서 양파하고 감자를 팔아요','Cả danh sách là tân ngữ của 팔아요.']],
+    review:[[tr('Theo bảng giá, loại quả nào giá mười nghìn won một quả? Trả lời “Là…” với tên quả.'),'수박이에요','Dưa hấu có đơn giá 만 원.',undefined,fruit],[request('Cho tôi túi và biên lai đó, theo thứ tự đã nêu, dùng 하고.'),'봉투하고 그 영수증 주세요','영수증 chỉ biên lai, 봉투 chỉ túi đựng.']],
+  },
+  {
+    slug:'stationery', title:'Chọn 와 hoặc 과 trong danh sách', en:'Listing stationery with wa and gwa', skill:'grammar',
+    goal:'Viết danh sách văn phòng phẩm bằng 와 sau nguyên âm, 과 sau phụ âm.',
+    rule:'Gắn 와 sau danh từ kết thúc bằng nguyên âm, 과 sau danh từ có patchim. Tiểu từ thay đổi theo danh từ ngay trước nó. Cả 와/과 và 하고 đều nối được danh từ trong bài này; đề sẽ ghi rõ khi cần luyện một cách nối cụ thể.',
+    lecture:'Trên danh sách mua sắm có một cách nối khác. Lần này chính âm cuối của món đầu quyết định bạn dùng tiểu từ nào. Hộp bút có phụ âm cuối, còn thước kẻ có nguyên âm cuối. Khi đổi chỗ hai món, hãy nhìn lại món đang đứng trước từ nối. Nếu đang viết cả câu mua hàng, tiểu từ tân ngữ vẫn gắn sau tên món cuối. Thử đọc tên thước, tẩy, hộp bút và bút chì màu trong ví dụ rồi ghép từng cặp. Không cần đổi ý nghĩa của đơn hàng khi chỉ thay cách nối.',
+    examples:t8Examples.stationery, chat:[['문구점에서 필통을 팔아요?','Ở cửa hàng văn phòng phẩm có bán hộp bút không?'],['네 필통과 자를 팔아요','Vâng, có bán hộp bút và thước.']],
+    mistakes:[['필통와 자를 사요','필통과 자를 사요','필통 kết thúc bằng patchim ㅇ nên tiểu từ nối danh sách tại đây là 과.'],['지우개과 풀을 사요','지우개와 풀을 사요','지우개 kết thúc bằng nguyên âm nên tiểu từ nối danh sách tại đây là 와.']],
+    choices:[
+      ['Nối hộp bút rồi đến hồ dán, dùng cặp 와/과.',['필통와 풀','풀과 필통','필통과 풀'],2,'Theo thứ tự yêu cầu, danh từ đầu 필통 có patchim.'],
+      ['Chọn “thước và bút chì màu” theo thứ tự đó.',['자와 색연필','자과 색연필','색연필과 자'],0,'자 không có patchim nên gắn 와.'],
+      ['문구점 bán nhóm hàng nào là chính?',['giày thể thao','văn phòng phẩm','rau quả'],1,'문구점 là cửa hàng đồ dùng học tập và văn phòng phẩm.'],
+      ['Bạn cần cục tẩy. Chọn tên món.',['필통','풀','지우개'],2,'지우개 là cục tẩy, còn 풀 là hồ dán.'],
+    ],
+    types:[[tr('Tôi mua thước và hồ dán theo thứ tự đó, dùng cặp tiểu từ nối theo âm cuối.'),'저는 자와 풀을 사요','Gắn 와 vào 자, 을 vào 풀.'],[tr('Có hộp bút và cục tẩy, theo thứ tự đó, dùng 와/과 và tiểu từ chủ ngữ.'),'필통과 지우개가 있어요','필통 có patchim, 지우개 không có.'],[request('Cho tôi bút chì màu và thước, theo thứ tự đó, dùng 와/과.'),'색연필과 자 주세요','색연필 kết thúc bằng ㄹ nên gắn 과.'],[tr('Bạn tôi mua hồ dán ở cửa hàng văn phòng phẩm.'),'친구는 문구점에서 풀을 사요','Nơi hành động đứng trước tân ngữ.']],
+    review:[[tr('Theo bảng rau quả, hai nghìn won là giá của thứ quả nào? Trả lời “Là…” với tên quả.'),'오렌지예요','Tìm tên quả có giá 이천 원.',undefined,produce],[tr('Găng tay này rẻ. Dùng tiểu từ chủ ngữ.'),'이 장갑이 싸요','Miêu tả đặc điểm với 이 sau 장갑.']],
+  },
+  {
+    slug:'pairs', title:'Mua theo đôi và đọc đơn giá', en:'Pairs and unit prices', skill:'grammar',
+    goal:'Nói số đôi bằng 켤레 và phân biệt giá một đôi với giá nhiều đôi.',
+    rule:'Giày, tất và găng tay thường đếm theo đôi với 켤레. Nói 운동화 한 켤레 hoặc 양말 두 켤레. 한 켤레에 + giá cho biết giá mỗi đôi; giống 한 개에 + giá cho biết giá mỗi cái. Số đếm đôi là số thuần Hàn, còn tiền won dùng số Hán-Hàn.',
+    lecture:'Khi mua giày, một đơn vị bán thường gồm cả chiếc bên trái và chiếc bên phải. Tiếng Hàn có đơn vị đếm đôi cho giày, tất và găng tay. Nêu tên món, số lượng rồi đến đơn vị đôi. Nếu nghe thêm tiểu từ chỉ mức giá sau đơn vị đếm thì hãy xác định đó là giá cho bao nhiêu đôi. Người bán nói một đôi giá năm nghìn won; nếu bạn lấy hai đôi cùng loại, tổng tiền là mười nghìn won. Khi tự đọc, tách số đếm hàng ra khỏi số chỉ giá để chọn đúng hệ số.',
+    examples:t8Examples.pairs, chat:[['이 샌들은 얼마예요?','Xăng đan này giá bao nhiêu?'],['한 켤레에 이만 원이에요','Hai mươi nghìn won một đôi.']],
+    mistakes:[['구두 둘 켤레 주세요','구두 두 켤레 주세요','Trước đơn vị đếm đôi 켤레, dùng dạng hai ngắn 두 như trước đơn vị 개.'],['운동화 한 병 주세요','운동화 한 켤레 주세요','병 đếm chai. Để xin một đôi giày thể thao, dùng đơn vị đếm đôi 켤레.']],
+    choices:[
+      ['Chọn “ba đôi tất”.',['양말 세 켤레','샌들 세 켤레','양말 셋 켤레'],0,'세 là dạng dùng trước đơn vị đếm.'],
+      ['Một đôi dép lê giá năm nghìn won. Hai đôi cùng giá hết bao nhiêu?',['오천 원','만 원','이만 원'],1,'Hai lần 오천 원 là 만 원.'],
+      ['Chọn tên món có nghĩa là bốt.',['슬리퍼','구두','부츠'],2,'부츠 chỉ bốt, còn 슬리퍼 là dép lê.'],
+      ['Chọn câu báo đơn giá một đôi giày tây.',['구두는 한 켤레에 삼만 원이에요','구두 두 켤레 주세요','구두하고 운동화를 팔아요'],0,'한 켤레에 cho biết giá tính trên một đôi.'],
+    ],
+    types:[[request('Cho tôi một đôi bốt.'),'부츠 한 켤레 주세요','Dùng 켤레 để đếm đôi bốt.'],[request('Cho tôi ba đôi xăng đan.'),'샌들 세 켤레 주세요','Ba đôi là 세 켤레.'],[tr('Dép lê giá tám nghìn won một đôi. Nêu dép làm chủ đề, viết số bằng chữ.'),'슬리퍼는 한 켤레에 팔천 원이에요','한 켤레에 báo giá một đôi.'],[tr('Giày thể thao này giá bao nhiêu một đôi? Nêu giày làm chủ đề.'),'이 운동화는 한 켤레에 얼마예요','Câu hỏi đặt 한 켤레에 trước 얼마예요.','question']],
+    review:[[tr('Theo bảng, món văn phòng phẩm giá bảy trăm won là thứ gì? Trả lời “Là…” với tên món.'),'풀이에요','Tra đơn giá 칠백 원.',undefined,supplies],[tr('Tôi bán khoai tây và bí ngô, dùng 하고 theo thứ tự đó.'),'저는 감자하고 호박을 팔아요','Gắn 을 sau 호박.']],
+  },
+  {
+    slug:'checkout', title:'Đọc hóa đơn và nhận tiền trả lại', en:'Receipts and change', skill:'reading',
+    goal:'Phân biệt tiền mặt, thẻ, phiếu mua hàng và tính số tiền thối lại từ hóa đơn.',
+    rule:'현금 là tiền mặt; 카드 là thẻ, 상품권 là phiếu mua hàng. 잔돈 thường là tiền lẻ; 거스름돈 là tiền trả lại sau khi khách đưa dư. Nhìn số lượng và đơn giá trước khi tính tổng. Khi đề đã ghi giá giảm, lấy giá giảm để tính tiền trả lại.',
+    lecture:'Ở quầy thanh toán, bạn nhìn lại món đã chọn, số lượng và giá. Có khi hóa đơn ghi giá của một món, có khi ghi tiền cả nhóm hàng. Đọc đúng dòng trước khi cộng. Nếu người mua đưa tiền mặt nhiều hơn giá phải trả, hiệu giữa hai số là số tiền nhân viên trả lại. Người bán có thể nhắc đến tiền lẻ khi cần đồng tiền nhỏ, kể cả trước khi có giao dịch. Trong đoạn mua sắm, hãy phân biệt vật dùng để trả tiền với số tiền trả lại. Nói số tiền bằng chữ rồi kiểm tra đơn vị won ở cuối.',
+    examples:t8Examples.checkout, chat:[['계산대가 어디에 있어요?','Quầy thanh toán ở đâu?'],['입구 옆에 있어요','Ở bên cạnh lối vào.']],
+    mistakes:[['거스름돈은 삼천 켤레예요','거스름돈은 삼천 원이에요','거스름돈 là một khoản tiền, nên dùng đơn vị tiền 원 sau số Hán-Hàn.'],['카드가 아니에요','카드가 없어요','Để nói mình không có thẻ, dùng mẫu phủ định tồn tại 없어요. 아니에요 chỉ dùng để nói một vật không phải là thẻ.']],
+    choices:[
+      ['Bạn dùng 현금, đưa 10.000 won cho món 7.000 won. 거스름돈 là bao nhiêu?',['칠천 원','삼천 원','만 원'],1,'Lấy mười nghìn trừ bảy nghìn còn ba nghìn.'],
+      ['Bạn muốn nói mình có phiếu mua hàng. Chọn câu đúng.',['카드가 없어요','잔돈이 있어요','상품권이 있어요'],2,'상품권 là phiếu mua hàng.'],
+      ['Từ nào nêu chính xác tiền trả lại vì khách đưa dư?',['거스름돈','할인','계산대'],0,'거스름돈 là phần chênh lệch được trả lại.'],
+      ['Trên thông báo có ba mục 카드, 할인, 잔돈. Mục thứ hai nói về điều gì?',['thẻ','giảm giá','tiền lẻ'],1,'할인 chỉ việc giảm giá; 잔돈 là tiền lẻ.'],
+    ],
+    types:[[tr('Tôi không có tiền mặt.'),'저는 현금이 없어요','현금 có patchim nên gắn 이.'],[tr('Quầy thanh toán ở cạnh cửa ra vào.'),'계산대가 문 옆에 있어요','Đặt mốc 문 trước 옆에.'],[tr('Tôi có phiếu mua hàng.'),'저는 상품권이 있어요','Nêu người sở hữu, rồi 상품권이 있어요.'],[tr('Tiền trả lại là năm nghìn won. Dùng chủ đề và viết số bằng chữ.'),'거스름돈은 오천 원이에요','Nêu khoản tiền trả lại bằng 거스름돈은.']],
+    review:[[tr('Theo bảng áo quần, loại áo giá tám nghìn won là gì? Trả lời “Là…” với tên áo.'),'티셔츠예요','Đọc dòng tương ứng với 팔천 원.',undefined,clothing],[request('Cho tôi hai đôi giày thể thao.'),'운동화 두 켤레 주세요','Kết hợp động từ yêu cầu với số đôi.']],
+  },
+];
+
+const receipt = '영수증\n양말 두 켤레: 육천 원\n장갑 한 켤레: 사천 원\n현금: 이만 원';
+const assessment: readonly AssessmentSpec[] = [
+  [29,'lesson-a',[tr('Tôi bán trái cây ở siêu thị.'),'저는 마트에서 과일을 팔아요','Ở vai người bán, dùng 팔아요.']],
+  [29,'lesson-a',[tr('Bạn tôi mua túi ở chợ.'),'친구는 시장에서 가방을 사요','Địa điểm giao dịch là 시장에서.']],
+  [29,'lesson-a',['Chọn câu người nói mua giày, không nêu nơi.',['신발을 사요','신발을 팔아요','옷을 사요'],0,'Hành động là mua, đối tượng là giày.']],
+  [29,'lesson-a',['Đâu là cặp cửa hàng bách hóa rồi siêu thị?',['시장 백화점','백화점 마트','옷가게 시장'],1,'백화점 là cửa hàng bách hóa, 마트 là siêu thị.']],
+  [29,'lesson-b',[tr('Quần đó giá bao nhiêu? Nêu quần làm chủ đề.'),'그 바지는 얼마예요','Dùng 그 để nhắc món hàng đã được xác định.','question']],
+  [29,'lesson-b',[tr('Áo sơ mi này giá mười lăm nghìn won. Viết số bằng chữ.'),'이 셔츠는 만 오천 원이에요','Một vạn năm nghìn là 만 오천.']],
+  [29,'lesson-b',['Người bán đáp 삼만 오천 원이에요. Giá nào khớp?',['3.500 won','30.500 won','35.000 won'],2,'Ba vạn cộng năm nghìn bằng ba mươi lăm nghìn.']],
+  [29,'review',['Ôn T7: '+tr('Sujin viết ghi chú ở nhà.'),'수진 씨는 집에서 메모를 써요','Gắn 를 sau 메모 và dùng 써요.']],
+  [29,'review',['Ôn T7: '+tr('Bạn tôi bơi ở hồ bơi vào thứ Sáu.'),'친구는 금요일에 수영장에서 수영해요','Địa điểm bơi đi với 에서.']],
+  [29,'review',['Ôn T7: '+tr('Tôi viết từ và sau đó đọc câu văn. Viết hai câu có chủ đề tôi ở câu đầu, không dùng từ nối.'),'저는 단어를 써요 문장을 읽어요','Tách hai hành động, dùng 을 sau 문장.']],
+  [30,'lesson-a',[tr('Quần này rẻ. Nêu quần làm chủ đề.'),'이 바지는 싸요','Kết thúc bằng tính từ 싸요.']],
+  [30,'lesson-a',[tr('Áo sơ mi đó đắt. Dùng tiểu từ chủ ngữ.'),'그 셔츠가 비싸요','셔츠 kết thúc bằng nguyên âm, dùng 가.']],
+  [30,'lesson-a',['Chọn tên món đúng với “áo thun”.',['목도리','티셔츠','코트'],1,'티셔츠 là áo thun.']],
+  [30,'lesson-a',['Tiểu từ nào hoàn thành “Chiếc khăn đó đắt” khi nêu khăn làm chủ đề: 그 목도리___ 비싸요?',['이','은','는'],2,'목도리 kết thúc bằng nguyên âm nên tiểu từ chủ đề là 는.']],
+  [30,'lesson-b',[request('Cho tôi quả dưa hấu đó.'),'그 수박 주세요','Món đã được chỉ ra bằng 그.']],
+  [30,'lesson-b',[request('Cho tôi hai quả đào này.'),'이 복숭아 두 개 주세요','이 trước tên món, 두 개 sau tên món.']],
+  [30,'lesson-b',['Đâu là lời xin ba quả dâu tây?',['딸기 세 개 주세요','배 세 개 주세요','딸기 두 개 주세요'],0,'Chọn đúng cả tên quả lẫn số lượng.']],
+  [30,'review',['Ôn ngày 29: '+tr('Anh Minsu bán giày ở cửa hàng bách hóa.'),'민수 씨는 백화점에서 신발을 팔아요','Kết hợp người bán, nơi bán và món hàng.']],
+  [30,'review',['Ôn ngày 29: '+tr('Chiếc váy đó giá bao nhiêu? Nêu váy làm chủ đề.'),'그 치마는 얼마예요','Nêu món với 그 rồi hỏi giá.','question']],
+  [30,'review',['Ôn T7: '+tr('Theo lịch đã cho, ai viết thư? Trả lời bằng tên kèm hậu tố lịch sự và “là”.'),'지은 씨예요','Đọc dòng nhắc 편지를 써요 để xác định Jieun.',undefined,writing]],
+  [31,'lesson-a',[tr('Tôi bán cà rốt và bí ngô, theo thứ tự đó, dùng 하고.'),'저는 당근하고 호박을 팔아요','호박 có patchim nên dùng 을.']],
+  [31,'lesson-a',[request('Cho tôi chanh vàng và hành tây, theo thứ tự đó, dùng 하고.'),'레몬하고 양파 주세요','하고 nối 레몬 với 양파.']],
+  [31,'lesson-a',['Chọn danh sách “cam và bí ngô” với 하고.',['감자하고 호박','오렌지하고 당근','오렌지하고 호박'],2,'Nhìn tên hai món ở hai bên 하고.']],
+  [31,'lesson-a',['Dựa vào lời chủ tiệm 감자하고 양파를 팔아요, tiệm bán gì?',['khoai tây và hành tây','bí ngô và cà rốt','hành tây và chanh vàng'],0,'감자 và 양파 là hai món dùng làm tân ngữ.']],
+  [31,'lesson-b',[request('Cho tôi hồ dán và hộp bút, theo thứ tự đó, dùng 와/과.'),'풀과 필통 주세요','풀 có patchim, gắn 과.']],
+  [31,'lesson-b',[tr('Tôi mua cục tẩy và bút chì màu, theo thứ tự đó, dùng 와/과.'),'저는 지우개와 색연필을 사요','지우개 kết thúc bằng nguyên âm, 색연필 có patchim.']],
+  [31,'lesson-b',['Chọn cách nối thước và bút bi theo thứ tự đó với 와/과.',['자과 볼펜','자와 볼펜','볼펜과 자'],1,'Chọn 와 theo nguyên âm cuối của 자.']],
+  [31,'review',['Ôn ngày 30: '+tr('Theo nhãn giá, loại khăn nào giá năm nghìn won? Trả lời bằng tên món và “là”.'),'목도리예요','Tìm món mang giá 오천 원.',undefined,clothing]],
+  [31,'review',['Ôn ngày 30: '+tr('Theo bảng, loại quả nào giá ba trăm won một quả? Trả lời bằng tên quả và “là”.'),'딸기예요','Giá ghi cạnh dâu tây là 삼백 원.',undefined,fruit]],
+  [31,'review',['Ôn ngày 29: '+tr('Nhân viên làm việc ở tiệm quần áo. Nêu nhân viên làm chủ đề.'),'직원은 옷가게에서 일해요','Ôn từ chỉ cửa hàng và nơi làm việc.']],
+  [32,'lesson-a',[request('Cho tôi bốn đôi tất.'),'양말 네 켤레 주세요','Trước 켤레, bốn là 네.']],
+  [32,'lesson-a',[tr('Bốt giá bốn mươi nghìn won một đôi. Nêu bốt làm chủ đề, viết số bằng chữ.'),'부츠는 한 켤레에 사만 원이에요','한 켤레에 nêu đơn giá.']],
+  [32,'lesson-a',['Chọn lời xin hai đôi giày tây.',['구두 두 켤레 주세요','샌들 두 켤레 주세요','구두 세 켤레 주세요'],0,'구두 là giày tây, 두 là hai.']],
+  [32,'lesson-a',['슬리퍼 한 켤레에 육천 원이에요. Mua ba đôi cùng giá hết bao nhiêu?',['만 이천 원','만 팔천 원','육천 원'],1,'Ba lần sáu nghìn bằng mười tám nghìn won.']],
+  [32,'lesson-b',[tr('Theo biên lai, khách đưa tiền mặt hai mươi nghìn won. Tiền trả lại là bao nhiêu? Chỉ viết số tiền bằng chữ, đơn vị và đuôi lịch sự.'),'만 원이에요','Hai dòng hàng cộng thành mười nghìn. Trừ khoản đó khỏi hai mươi nghìn khách đưa.',undefined,receipt]],
+  [32,'lesson-b',[tr('Tôi có thẻ, dùng chủ đề tôi.'),'저는 카드가 있어요','카드 kết thúc bằng nguyên âm, dùng 가.']],
+  [32,'lesson-b',['Muốn hỏi chỗ trả tiền, chọn câu thích hợp.',['가격표가 얼마예요?','신발이 어디에 있어요?','계산대가 어디에 있어요?'],2,'계산대 chỉ quầy thanh toán.']],
+  [32,'lesson-b',['Bạn mua món đã giảm còn 8.000 won và đưa 10.000 won. Chọn số tiền được trả lại.',['이천 원','팔천 원','만 원'],0,'Mười nghìn trừ tám nghìn bằng hai nghìn.']],
+  [32,'review',['Ôn ngày 29: '+tr('Tôi mua giày ở siêu thị.'),'저는 마트에서 신발을 사요','Đổi nơi mua sang 마트.']],
+  [32,'review',['Ôn ngày 29: '+tr('Theo bảng, quần có giá bao nhiêu? Chỉ trả lời bằng số tiền viết bằng chữ và đuôi lịch sự.'),'삼만 원이에요','Tra dòng 바지, có giá ba vạn won.',undefined,clothing]],
+  [32,'review',['Ôn ngày 29: '+tr('Áo sơ mi này giá bao nhiêu? Nêu áo làm chủ đề.'),'이 셔츠는 얼마예요','Phân biệt 이 với 그 hoặc 저.','question']],
+  [32,'review',['Ôn ngày 30: '+request('Cho tôi bốn quả lê.'),'배 네 개 주세요','Bốn quả là 네 개.']],
+  [32,'review',['Ôn ngày 30: '+tr('Sau khi mua áo, hãy xin cả túi lẫn biên lai, nhắc túi trước. Dùng 하고, bỏ tiểu từ tân ngữ.'),'봉투하고 영수증 주세요','Nối hai món cần xin rồi kết thúc bằng 주세요.']],
+  [32,'review',['Ôn ngày 30: '+tr('Tất đó đắt. Nêu tất làm chủ đề.'),'그 양말은 비싸요','Sau 양말, dùng 은.']],
+  [32,'review',['Ôn ngày 31: '+tr('Theo bảng văn phòng phẩm, món giá ba nghìn won là gì? Trả lời “Là…” với tên món.'),'필통이에요','Tìm hàng ghi 삼천 원.',undefined,supplies]],
+  [32,'review',['Ôn ngày 31: '+tr('Theo bảng rau quả, một quả chanh vàng giá bao nhiêu? Chỉ viết số tiền bằng chữ và đuôi lịch sự.'),'천오백 원이에요','Đơn giá 레몬 ghi 천오백 원.',undefined,produce]],
+  [32,'review',['Ôn ngày 31: '+tr('Tôi mua thước và cục tẩy ở cửa hàng văn phòng phẩm, theo thứ tự đó, dùng 와/과.'),'저는 문구점에서 자와 지우개를 사요','Gắn 와 sau 자 và 를 sau 지우개.']],
+  [32,'review',['Ôn T7: '+tr('Hôm nay tôi đọc một lá thư ở nhà. Không cần đếm thư.'),'저는 오늘 집에서 편지를 읽어요','Ghép thời gian, nơi và đối tượng đọc.']],
+  [32,'review',['Ôn T7: '+tr('Bạn tôi viết tiêu đề ở trường.'),'친구는 학교에서 제목을 써요','제목 có patchim, 쓰다 thành 써요.']],
+  [32,'review',['Ôn T7: '+tr('Ngày mai tôi tập thể dục ở sân thể thao.'),'저는 내일 운동장에서 운동해요','Lịch ngày mai dùng dạng lịch sự quen thuộc với mốc 내일.']],
+];
+
+export const {unit,rawLessons,lessons,schedule,assessments,tests,quests,days} = buildTopikUnit({
+  file:'languages/ko/src/content/topik1/u8.ts', id:'ko:unit:t8', order:8, startDay:29,
+  title:'Mua sắm và thanh toán', en:'Shopping and paying', icon:'🛍️', authoredAt:'2026-11-28T00:00:00.000Z',
+  goals:['Hỏi giá, miêu tả giá và nói vai người mua hoặc người bán.','Xin đúng món và số lượng, nối danh sách bằng 하고 hoặc 와/과.','Đọc nhãn giá, tính tiền hàng và số tiền được trả lại.'],
+  specs, grammar:t8GrammarManifest, assessment,
+});
+export default {unit,lessons,quests,assessments,days,tests} satisfies UnitContent;

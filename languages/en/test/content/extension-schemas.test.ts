@@ -31,7 +31,7 @@ describe('English extension validators', () => {
     ['en:source-question', sample.source], ['en:onboarding', sample.onboarding],
     ['en:activity', { vi: 'Đọc từng nhóm chữ.' }],
     ['en:answer-mode', 'sequence'], ['en:answer-mode', 'spelling'], ['en:answer-mode', 'phone'],
-    ['en:answer-mode', 'case-sensitive'],
+    ['en:answer-mode', 'case-sensitive'], ['en:capitalised', ['I', 'English', 'Monday']],
     ['en:test-policy', { testId: 'en:test:f1-day1', afterQuestIds: ['en:quest:f1-alphabet-a-m', 'en:quest:f1-alphabet-n-z'], repeatXp: 0, reward: 'first-pass-per-day' }],
   ] as const)('accepts a well-formed %s value', (key, value) => {
     expect(issuesFor(key, value)).toEqual([]);
@@ -48,6 +48,7 @@ describe('English extension validators', () => {
     ['en:category-label', { vi: '' }], ['en:category-label', { 'not a locale': 'x' }], ['en:category-label', 'x'],
     ['en:source-question', ''], ['en:source-question', null], ['en:onboarding', null], ['en:onboarding', {}],
     ['en:activity', 'Đọc nhại'], ['en:activity', {}], ['en:test-policy', {}],
+    ['en:capitalised', []], ['en:capitalised', 'Monday'], ['en:capitalised', ['']],
     ['en:answer-mode', 'lenient'], ['en:answer-mode', null], ['en:answer-mode', { mode: 'spelling' }],
     ['en:test-policy', { testId: 'en:test:f1-day1', afterQuestIds: [], repeatXp: 20, reward: 'every-pass' }],
   ] as const)('rejects a malformed %s value %j', (key, value) => {
