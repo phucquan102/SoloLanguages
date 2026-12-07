@@ -6,24 +6,26 @@
 - Giữ BE/FE, ID và tiến độ cũ; không reset dữ liệu/dừng server. Người dùng hiện đã yêu cầu deploy Free cho1–2 người, cho phép dùng repo phucquan102/SoloLanguages. Giữ main, dùng nhánh codex/render-free; không tạo gói trả phí. Repo còn nhiều thay đổi từ trước, phải giữ nguyên.
 - Gợi đọc Việt thay RR; có gõ Hangul, canvas viết và audio. Chưa tự chấm phát âm/nét viết. Nội dung ai-draft/releasefalse; test xanh không chứng minh được duyệt hoặc đạt điểm thi thật.
 
-## Ưu tiên hiện tại: deploy miễn phí
+## Deploy Free đã chạy — 2026-12-08
 
-- User chọn Render Free + Neon Free và muốn kết nối hai tài khoản để agent triển khai. GitHub xác thực qua credential helper của máy đã kiểm được quyền push; origin=https://github.com/phucquan102/SoloLanguages.git, public. Đã đẩy snapshot f51fa403d547 lên codex/render-free, giữ main và branch/index gốc feat/language-sdk. Lịch sử local khác main, snapshot dùng tree hiện tại với parent origin/main; không merge/rewrite main.
-- Dockerfile.web + render.yaml (planfree, Singapore, health/health không truy vấnDB), WEB_ROOT phục vụFE+/api cùngorigin, cookie antoàn. start:render migration trướcserver chỉcho1instance. CORS tựlấyRENDER_EXTERNAL_URL; khôngnớiSameSite. KhôngcopyDB/tài khoảnlocallêncloud.
-- deploy/audio.json thamchiếu release audio-32410e5ba85a/speech.tar,4907 file/193849856byte, SHA256 đầyđủtrongmanifest. Archiveởartifacts/deploy/(ignored). Nodeuploadđầu bịtimeout240s; đangdùngcurlupload cótiếnđộvàgiữlocalcopy. Chỉxóaincompleteasset0bytecủachínhlầnuploadnày nếu cần. Build kiểmSHA,size,count/path/link trướcrestore; thiếuasset thìdừng. Chờassetuploadedxong rồi pushworkflowRenderimage đểverifyLinux, tạo dịchvụRender sau.
-- Kết nốiRender/Neon chưa đượcxácnhận; đã gửiđềnghịlạitheoyêucầukếtnốicủauser. KhôngdùngAPIkeys trongchat. [Hướngdẫndeploy](deploy-render-free.md) cólinkRender vàbướcNeon. Fullcheck4640 test/173file gồm9PGqua; API37test vàaudio6testqua, buildFEcóaudioqua, smokeproduction-shapedmigrations/SPA/cookie/audio206/origin guard qua (DBtest, accountQAđãdọn). RenderYAMLquaofficialJSONschema. Dockerdaemonlocaltắt; Linuximagechưaxácminhởmốcnày. Logs/private/tmp/solo-render-*.
+- App **https://solo-languages-onpk.onrender.com**, Render Free Singapore,1instance; service srv-dcbfhbe1egvs73f5iolg, Blueprint exs-dcbfg2ek1f9s73c8jr90 in_sync, deploy dep-dcbfhbu1egvs73f5ir7g live. Neon Free project small-voice-66368108/production br-morning-thunder-biqlxsnj, PG17/solo_learning; không copy DB/tài khoản local. Có1 tài khoản QA giả đã kiểm lưu bài/relogin, không là tài khoản người dùng.
+- Repo public phucquan102/SoloLanguages, origin đã nối. Branch codex/render-free commit3dd0c33bb960; giữ main và branch/index gốc feat/language-sdk/dirtyfiles. Tree local khác lịch sử main nên snapshot dùngparentorigin/main, không force/merge main. Sau deploy không push docs-only để tránh một build không cần thiết; bản ghi cuối ở workspace này.
+- Dockerfile.web+render.yaml, WEB_ROOT phục vụ FE+/api cùngorigin, cookieSecure/HttpOnly/SameSiteLax; Render cấpCORSquaRENDER_EXTERNAL_URL. start:render migration trướcserver, chỉcho1instance. Health/health khôngqueryDBđểNeonngủ; /health/ready kiểm thủ công. Neon suspend_timeout0 dùngdefault300s, không là tắt ngủ; Free từchối explicit300 nên đã giữdefault.
+- AudioRelease audio-32410e5ba85a/speech.tar:4907file/193849856byte, SHA256 trongdeploy/audio.json; GitHub đã xácnhậnuploaded+digestkhớp. Artifact local ignored ởartifacts/deploy. Nodeupload đầu timeout, curlupload thànhcông. Build kiểmhash/size/count/path/link. [Hướngdẫn](deploy-render-free.md) cócách cậpnhật audio vàdeploy.
+- Fullcheck4640test/173file gồm9PGqua; buildFEcóaudioqua; officialRenderYAMLschema valid. GitHubchecks check/render-image commit3dd0c33 đều success; RenderLinuxDockerbuild/live qua. Smokecloud đăngký/login/cookie,profile,lưu1bài,reloginprogress,JS/CSS vàM4A206 đều qua. QA secrets chỉ ở/private/tmp/solo-render-cloud-qa.json(mode600), không đưaGit/chat. Logs/private/tmp/solo-render-*; không còn blocker đăngnhập tài khoản nhàcungcấp.
 
 ## Nội dung hiện có
 
-- **Hàn287 bài/143 buổi/948 mục từ.** Hangul H1–H5:29/14/77; cấp1 T1–T22:170/85/737; cấp2:11/16 chặng,88 bài/44 buổi/134 mục mới. Sơ cấp cấp1–2:258/129/871. Cấp3–6 chưa có bài; còn5 chặng cấp2.
+- **Hàn295 bài/147 buổi/960 mục từ.** Hangul H1–H5:29/14/77; cấp1 T1–T22:170/85/737; cấp2:12/16 chặng,96 bài/48 buổi/146 mục mới. Sơ cấp cấp1–2:266/133/883. Cấp3–6 chưa có bài; còn4 chặng cấp2.
 - Cấp2 thuộc TOPIK I, không phải TOPIK II. [Plan cấp2](curriculum/plan-ko-topik2.md) tổng hợp SNU/Sejong/NIKL/KRdict, dự kiến16 chặng/128 bài/64 buổi; không coi số bài là chứng chỉ. Mỗi chặng8 bài/4 buổi/80 luyện/50 kiểm tra; từ mới ngày đầu phải dùng thật cả hai ngày cuối. Daily10 câu4/3/3, checkpoint20 câu4/4/12, đạt85% chính sách app. Không buộc đợi ngày lịch mới để học tiếp.
+- Chặng12 ngày45–48: ba bài ngữ pháp riêng V-고 나서/V-거나/N마다, 12 từ học/công việc, 80 luyện/50 kiểm tra. Giữ hoàn tất bước trước khác đã làm bước sau; lựa chọn chưa là đã chốt; mỗi đơn vị khác suốt khoảng. Review độc lập8+50/12 từ và kiểm lại các sửa nguồn đọc/nghe, từ/dạng chia đúng nơi dạy.
 - Chặng11 ngày41–44: V/A-(으)ㄹ 때, V-는 동안/N 동안; lúc/tình huống không mặc định tương lai, khoảng không tự nghĩa mọi hành động liên tục. Tuyến/thời lượng giả định: đi qua trường nhưng không dừng; chờ10 phút khác vận hành dự kiến30 phút. Minsu dự kiến đến10h50 nhưng thực tế11h từ10h20; Jieun còn chưa lên xe, Sujin có việc trong khoảng chờ. Giữ kế hoạch/cam kết khác đã làm.
 - [Review cấp1](curriculum/review-ko-level1-20261202.md): T20 đề tự soạn30 nghe/40 đọc,40/60 phút,200 điểm, BE chấm/lưu DB. Chưa có đề70 câu độc lập thứhai hoặc pilot người học (0/unmeasured). PDF Sơ cấp1 của người dùng378 trang chỉ đối chiếu chọn lọc trang đã ghi, chưa đọc toàn sách/CD; giữ ngoài repo, không dùng như toàn giáo trình cấp2.
 
 ## Quy tắc biên soạn
 
-- Builder cấp2 chung cấu trúc cấp1; prefix s2u1–s2u11, ngày theo stage. Khai từ/dạng chia đúng unit/lesson trước khi dùng; không đổi ngược ownership/whitelist từ lạ. Narration Việt chia theo câu60–150s; fallback nghe VI-only, dictation giữ lời phát. Chỉ chấm spacing nghiêm khi đề yêu cầu.
-- `sentenceVocabulary` chỉ nhận ID Hangul/cấp1; cấp2 truyền ID đã dạy. Giữ 길+이 khác 길이; N보다 có ID chuẩn so sánh từunit6. Source mới authoredAt12-07 chounit11, giữ mốc cũ (1–6:12-03,7:12-04,8:12-05,9–10:12-06). 으 trong notation -(으)ㄹ 때 khai như mảnh ngữ pháp từindex2, không là từ mới.
+- Builder cấp2 chung cấu trúc cấp1; prefix s2u1–s2u12, ngày theo stage. Khai từ/dạng chia đúng unit/lesson trước khi dùng; không đổi ngược ownership/whitelist từ lạ. Narration Việt chia theo câu60–150s; fallback nghe VI-only, dictation giữ lời phát. Chỉ chấm spacing nghiêm khi đề yêu cầu.
+- `sentenceVocabulary` chỉ nhận ID Hangul/cấp1; cấp2 truyền ID đã dạy. Giữ 길+이 khác 길이; N보다 có ID chuẩn so sánh từunit6. Source mới authoredAt12-08 chounit12,12-07 chounit11, giữ mốc cũ (1–6:12-03,7:12-04,8:12-05,9–10:12-06). 으 trong notation -(으)ㄹ 때 khai như mảnh ngữ pháp từindex2, không là từ mới.
 - `prepareReleaseGate` dùng một snapshot cho nhiều stage, không cache qua lượt sửa. Hygiene memo locale-key chỉ trong cùng audit; hồi quy mixed-map/markup vẫn qua. Timeout5s/workers3 giữ nguyên.
 
 ## Nháp và bộ gõ
@@ -34,12 +36,14 @@
 
 ## Kiểm chứng mới nhất
 
+- Chặng12: fullcheck **4673 test/175 file qua**, gồm9 PostgreSQL thật; typecheck/literal qua. Kiểm tiến độ đã hoàn tất bản cũ tiếp tục mở ngày45 bằng cùng saved progress và cùng ngày lịch;4 hồi quy riêng cho thứ tự/thân từ, khoảng cách và tagging N마다. Target đầu394/396 qua; đã sửa ngày provenance mới, nguồn đọc dùng từ chưa dạy và khai 검토해 đúng firstuse at5; fullcheck cuối không còn lỗi.
+- Audio4993 văn bản:109 mới/4884 giữ/0 lỗi. Release mới audio-a8aebfcc81e3,5016 file/199052800 byte; manifestSHA trongdeploy/audio.json. Build production qua (còn cảnh báo chunk>500kB đã có); upload/deploy đang xác minh, bản online hiện vẫn là bản trước. Logs `/private/tmp/solo-topik2-u12-*`.
 - Chặng11 review đủ8+50/12 từ, sửa nguồn thiếu liên kết actor/2 đáp án có thể đúng. Sửa2 fallback,1 parity,1 novelty sau targeted;364 test KO liên quan qua. Fullcheck **4626 test/171 file qua, gồm9 PostgreSQL thật**, typecheck/literal qua. Hygiene mẫu unit10 đo742→336ms/0 lỗi; không thay gate.
 - Audit11 nhóm0 lỗi; standards0 lỗi/pilot0/unmeasured. Audio4884 văn bản,103 mới/4781 giữ/0 lỗi. Build qua; chunk Hàn1887.33kB raw/454.87kB gzip, còn cảnh báo>500kB. FE proxy ready200, catalog287 bài/143 ngày/cấp2 có44 ngày. Lịch sử HANDOFF§51. Logs `/private/tmp/solo-topik2-u11-*`; hồi quy hygiene `/private/tmp/solo-u11-hygiene-*`. Chưa browser QA riêng nội dung4–11/điện thoại thật/canvas toàn app.
 
 ## Tiếp theo và vận hành
 
-- Unit12: trình tự học/công việc, -고 나서/-거나/마다; rồi13–16, đề độc lập và dữ liệu người học thật. Production còn bundle/tải/backup-restore/giám sát/TLS và BE session/idempotency/timer nếu cần nhiều thiết bị.
+- Unit13: thay đổi/thói quen và lý do, -아/어지다; rồi14–16, đề độc lập và dữ liệu người học thật. Production còn bundle/tải/backup-restore/giám sát/TLS và BE session/idempotency/timer nếu cần nhiều thiết bị.
 - Node24 theo.nvmrc; FE apps/web 127.0.0.1:5173, BE apps/api 127.0.0.1:8787, DB packages/db. [Backend](architecture/backend.md) có cách chạy/lưu dữ liệu.
 - PostgreSQL17 bền vững `~/Library/Application Support/SoloLanguages/postgres-17`, TCP55440/solo_learning; không tự chạy sau reboot. Test DB riêng solo_backend_test, env `~/Library/Application Support/SoloLanguages/test.env`; không in secrets/dùng DB app cho test. Không chạy audio cùng fulltests.
 - DB cũ trong tmp mất file; người dùng chọn DB mới. Phần cũ giữ `~/Library/Application Support/SoloLanguages/recovery-20261202`, không phải backup đầy đủ; tài khoản online cũ chưa khôi phục. Không reset localStorage.

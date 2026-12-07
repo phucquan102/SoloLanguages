@@ -1,6 +1,6 @@
 # Lộ trình tiếng Hàn cấp 2 — tổng hợp và triển khai
 
-Cập nhật2026-12-07. Cấp2 trong app là **cấp2 của TOPIK I**, không phải kỳ thi TOPIK II. Lộ trình nối tiếp Hangul và cấp1; không tạo lại ID/từ vựng đã có. Đây là thiết kế của dự án dựa trên các nguồn dưới đây, không phải giáo trình được các tổ chức ấy chứng nhận.
+Cập nhật2026-12-08. Cấp2 trong app là **cấp2 của TOPIK I**, không phải kỳ thi TOPIK II. Lộ trình nối tiếp Hangul và cấp1; không tạo lại ID/từ vựng đã có. Đây là thiết kế của dự án dựa trên các nguồn dưới đây, không phải giáo trình được các tổ chức ấy chứng nhận.
 
 ## Nguồn và cách tổng hợp
 
@@ -31,7 +31,7 @@ Mốc biên soạn nội bộ:16 chặng, mỗi chặng8 bài/4 buổi, tổng12
 | 9 | Đọc thông tin chỗ ở, yêu cầu sửa đồ và giải thích sự cố | -는데/-(으)ㄴ데 trong phạm vi làm nền | Đã có8 bài, ngày33–36,12 từ |
 | 10 | Dùng bưu điện và ngân hàng qua hội thoại/bảng thông tin | Ôn yêu cầu, quy tắc, thứ tự, nhãn biểu mẫu | Đã có8 bài, ngày37–40,12 từ |
 | 11 | Lập lịch đi lại, xử lý trễ/đổi tuyến và thời lượng | -(으)ㄹ 때; -는 동안; ôn điều kiện | Đã có8 bài, ngày41–44,12 từ |
-| 12 | Kể việc học và công việc theo trình tự | -고 나서; -거나; mỗi N/마다 theo mục tiêu | Chưa soạn |
+| 12 | Kể việc học và công việc theo trình tự | -고 나서; -거나; N마다 | Đã có8 bài, ngày45–48,12 từ |
 | 13 | Diễn đạt thay đổi/thói quen và lý do | -아/어지다; ôn nối câu có căn cứ | Chưa soạn |
 | 14 | Phân biệt thông tin chắc, nhận xét và suy đoán có dấu hiệu | -(으)ㄴ/는 것 같다 trong phạm vi sơ cấp | Chưa soạn |
 | 15 | Đọc đoạn tổng hợp mới, tìm ý chính, chi tiết sai, thứ tự và suy luận ngắn | Ôn cấu trúc đã học, không đưa ngữ pháp mới để gây khó | Chưa soạn |
@@ -166,3 +166,14 @@ Mười hai từ giới thiệu ngày41, được dùng thật trong câu hỏi 
 ## Trạng thái và giới hạn
 
 Hiện cấp2 có88 bài/44 buổi/134 mục mới,880 câu luyện/550 câu kiểm tra. Cấp1 giữ170 bài/85 buổi/737 mục. Toàn khóa Hàn287 bài/143 buổi/948 mục. Đây là mười một chặng đầu của kế hoạch; còn5 chặng, chưa hoàn tất cấp2, chưa kiểm định độ khó bằng dữ liệu người học và chưa gán trạng thái approved. Audio là TTS của app. Tài liệu PDF Sơ cấp1 người dùng đưa trước đó không bị dùng như thể đó là giáo trình đầy đủ cấp2.
+
+## Chặng12: trình tự học, công việc và tần suất
+
+Ba bài ngữ pháp riêng luyện V-고 나서, V-거나 và N마다; các tình huống học/chuẩn bị bài, tài liệu/báo cáo, họp/kiểm tra/trình bày đều tự soạn. Đề yêu cầu mẫu đích khi nhiều cách diễn đạt tự nhiên có thể cùng đúng. Không lấy một lựa chọn hoặc kế hoạch làm bằng chứng việc đã hoàn thành.
+
+- [NIKL326465](https://www.korean.go.kr/front/onlineQna/onlineQnaView.do?mn_id=90&pageIndex=1&qna_seq=326465), mở trực tiếp: -고 cũng có thể diễn đạt trình tự; -고 나서 nhấn việc trước hoàn tất rồi việc sau, không tự buộc hành động sau diễn ra ngay hay toàn câu luôn ở quá khứ.
+- [KRdict66346, -거나](https://krdict.korean.go.kr/eng/dicSearch/SearchView?ParaWordNo=66346), mở trực tiếp: chặng này giới hạn ở nghĩa lựa chọn hành động, không dạy rằng mẫu chỉ có nghĩa này hoặc chỉ cho phép đúng một lựa chọn trong mọi ngữ cảnh. Với 듣다/쓰다/만들다 giữ 듣거나/쓰거나/만들거나.
+- [KRdict70331, 마다](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=70331), mở trực tiếp: trợ từ gắn danh từ, biểu đạt mỗi đơn vị hoặc mỗi khoảng lặp lại. 회의마다 và 십 분마다 không đồng nghĩa làm liên tục suốt một cuộc họp hay mười phút.
+- Phát âm đối chiếu [복습하다14547](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=14547), [예습하다14152](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=14152), mở trực tiếp. Các mục còn lại kiểm qua trích đoạn chính thống; [NIKL320440 về 회의](https://korean.go.kr/front/onlineQna/onlineQnaView.do?mn_id=216&pageIndex=1&qna_seq=320440) chỉ đọc trích đoạn lập chỉ mục vì mở trực tiếp lỗi. Không khẳng định chỉ có một hay hai cách đọc chuẩn của 회의; app chọn một cách để gợi đọc.
+
+Nguồn dùng để xác minh cách dùng, không sao chép ví dụ, bài tập hoặc audio. Giữ trạng thái ai-draft và chưa có dữ liệu pilot người học.

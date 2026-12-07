@@ -43,6 +43,9 @@ const patterns:Readonly<Record<string,string>>={
  'requests-and-status':'Nêu hiện tượng, nhờ kiểm tra và giữ riêng yêu cầu với kết quả.',
  'travel-moments':'V/A-(으)ㄹ 때: thời điểm/tình huống, không tự xác nhận việc tương lai đã xảy ra.',
  'during-travel':'V-는 동안 / N 동안: trong lúc một việc diễn ra / trong một khoảng thời gian.',
+ 'after-completion':'V-고 나서: hoàn thành hành động trước rồi thực hiện việc sau.',
+ 'action-alternatives':'V-거나: nêu các lựa chọn hành động theo ngữ cảnh.',
+ 'recurring-units':'N마다: mỗi đơn vị hoặc cứ mỗi khoảng, viết liền với danh từ.',
  conditions:'V/A-(으)면: nếu điều kiện thì hành động.',
 };
 export function levelTwoVocabulary(text:string,unit:number):string[]{
@@ -51,7 +54,8 @@ export function levelTwoVocabulary(text:string,unit:number):string[]{
  const forms=topik2Forms.filter(f=>f.unit<=unit).filter(f=>tokens.includes(f.form)).flatMap(f=>rows.filter(r=>r.hangul===f.lemma).map(r=>r.id));
  const own=available.filter(r=>r.surfaceForms?.some(f=>tokens.includes(f))||tokens.some(t=>t===r.hangul||['이','가','은','는','을','를','에','에서','으로','로','도','예요','이에요','하고'].some(end=>t===r.hangul+end))).map(r=>r.id);
  const compared=unit<6?[]:[...hangulVocabManifest,...topik1VocabManifest,...available].filter(r=>tokens.includes(r.hangul+'보다')).map(r=>r.id);
- return [...new Set([...sentenceVocabulary(text,22,new Set(available.map(r=>r.id))),...forms,...own,...compared])];
+ const recurring=unit<12?[]:[...hangulVocabManifest,...topik1VocabManifest,...available].filter(r=>tokens.includes(r.hangul+'마다')).map(r=>r.id);
+ return [...new Set([...sentenceVocabulary(text,22,new Set(available.map(r=>r.id))),...forms,...own,...compared,...recurring])];
 }
 export function buildLevelTwoUnit(order:number,title:string,en:string,goals:readonly string[],specs:readonly LessonSpec[],assessment:readonly AssessmentSpec[],options:{authoredAt?:string}={}){
  const prefix=`s2u${order}`;

@@ -182,6 +182,23 @@ const groups:readonly [unit:number,slug:string,words:readonly Word[]][]=[
   ['soyodoeda','소요되다','cần, mất (thời gian/nguồn lực)','verb','mixed','삼십 분이 소요돼요','Cần ba mươi phút.'],
   ['jiyeondoeda','지연되다','bị chậm, bị trì hoãn','verb','mixed','출발이 지연돼요','Việc xuất phát bị chậm.'],
  ]],
+ [12,'study-preparation',[
+  ['bokseup','복습','việc ôn lại bài đã học','noun','sino','복습이 필요해요','Cần ôn lại bài.','복씁'],
+  ['bokseuphada','복습하다','ôn lại bài đã học','verb','mixed','한국어를 복습해요','Tôi ôn lại tiếng Hàn.','복쓰파다'],
+  ['yeseup','예습','việc chuẩn bị bài trước khi học','noun','sino','예습이 필요해요','Cần chuẩn bị bài trước.'],
+  ['yeseuphada','예습하다','chuẩn bị bài trước khi học','verb','mixed','집에서 예습해요','Tôi chuẩn bị bài trước ở nhà.','예스파다'],
+  ['jaryo','자료','tài liệu, dữ liệu phục vụ một việc','noun','sino','자료를 읽어요','Tôi đọc tài liệu.'],
+  ['bogoseo','보고서','bản báo cáo','noun','sino','보고서를 작성해요','Tôi soạn bản báo cáo.'],
+ ]],
+ [12,'work-stages',[
+  ['eommu','업무','công việc, nghiệp vụ cần thực hiện','noun','sino','업무 내용을 확인해요','Tôi kiểm tra nội dung công việc.','엄무'],
+  ['hoeui','회의','cuộc họp','noun','sino','회의는 오후 두 시예요','Cuộc họp diễn ra lúc hai giờ chiều.'],
+  ['geomto','검토','việc xem xét, rà soát kỹ','noun','sino','검토가 필요해요','Cần rà soát.'],
+  ['geomtohada','검토하다','xem xét, rà soát kỹ','verb','mixed','보고서를 검토해요','Tôi rà soát bản báo cáo.'],
+  ['balpyo','발표','việc trình bày, công bố (ở đây: trình bày)','noun','sino','발표를 준비해요','Tôi chuẩn bị phần trình bày.'],
+  ['balpyohada','발표하다','trình bày, công bố (ở đây: trình bày)','verb','mixed','한국어로 발표해요','Tôi trình bày bằng tiếng Hàn.'],
+ ]],
+
 ];
 export const topik2OwnForms=[
  {unit:1,at:0,lemma:'정리하다',polite:'정리해요',past:'정리했어요',formal:'정리합니다',formalQuestion:'정리합니까'},
@@ -221,6 +238,11 @@ export const topik2OwnForms=[
  {unit:11,at:1,lemma:'대기하다',polite:'대기해요',past:'대기했어요',formal:'대기합니다',formalQuestion:'대기합니까'},
  {unit:11,at:1,lemma:'소요되다',polite:'소요돼요',past:'소요됐어요',formal:'소요됩니다',formalQuestion:'소요됩니까'},
  {unit:11,at:1,lemma:'지연되다',polite:'지연돼요',past:'지연됐어요',formal:'지연됩니다',formalQuestion:'지연됩니까'},
+ {unit:12,at:0,lemma:'복습하다',polite:'복습해요',past:'복습했어요',formal:'복습합니다',formalQuestion:'복습합니까'},
+ {unit:12,at:0,lemma:'예습하다',polite:'예습해요',past:'예습했어요',formal:'예습합니다',formalQuestion:'예습합니까'},
+ {unit:12,at:1,lemma:'검토하다',polite:'검토해요',past:'검토했어요',formal:'검토합니다',formalQuestion:'검토합니까'},
+ {unit:12,at:1,lemma:'발표하다',polite:'발표해요',past:'발표했어요',formal:'발표합니다',formalQuestion:'발표합니까'},
+
 ];
 export const topik2VocabManifest:readonly Topik1VocabRow[]=groups.flatMap(([unit,slug,words])=>words.map(([id,hangul,meaning,pos,origin,ko,vi,pronunciation])=>{
  const own=topik2OwnForms.find(f=>f.lemma===hangul);
@@ -259,4 +281,9 @@ export const topik2Forms=[
  ...['입금하다','송금하다'].flatMap(lemma=>[lemma.slice(0,-1)+'고',lemma.slice(0,-2)+'해',lemma.slice(0,-2)+'할게요',lemma.slice(0,-1)+'는데'].map(form=>({lemma,form,unit:10,at:3}))),
  ...[['가다','갈'],['타다','탈'],['내리다','내릴'],['갈아타다','갈아탈'],['도착하다','도착할'],['출발하다','출발할'],['정차하다','정차할'],['운행하다','운행할'],['기다리다','기다릴'],['듣다','들을'],['만들다','만들'],['먹다','먹을'],['바쁘다','바쁠'],['피곤하다','피곤할'],['춥다','추울'],['덥다','더울']].map(([lemma,form])=>({lemma:lemma!,form:form!,unit:11,at:2})),
  ...[['대기하다','대기하는'],['운행하다','운행하는'],['정차하다','정차하는'],['가다','가는'],['오다','오는'],['타다','타는'],['갈아타다','갈아타는'],['기다리다','기다리는'],['읽다','읽는'],['듣다','듣는'],['만들다','만드는']].map(([lemma,form])=>({lemma:lemma!,form:form!,unit:11,at:3})),
+ ...['복습하다','예습하다','검토하다','발표하다','공부하다','일하다','먹다','확인하다','제출하다','작성하다','완료하다','하다','읽다','쓰다','듣다','만들다'].map(lemma=>({lemma,form:lemma.slice(0,-1)+'고',unit:12,at:2})),
+ ...['읽다','쓰다','듣다','만들다','공부하다','일하다','쉬다','복습하다','예습하다','검토하다','발표하다','확인하다'].map(lemma=>({lemma,form:lemma.slice(0,-1)+'거나',unit:12,at:3})),
+
+ {lemma:'발표하다',form:'발표할게요',unit:12,at:2},
+ {lemma:'검토하다',form:'검토해',unit:12,at:5},
 ];
