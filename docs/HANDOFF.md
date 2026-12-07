@@ -647,3 +647,7 @@ Chủ dự án hỏi giáo trình đã đầy đủ và chuẩn TOPIK hay chưa.
 - Thêm hồi quy tích hợp: hoàn thành toàn bộ bản cũ bằng một ngày, cùng Progress mở unit12ngày45/khóa46 tới khi đủ việc, giữ tiến độ/XP cũ. Không sửa DB/schema hay dữ liệu học. Thêm4test retrieval/semantic/spacing/tagging cho 듣고/듣거나/만들거나/mada; suite chung vẫn kiểm80/50/từ đã dạy/nguồn nghe/cân đáp án/narration.
 - Tổng mới295lesson/147day/960vocab; cấp2 có12/16chặng/96lesson/48day/146vocab; sơ cấp266/133/883, cònunit13–16. Tiếp unit13 -아/어지다/thay đổi và lý do theo plan.
 - Audio4993văn bản/109mới/4884giữ/0lỗi; immutableRelease mới audio-a8aebfcc81e3,5016files/199052800bytes/SHA256trongmanifest. Đang build/upload trước khi push nhánhdeploy; giữ service Free/Neon/dữ liệu, không tạo tài nguyên mới. Logs `/private/tmp/solo-topik2-u12-*`.
+
+- **Đã live unit12**: runtime5791c3fcd910d9e40ca44f51e3d98a1d2e32ae81, deploydep-dcbj360u01pc7397015g. AudioGitHubuploaded size199052800/digestSHA256khớpmanifest; uploadfull chậm, lầnđầu timeout, lần240s được dừng để tăng900s, lầnHTTP1.1+900s thànhcông. LinuxRenderimagecheckqua; smokecloud295bài/48ngày cấp2/unit12,health+DB,cookie/login/relogin giữQAprogress,2audionew206/M4Aqua. Không tạoQA mới hoặc sửa learningprogress. Docs sau live dùng[skip render];mainđồngbộfast-forward,khoảnhistorycũgiữ,khôngforce. Codecheckout/indexfeat/language-sdkvẫnnguyên; nhánhgốccònstatusdirtyvìbasecũdùcodeđãcommittedtrênnhánhdeploy/main.
+
+- GitHub Actions runtime5791c3f: Check47933315169 và Render image47933315131 đều completed/success, gồm kiểm Linux thật.

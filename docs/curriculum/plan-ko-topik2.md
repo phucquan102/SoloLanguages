@@ -177,3 +177,10 @@ Ba bài ngữ pháp riêng luyện V-고 나서, V-거나 và N마다; các tìn
 - Phát âm đối chiếu [복습하다14547](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=14547), [예습하다14152](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=14152), mở trực tiếp. Các mục còn lại kiểm qua trích đoạn chính thống; [NIKL320440 về 회의](https://korean.go.kr/front/onlineQna/onlineQnaView.do?mn_id=216&pageIndex=1&qna_seq=320440) chỉ đọc trích đoạn lập chỉ mục vì mở trực tiếp lỗi. Không khẳng định chỉ có một hay hai cách đọc chuẩn của 회의; app chọn một cách để gợi đọc.
 
 Nguồn dùng để xác minh cách dùng, không sao chép ví dụ, bài tập hoặc audio. Giữ trạng thái ai-draft và chưa có dữ liệu pilot người học.
+
+### Chuẩn bị chặng13 (chưa có bài chạy)
+
+- Giới hạn A-아/어지다 cho thay đổi trạng thái; không ghép thêm cách dùng bị động của động từ. Đối chiếu trước/sau cùng người/vật và cùng thuộc tính; “tốt hơn trước” chưa tự bảo đảm mức tuyệt đối là tốt.
+- Dự kiến luyện 좋아지다/작아지다/커지다/예뻐지다/바빠지다/추워지다/따뜻해지다 sau khi khai dạng đúng nơi dạy. Thì hiện tại, đã thay đổi và dự kiến thay đổi phải có ngữ cảnh riêng; 좋아지지 않았어요 không tự nghĩa xấu đi.
+- [NIKL327674](https://www.korean.go.kr/front/onlineQna/onlineQnaView.do?mn_id=261&pageIndex=1&qna_seq=327674): mở trực tiếp phần trả lời về thay đổi trạng thái và cách chia. [NIKL333398](https://www.korean.go.kr/front/onlineQna/onlineQnaView.do?mn_id=57&pageIndex=1&qna_seq=333398): mở HTML, nội dung trả lời đối chiếu qua trích đoạn lập chỉ mục, viết liền 좋아지다/추워졌어요; không ghép khoảng trắng trong dạng này.
+- Bài đọc dự kiến hai thẻ cùng phòng trước/sau; bài nghe ghép thực tế với phủ định hoặc dự kiến, yêu cầu chọn thay đổi được xác nhận. Đây là thiết kế của dự án, chưa triển khai và chưa coi nguồn là bài tập mẫu để sao chép.
