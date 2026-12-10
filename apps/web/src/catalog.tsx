@@ -5,10 +5,13 @@ import { asContentPack, buildCourseIndex, courseHasLessons, createGrader, isAiDr
 import type { CourseIndex, Grader, ModuleGrade } from '@solo/core';
 import type { LanguageModule, LanguageRegistry, Messages, SpeechConfig, TextTools } from '@solo/language-sdk';
 import { UI_LOCALE } from './config.ts';
+import {quickPlacement} from '@solo/core';
+import type {QuickPlacement} from '@solo/core';
 import { t } from './i18n/t.ts';
 import { createAppRegistry, graders } from './modules.ts';
 
 export interface CatalogEntry {
+  readonly placement?:QuickPlacement|undefined;
   readonly language: string;
   readonly course: string;
   readonly languageName: string;
@@ -52,6 +55,8 @@ export function buildEntries(mod: LanguageModule, pack: ContentPack, messages: M
   for (const course of mod.courses) {
     if (!courseHasLessons(pack, course.code)) continue; // stub courses are not offered
     const index = buildCourseIndex(pack, course.code);
+    const placement=quickPlacement(index,mod.placement);
+    if(mod.placement?.course===course.code&&mod.placement.checkpoints&&!placement)throw new Error('Invalid placement plan');
     entries.push({
       language: manifest.code,
       course: course.code,
@@ -61,6 +66,7 @@ export function buildEntries(mod: LanguageModule, pack: ContentPack, messages: M
       bcp47: manifest.bcp47,
       pack,
       index,
+      placement,
       messages,
       grader,
       speech: mod.speech,

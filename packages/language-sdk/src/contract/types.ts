@@ -94,6 +94,8 @@ export interface SpeechConfig {
 
 export interface Placement {
   readonly course: string;
+  readonly testId?:string;
+  readonly checkpoints?:readonly {readonly id:string;readonly labels:Readonly<Record<string,string>>;readonly questionIds:readonly string[];readonly targetDayId:string;readonly minimumCorrect:number}[];
   /** Level codes of `course` a placement test may assign. */
   readonly levels: readonly string[];
 }

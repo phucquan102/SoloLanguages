@@ -46,6 +46,8 @@ const patterns:Readonly<Record<string,string>>={
  'after-completion':'V-고 나서: hoàn thành hành động trước rồi thực hiện việc sau.',
  'action-alternatives':'V-거나: nêu các lựa chọn hành động theo ngữ cảnh.',
  'recurring-units':'N마다: mỗi đơn vị hoặc cứ mỗi khoảng, viết liền với danh từ.',
+ 'becoming-states':'A-아/어지다: thay đổi trạng thái, phân biệt hiện trạng, kết quả và dự kiến.',
+ 'change-and-reasons':'Ôn -아/어서 với trạng thái/thay đổi: lý do được nói rõ khác nguyên nhân tự suy.',
  conditions:'V/A-(으)면: nếu điều kiện thì hành động.',
 };
 export function levelTwoVocabulary(text:string,unit:number):string[]{

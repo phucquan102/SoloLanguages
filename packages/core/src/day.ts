@@ -36,6 +36,8 @@ export type NextTask =
   | { readonly kind: 'none'; readonly reason: 'course-done' };
 
 export interface DayState {
+  /** Before the chosen starting point; remains available for practice and earns nothing until actually completed. */
+  readonly bypassed?: boolean;
   readonly day: Day;
   readonly position: number;
   readonly unlocked: boolean;
@@ -127,16 +129,19 @@ export interface CourseState {
 export function computeCourseState(index: CourseIndex, progress: Progress): CourseState {
   const ctx: DayContext = { quests: index.quests, tests: index.tests };
   const days: DayState[] = [];
+  const start=Math.max(0,index.days.findIndex(day=>day.id===progress.startingPoint?.dayId));
   let unlocked = true;
   index.days.forEach((day, position) => {
+    if(position===start)unlocked=true;
     const previous = index.days[position - 1];
-    let state = computeDayState(day, position, ctx, progress, unlocked, previous?.id);
+    let state = computeDayState(day, position, ctx, progress, position<start?true:unlocked, previous?.id);
+    if(position<start&&state.phase!=='complete')state={...state,bypassed:true};
     const nextDay = index.days[position + 1];
     if (state.phase === 'complete' && nextDay) state = { ...state, next: { kind: 'next-day', dayId: nextDay.id, reason: 'day-done' } };
     days.push(state);
-    unlocked = unlocked && state.phase === 'complete';
+    if(position>=start)unlocked = unlocked && state.phase === 'complete';
   });
-  const firstOpen = days.findIndex((state) => state.phase !== 'complete');
+  const firstOpen = days.findIndex((state,i) => i>=start&&state.phase !== 'complete');
   const complete = days.length > 0 && firstOpen === -1;
   const currentIndex = complete ? days.length - 1 : Math.max(firstOpen, 0);
   return { days, currentIndex, current: days[currentIndex], completedDays: days.filter((s) => s.phase === 'complete').length, complete };

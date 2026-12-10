@@ -199,6 +199,23 @@ const groups:readonly [unit:number,slug:string,words:readonly Word[]][]=[
   ['balpyohada','발표하다','trình bày, công bố (ở đây: trình bày)','verb','mixed','한국어로 발표해요','Tôi trình bày bằng tiếng Hàn.'],
  ]],
 
+ [13,'change-markers',[
+  ['byeonhwa','변화','sự thay đổi','noun','sino','변화를 확인해요','Tôi kiểm tra sự thay đổi.'],
+  ['yejeon','예전','trước kia, thời gian trước đây','noun','native','예전에는 늦게 잤어요','Trước kia tôi ngủ muộn.'],
+  ['choegeun','최근','thời gian gần đây','noun','sino','최근에는 일찍 자요','Gần đây tôi ngủ sớm.'],
+  ['jeomjeom','점점','dần dần, ngày càng','adverb','sino','점점 추워요','Trời ngày càng lạnh.'],
+  ['yeojeonhi','여전히','vẫn, vẫn như trước','adverb','mixed','여전히 바빠요','Tôi vẫn bận.'],
+  ['chai','차이','sự khác biệt, chênh lệch','noun','sino','차이가 있어요','Có sự khác biệt.'],
+ ]],
+ [13,'surroundings',[
+  ['hwangyeong','환경','môi trường, điều kiện xung quanh','noun','sino','환경을 확인해요','Tôi kiểm tra điều kiện xung quanh.'],
+  ['ondo','온도','nhiệt độ','noun','sino','온도를 확인해요','Tôi kiểm tra nhiệt độ.'],
+  ['joyonghada','조용하다','yên tĩnh','adjective','native','방이 조용해요','Phòng yên tĩnh.'],
+  ['sikkeureopda','시끄럽다','ồn ào','adjective','native','방이 시끄러워요','Phòng ồn ào.','시끄럽따'],
+  ['kkaekkeuthada','깨끗하다','sạch sẽ','adjective','native','방이 깨끗해요','Phòng sạch sẽ.','깨끄타다'],
+  ['bakda','밝다','sáng (ánh sáng)','adjective','native','방이 밝아요','Phòng sáng.','박따'],
+ ]],
+
 ];
 export const topik2OwnForms=[
  {unit:1,at:0,lemma:'정리하다',polite:'정리해요',past:'정리했어요',formal:'정리합니다',formalQuestion:'정리합니까'},
@@ -243,6 +260,11 @@ export const topik2OwnForms=[
  {unit:12,at:1,lemma:'검토하다',polite:'검토해요',past:'검토했어요',formal:'검토합니다',formalQuestion:'검토합니까'},
  {unit:12,at:1,lemma:'발표하다',polite:'발표해요',past:'발표했어요',formal:'발표합니다',formalQuestion:'발표합니까'},
 
+ {unit:13,at:1,lemma:'조용하다',polite:'조용해요',past:'조용했어요',formal:'조용합니다',formalQuestion:'조용합니까'},
+ {unit:13,at:1,lemma:'시끄럽다',polite:'시끄러워요',past:'시끄러웠어요',formal:'시끄럽습니다',formalQuestion:'시끄럽습니까'},
+ {unit:13,at:1,lemma:'깨끗하다',polite:'깨끗해요',past:'깨끗했어요',formal:'깨끗합니다',formalQuestion:'깨끗합니까'},
+ {unit:13,at:1,lemma:'밝다',polite:'밝아요',past:'밝았어요',formal:'밝습니다',formalQuestion:'밝습니까'},
+
 ];
 export const topik2VocabManifest:readonly Topik1VocabRow[]=groups.flatMap(([unit,slug,words])=>words.map(([id,hangul,meaning,pos,origin,ko,vi,pronunciation])=>{
  const own=topik2OwnForms.find(f=>f.lemma===hangul);
@@ -250,6 +272,8 @@ export const topik2VocabManifest:readonly Topik1VocabRow[]=groups.flatMap(([unit
 }));
 /** Only these new stems/constructions are taught here; earlier level-one forms are retained as prerequisites. */
 export const topik2Forms=[
+ {lemma:'조용하다',form:'조용해질',unit:13,at:2},
+ {lemma:'예전',form:'예전에는',unit:13,at:0},{lemma:'최근',form:'최근에는',unit:13,at:0},
  ...topik2OwnForms.flatMap(f=>[f.polite,f.past,f.formal,f.formalQuestion].map(form=>({lemma:f.lemma,form,unit:f.unit,at:f.at}))),
  ...['정리하다','닦다','빨래하다','설거지하다','읽다','쓰다','기다리다','듣다','체험하다'].map(lemma=>({lemma,form:lemma.slice(0,-1)+'고',unit:lemma==='체험하다'?2:1,at:lemma==='체험하다'?1:2})),
  ...[['먹다','먹기'],['가다','가기'],['자다','자기'],['읽다','읽기'],['씻다','씻기'],['공부하다','공부하기'],['정리하다','정리하기'],['닦다','닦기'],['먹다','먹은'],['읽다','읽은'],['씻다','씻은'],['정리하다','정리한'],['듣다','들은'],['만들다','만든']].map(([lemma,form])=>({lemma:lemma!,form:form!,unit:1,at:3})),
@@ -286,4 +310,8 @@ export const topik2Forms=[
 
  {lemma:'발표하다',form:'발표할게요',unit:12,at:2},
  {lemma:'검토하다',form:'검토해',unit:12,at:5},
+ ...[['좋다','좋아'],['작다','작아'],['크다','커'],['예쁘다','예뻐'],['바쁘다','바빠'],['춥다','추워'],['따뜻하다','따뜻해'],['조용하다','조용해'],['시끄럽다','시끄러워'],['깨끗하다','깨끗해'],['밝다','밝아']].flatMap(([lemma,stem])=>['지다','져요','졌어요'].map(ending=>({lemma:lemma!,form:stem!+ending,unit:13,at:2}))),
+ ...[['좋다','좋아질'],['춥다','추워질'],['따뜻하다','따뜻해질'],['좋다','좋아지지']].map(([lemma,form])=>({lemma:lemma!,form:form!,unit:13,at:2})),
+ ...[['조용하다','조용해서'],['시끄럽다','시끄러워서'],['깨끗하다','깨끗해서'],['밝다','밝아서'],['조용하다','조용해져서'],['밝다','밝아져서']].map(([lemma,form])=>({lemma:lemma!,form:form!,unit:13,at:3})),
+
 ];

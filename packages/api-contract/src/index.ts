@@ -27,6 +27,8 @@ export const registration = credentials.extend({ displayName: z.string().min(2).
 export const revision = z.number().int().min(0).max(2_147_483_646);
 export const answer = z.strictObject({ questionId: identifier, input: z.union([z.string().max(4000), z.number().int().min(0).max(1000)]) });
 export const submission = z.strictObject({ revision, answers: z.array(answer).max(200) });
+export const placementSubmission=submission.extend({answers:z.array(answer).max(16),testId:identifier,usedTranscript:z.boolean().optional()});
+export const startingPointUpdate=z.strictObject({revision,dayId:identifier,source:z.enum(['manual','assessment'])});
 export const profileUpdate = z.strictObject({
   revision,
   displayName: z.string().min(2).max(100).optional(),

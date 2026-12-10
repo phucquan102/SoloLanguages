@@ -1,6 +1,6 @@
 # Lộ trình tiếng Hàn cấp 2 — tổng hợp và triển khai
 
-Cập nhật2026-12-08. Cấp2 trong app là **cấp2 của TOPIK I**, không phải kỳ thi TOPIK II. Lộ trình nối tiếp Hangul và cấp1; không tạo lại ID/từ vựng đã có. Đây là thiết kế của dự án dựa trên các nguồn dưới đây, không phải giáo trình được các tổ chức ấy chứng nhận.
+Cập nhật2026-12-11. Cấp2 trong app là **cấp2 của TOPIK I**, không phải kỳ thi TOPIK II. Lộ trình nối tiếp Hangul và cấp1; không tạo lại ID/từ vựng đã có. Đây là thiết kế của dự án dựa trên các nguồn dưới đây, không phải giáo trình được các tổ chức ấy chứng nhận.
 
 ## Nguồn và cách tổng hợp
 
@@ -32,7 +32,7 @@ Mốc biên soạn nội bộ:16 chặng, mỗi chặng8 bài/4 buổi, tổng12
 | 10 | Dùng bưu điện và ngân hàng qua hội thoại/bảng thông tin | Ôn yêu cầu, quy tắc, thứ tự, nhãn biểu mẫu | Đã có8 bài, ngày37–40,12 từ |
 | 11 | Lập lịch đi lại, xử lý trễ/đổi tuyến và thời lượng | -(으)ㄹ 때; -는 동안; ôn điều kiện | Đã có8 bài, ngày41–44,12 từ |
 | 12 | Kể việc học và công việc theo trình tự | -고 나서; -거나; N마다 | Đã có8 bài, ngày45–48,12 từ |
-| 13 | Diễn đạt thay đổi/thói quen và lý do | -아/어지다; ôn nối câu có căn cứ | Chưa soạn |
+| 13 | Diễn đạt thay đổi/thói quen và lý do | -아/어지다; ôn nối câu có căn cứ | Đã có8 bài, ngày49–52,12 từ |
 | 14 | Phân biệt thông tin chắc, nhận xét và suy đoán có dấu hiệu | -(으)ㄴ/는 것 같다 trong phạm vi sơ cấp | Chưa soạn |
 | 15 | Đọc đoạn tổng hợp mới, tìm ý chính, chi tiết sai, thứ tự và suy luận ngắn | Ôn cấu trúc đã học, không đưa ngữ pháp mới để gây khó | Chưa soạn |
 | 16 | Đề luyện cuối chặng với nội dung độc lập và phản hồi theo kỹ năng | Theo định dạng thi đã xác minh khi biên soạn; không dự đoán điểm chứng chỉ | Chưa soạn |
@@ -178,9 +178,9 @@ Ba bài ngữ pháp riêng luyện V-고 나서, V-거나 và N마다; các tìn
 
 Nguồn dùng để xác minh cách dùng, không sao chép ví dụ, bài tập hoặc audio. Giữ trạng thái ai-draft và chưa có dữ liệu pilot người học.
 
-### Chuẩn bị chặng13 (chưa có bài chạy)
+### Chặng13: thay đổi trạng thái, thói quen và lý do
 
 - Giới hạn A-아/어지다 cho thay đổi trạng thái; không ghép thêm cách dùng bị động của động từ. Đối chiếu trước/sau cùng người/vật và cùng thuộc tính; “tốt hơn trước” chưa tự bảo đảm mức tuyệt đối là tốt.
 - Dự kiến luyện 좋아지다/작아지다/커지다/예뻐지다/바빠지다/추워지다/따뜻해지다 sau khi khai dạng đúng nơi dạy. Thì hiện tại, đã thay đổi và dự kiến thay đổi phải có ngữ cảnh riêng; 좋아지지 않았어요 không tự nghĩa xấu đi.
 - [NIKL327674](https://www.korean.go.kr/front/onlineQna/onlineQnaView.do?mn_id=261&pageIndex=1&qna_seq=327674): mở trực tiếp phần trả lời về thay đổi trạng thái và cách chia. [NIKL333398](https://www.korean.go.kr/front/onlineQna/onlineQnaView.do?mn_id=57&pageIndex=1&qna_seq=333398): mở HTML, nội dung trả lời đối chiếu qua trích đoạn lập chỉ mục, viết liền 좋아지다/추워졌어요; không ghép khoảng trắng trong dạng này.
-- Bài đọc dự kiến hai thẻ cùng phòng trước/sau; bài nghe ghép thực tế với phủ định hoặc dự kiến, yêu cầu chọn thay đổi được xác nhận. Đây là thiết kế của dự án, chưa triển khai và chưa coi nguồn là bài tập mẫu để sao chép.
+- Bài đọc dự kiến hai thẻ cùng phòng trước/sau; bài nghe ghép thực tế với phủ định hoặc dự kiến, yêu cầu chọn thay đổi được xác nhận. Bài tự soạn, không sao chép bài tập nguồn. Có8bài/80câu luyện/50câu kiểm tra/12từ; giữ trạng thái ai-draft, chưa có pilot. Phân biệt đổi trạng thái với hiện trạng, chưa tốt lên với xấu đi, và vẫn nhỏ với chưa từng lớn hơn.

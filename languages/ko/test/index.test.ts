@@ -55,8 +55,8 @@ describe('Korean language module declaration', () => {
     expect(language.speech).toEqual({ tags: ['ko-KR'] });
   });
 
-  it('lets learners self-select any TOPIK level and keeps that choice inside the course', () => {
-    expect(language.placement).toEqual({ course: 'topik', levels: ['1', '2', '3', '4', '5', '6'] });
+  it('keeps routing metadata inside the TOPIK course', () => {
+    expect(language.placement).toMatchObject({ course: 'topik', levels: ['1', '2', '3', '4', '5', '6'] });
     const course = language.courses.find((item) => item.code === language.placement!.course)!;
     for (const level of language.placement!.levels) expect(course.levels).toContain(level);
   });

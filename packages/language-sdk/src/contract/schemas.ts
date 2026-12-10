@@ -91,6 +91,8 @@ export const speechSchema = z.object({
 
 export const placementSchema = z.object({
   course: nonEmpty,
+  testId:nonEmpty.optional(),
+  checkpoints:z.array(z.object({id:nonEmpty,labels:z.record(z.string(),nonEmpty),questionIds:z.array(nonEmpty).min(1).max(16),targetDayId:nonEmpty,minimumCorrect:z.number().int().min(1).max(16)})).min(1).max(16).optional(),
   levels: z.array(nonEmpty).min(1),
 });
 

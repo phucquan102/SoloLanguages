@@ -42,7 +42,7 @@ export function Link({ to, children, onClick, ...rest }: LinkProps) {
   return <a href={to} onClick={handle} {...rest}>{children}</a>;
 }
 
-export const SECTIONS = ['roadmap', 'skills', 'vocabulary', 'review', 'listening', 'errors', 'tests', 'progress', 'settings'] as const;
+export const SECTIONS = ['placement', 'roadmap', 'skills', 'vocabulary', 'review', 'listening', 'errors', 'tests', 'progress', 'settings'] as const;
 export type Section = (typeof SECTIONS)[number];
 const isSection = (value: string): value is Section => (SECTIONS as readonly string[]).includes(value);
 

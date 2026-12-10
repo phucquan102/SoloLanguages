@@ -16,7 +16,7 @@ export interface UnitGroup {
   readonly days: readonly DayState[];
 }
 
-export type StageStatus = 'done' | 'current' | 'locked';
+export type StageStatus = 'done' | 'current' | 'bypassed' | 'locked';
 
 export interface StageSummary {
   readonly stage: Stage;
@@ -80,7 +80,7 @@ export function computeCourseStats(index: CourseIndex, progress: Progress, cours
       if (group) (group.days as DayState[]).push(state);
       else units.push({ unitId: state.day.unitId, days: [state] });
     }
-    const status: StageStatus = days.length > 0 && completedDays === days.length ? 'done' : stage.id === currentStageId ? 'current' : 'locked';
+    const status: StageStatus = days.length > 0 && completedDays === days.length ? 'done' : stage.id === currentStageId ? 'current' : days.some(day=>day.bypassed)?'bypassed':'locked';
     return { stage, status, days, units, completedDays };
   });
   return {

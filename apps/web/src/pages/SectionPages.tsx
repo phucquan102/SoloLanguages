@@ -1,3 +1,4 @@
+import {PlacementPage} from './PlacementPage.tsx';
 import { GoalEditor } from '../components/GoalEditor.tsx';
 import { useState } from 'react';
 import { isAiDraft, normalizeDisplayName, percentOf, resolveText, checkDisplayName, NAME_MAX, NAME_MIN } from '@solo/core';
@@ -23,7 +24,7 @@ const phaseKey = (state: DayState): string => `roadmap.phase.${state.phase}`;
 
 function PhaseBadge({ state }: { readonly state: DayState }) {
   const tone = state.phase === 'complete' ? 'passed' : state.phase === 'test-failed' ? 'failed' : state.phase === 'locked' ? 'locked' : 'available';
-  return <span className={`badge badge-${tone}`}>{tDynamic(phaseKey(state))}</span>;
+  return <span className={`badge badge-${tone}`}>{state.bypassed?t('placement.bypassed'):tDynamic(phaseKey(state))}</span>;
 }
 
 /** Lộ trình học: stages → units → days, with the real status of every day. */
@@ -76,13 +77,14 @@ export function RoadmapPage() {
   );
 }
 
-/** Kiểm tra: the Daily Test of every day with its real status. Placement and stage exams are not built yet. */
+/** Kiểm tra: the Daily Test of every day with its real status. The placement entry is independent of Daily Test scores. */
 export function TestsPage() {
   const { entry, course } = useCourse();
   const rows = course.days.filter((state) => state.test !== undefined);
   return (
     <div>
       <PageHeading title={t('tests.title')} subtitle={t('tests.subtitle')} />
+      <p><Link className="btn btn-primary" to={paths.section(entry.language,entry.course,'placement')}>{t('placement.link')}</Link></p>
       <section className="card">
         <div className="card-head"><h2>{t('today.test')}</h2><span className="tag">{t('tests.count', { n: rows.length })}</span></div>
         {rows.length === 0 ? <p className="muted">{t('tests.none')}</p> : (
@@ -104,7 +106,7 @@ export function TestsPage() {
           </ul>
         )}
       </section>
-      <Placeholder section="tests" items={['tests.soon1', 'tests.soon2']} compact />
+      <Placeholder section="tests" items={[ 'tests.soon2']} compact />
     </div>
   );
 }
@@ -259,6 +261,7 @@ export function SettingsPage() {
 
 export function SectionPage({ section }: { readonly section: Section }) {
   switch (section) {
+    case 'placement':return <PlacementPage/>;
     case 'roadmap': return <RoadmapPage />;
     case 'skills': return <SkillsPage />;
     case 'vocabulary': return <VocabularyPage />;

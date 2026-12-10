@@ -22,7 +22,7 @@ describe('app shell', () => {
     expect(within(nav()).getByText('ĐÁNH GIÁ & TIẾN ĐỘ')).toBeTruthy();
     const labels = within(nav()).getAllByRole('link').map((a) => a.lastChild!.textContent);
     expect(labels).toEqual([
-      'Tổng quan', 'Lộ trình học', 'Cây kỹ năng', 'Sổ từ vựng', 'Ôn tập thông minh', 'Luyện nghe', 'Sổ lỗi của tôi', 'Kiểm tra', 'Tiến độ học tập', 'Cài đặt',
+      'Tổng quan', 'Lộ trình học', 'Cây kỹ năng', 'Sổ từ vựng', 'Ôn tập thông minh', 'Luyện nghe', 'Sổ lỗi của tôi', 'Kiểm tra', 'Xếp lớp nhanh', 'Tiến độ học tập', 'Cài đặt',
     ]);
     expect(within(nav()).getByRole('link', { name: /Tổng quan/u }).getAttribute('aria-current')).toBe('page');
     expect(within(nav()).getByRole('link', { name: /Lộ trình học/u }).getAttribute('href')).toBe(`${base}/roadmap`);

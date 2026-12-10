@@ -8,7 +8,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { createApp } from './app.ts';
 
 // Keep these history paths aligned with the browser router.
-const courseRoute = /^\/learn\/[a-z]{2,3}\/[a-z0-9][a-z0-9:_-]*(?:\/(?:roadmap|skills|vocabulary|review|listening|errors|tests|progress|settings)|\/(?:day|quest|test)\/[a-z0-9][a-z0-9:_-]*)?\/?$/iu;
+const courseRoute = /^\/learn\/[a-z]{2,3}\/[a-z0-9][a-z0-9:_-]*(?:\/(?:placement|roadmap|skills|vocabulary|review|listening|errors|tests|progress|settings)|\/(?:day|quest|test)\/[a-z0-9][a-z0-9:_-]*)?\/?$/iu;
 const publicAsset = /^\/(?:assets|audio)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.[a-z0-9]+$/iu;
 const hashedAsset = /^\/assets\/.*-[\w-]{8}\.[a-z0-9]+$/iu;
 

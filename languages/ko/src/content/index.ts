@@ -1,6 +1,7 @@
 import type { ContentPack } from '@solo/content-schema';
 import stages from './stages.ts';
 import { vocabOf } from './vocab.ts';
+import {placementQuestions} from './placement.ts';
 import * as hangul from './hangul/index.ts';
 import * as topik1 from './topik1/index.ts';
 import * as topik2 from './topik2/index.ts';
@@ -24,8 +25,7 @@ const pack: ContentPack = {
   units: parts.flatMap((part) => part.units),
   days: parts.flatMap((part) => part.days),
   tests: parts.flatMap((part) => part.tests),
-  // No placement survey yet: learners self-select a stage.
-  placement: [],
+  placement: placementQuestions,
   assessments: parts.flatMap((part) => part.assessments),
 };
 

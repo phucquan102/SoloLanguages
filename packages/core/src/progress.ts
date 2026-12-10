@@ -1,4 +1,5 @@
 import { DAILY_TEST_XP } from './rules.ts';
+import type {PlacementResult} from './placement.ts';
 import { clampBox, initialSrs, reviewedSrs } from './srs.ts';
 
 export const PROGRESS_VERSION = 1;
@@ -64,6 +65,9 @@ const MAX_ERRORS = 500;
 
 /** Progress of one learner in one language + course. Plain JSON. */
 export interface Progress {
+  /** A route preference, never a record of completed learning or earned XP. */
+  readonly startingPoint?: {readonly dayId:string;readonly source:'manual'|'assessment';readonly at:string};
+  readonly placement?: PlacementResult & {readonly at:string};
   readonly version: typeof PROGRESS_VERSION;
   readonly xp: number;
   /** lessonId -> date key. A lesson completed once stays done even when replayed. */
@@ -86,6 +90,8 @@ export function emptyProgress(): Progress {
 }
 
 export type ProgressAction =
+  | {readonly type:'starting-point-set';readonly dayId:string;readonly source:'manual'|'assessment';readonly at:string}
+  | {readonly type:'placement-evaluated';readonly result:PlacementResult;readonly at:string}
   | { readonly type: 'writing-practised'; readonly vocabId: string; readonly at: string }
   | {
     readonly type: 'lesson-completed';
@@ -148,6 +154,8 @@ const questionRefs = (ids: readonly string[]) => [...new Set(ids)].map((ref) => 
  */
 export function progressReducer(state: Progress, action: ProgressAction): Progress {
   switch (action.type) {
+    case 'starting-point-set':return {...state,startingPoint:{dayId:action.dayId,source:action.source,at:action.at}};
+    case 'placement-evaluated':return {...state,placement:{...action.result,at:action.at}};
     case 'writing-practised': {
       if (!own(state.vocab, action.vocabId)) return state;
       const previous = state.writing && own(state.writing, action.vocabId);
@@ -304,5 +312,12 @@ export function sanitizeProgress(value: unknown): Progress | undefined {
       writing[id] = { attempts: entry.attempts as number, lastAt: entry.lastAt };
     }
   }
-  return { version: PROGRESS_VERSION, xp, lessonsDone, quests, tests, vocab, errors, ...(isRecord(value.writing) ? { writing } : {}) };
+  const validId=(v:unknown):v is string=>typeof v==='string'&&v.length<=128&&/^[a-zA-Z0-9][a-zA-Z0-9:_-]*$/u.test(v);
+  const starting=value.startingPoint;
+  const startingPoint=isRecord(starting)&&validId(starting.dayId)&&(starting.source==='manual'||starting.source==='assessment')&&typeof starting.at==='string'
+    ?{dayId:starting.dayId,source:starting.source as 'manual'|'assessment',at:starting.at}:undefined;
+  const result=value.placement;
+  const placement=isRecord(result)&&validId(result.testId)&&validId(result.recommendedDayId)&&typeof result.at==='string'&&Array.isArray(result.bands)&&result.bands.length>0&&result.bands.length<=16&&result.bands.every(b=>isRecord(b)&&validId(b.id)&&Number.isInteger(b.correct)&&Number.isInteger(b.total)&&(b.correct as number)>=0&&(b.total as number)>0&&(b.total as number)<=16&&(b.correct as number)<=(b.total as number))
+    ?{testId:result.testId as string,recommendedDayId:result.recommendedDayId as string,at:result.at as string,bands:(result.bands as {id:string;correct:number;total:number}[]).map(b=>({id:b.id,correct:b.correct,total:b.total})),...(typeof result.usedTranscript==='boolean'?{usedTranscript:result.usedTranscript}:{})}:undefined;
+  return { version: PROGRESS_VERSION, xp, lessonsDone, quests, tests, vocab, errors, ...(isRecord(value.writing) ? { writing } : {}),...(startingPoint?{startingPoint}:{}),...(placement?{placement}:{}) };
 }

@@ -100,7 +100,7 @@ function TodayCard({ entry, state }: { readonly entry: CatalogEntry; readonly st
         <span className="tag">{t('today.dayOf', { n: state.day.day, total: course.days.length })}</span>
       </div>
       <p className="sub">{t('dash.mainDone', { done: doneCount, total: state.mainQuests.length })} · {t('dash.slow')}</p>
-      {course.complete && course.current?.day.id === state.day.id ? <Notice>{t('today.courseDone')}</Notice> : null}
+      {course.complete && course.current?.day.id === state.day.id ? <Notice>{t(course.days.some(day=>day.bypassed)?'placement.routeDone':'today.courseDone')}</Notice> : null}
       {!state.unlocked ? <Notice tone="warn">{t('today.dayLocked')}</Notice> : null}
       <SystemBox entry={entry} state={state} />
       <PhaseBanner entry={entry} state={state} />
@@ -252,6 +252,7 @@ export function TodayPage({ dayId }: { readonly dayId?: string | undefined }) {
           <p className="sub">{t('dash.subtitle')}</p>
         </div>
       </div>
+      <p><Link className="btn btn-ghost" to={paths.section(entry.language,entry.course,'placement')}>{t('placement.link')}</Link></p>
       <div className="layout">
         <div className="stack">
           <Hero entry={entry} state={state} />

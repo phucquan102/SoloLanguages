@@ -4,6 +4,8 @@ import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAcce
 import type { StudyCourse } from '@solo/course-catalog';
 import type { LearningState } from '@solo/db';
 import { ApiError } from '../errors.ts';
+import {placementSubmission,startingPointUpdate} from '@solo/api-contract';
+import {evaluatePlacement,quickPlacement} from '@solo/core';
 import { body } from '../http.ts';
 import { publicQuestion, submitLesson, submitReview, submitTest } from '../learning.ts';
 import type { ApiEnv, Services } from '../types.ts';
@@ -56,6 +58,26 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
   app.get('/courses/:language/:course/progress', async (c) => {
     const course = courseOf(c.req.param());
     return c.json(describeState(course, await repository.readLearning(c.get('account').id, course)));
+  });
+  app.post('/courses/:language/:course/placement',async c=>{
+    const course=courseOf(c.req.param()),input=await body(c,placementSubmission);
+    const plan=quickPlacement(course.index,course.module.placement);
+    if(!plan||plan.testId!==input.testId)throw new ApiError(422,'placement_unavailable','Reload the current placement test');
+    let result;
+    try{result=evaluatePlacement(course.index,plan,input.answers,course.grader);}catch{throw new ApiError(422,'invalid_answers','Supply the ordered placement answers');}
+    if(!result.complete)throw new ApiError(422,'incomplete_placement','Complete the placement screen first');
+    const saved={testId:result.testId,recommendedDayId:result.recommendedDayId,bands:result.bands,usedTranscript:input.usedTranscript??false};
+    const state=await repository.updateLearning(c.get('account').id,course,input.revision,previous=>({...previous,progress:progressReducer(previous.progress,{type:'placement-evaluated',result:saved,at:currentDate()})}));
+    if(!state)throw conflict();return c.json(describeState(course,state));
+  });
+  app.patch('/courses/:language/:course/starting-point',async c=>{
+    const course=courseOf(c.req.param()),input=await body(c,startingPointUpdate);
+    if(!course.index.days.some(day=>day.id===input.dayId))throw new ApiError(422,'invalid_starting_point','Choose an authored day of this course');
+    const state=await repository.updateLearning(c.get('account').id,course,input.revision,previous=>{
+      if(input.source==='assessment'&&previous.progress.placement?.recommendedDayId!==input.dayId)throw new ApiError(422,'invalid_starting_point','Choose a saved recommendation or select manually');
+      return {...previous,progress:progressReducer(previous.progress,{type:'starting-point-set',dayId:input.dayId,source:input.source,at:currentDate()})};
+    });
+    if(!state)throw conflict();return c.json(describeState(course,state));
   });
   app.get('/courses/:language/:course/quests/:questId', async (c) => {
     const course = courseOf(c.req.param());

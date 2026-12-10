@@ -105,9 +105,9 @@ export function Onboarding() {
   const entry = entries.find((item) => courseKey(item) === picked);
   const go = (next: View) => setView(next);
 
-  const finish = (target: { language: string; course: string }, displayName: string, open = true) => {
+  const finish = (target: { language: string; course: string }, displayName: string, open: boolean|'placement' = true) => {
     dispatch({ type: 'complete-onboarding', displayName, course: { language: target.language, course: target.course } }, () => {
-      if (open) navigate(paths.course(target.language, target.course), { replace: true });
+      if (open) navigate(open==='placement'?paths.section(target.language,target.course,'placement'):paths.course(target.language, target.course), { replace: true });
     });
   };
 
@@ -246,6 +246,7 @@ export function Onboarding() {
       </section>
       <div className="portal-actions">
         <button type="button" className="primary" disabled={busy} onClick={() => finish(entry, name)}>{t(busy ? 'sync.saving' : 'onboarding.enter')}</button>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={()=>finish(entry,name,'placement')}>{t('placement.onboarding')}</button>
         <p className="portal-small">{t(online ? 'account.cloudNote' : 'onboarding.readyNote')}</p>
         <button type="button" className="link" onClick={() => go('language')}>{t('onboarding.changeLang')}</button>
       </div>

@@ -117,6 +117,7 @@ export interface CourseApi {
   readonly today: string;
   readonly sync?: { readonly busy: boolean; readonly error: string; readonly reload: () => void };
   readonly server?: {
+    placement(testId:string,answers:Answers,usedTranscript:boolean):Promise<LearningResponse>;
     lesson(questId: string, lessonId: string, answers: Answers): Promise<LessonResponse>;
     test(testId: string, answers: Answers): Promise<TestResponse>;
     review(vocabId: string, input: string): Promise<ReviewResponse>;
@@ -249,6 +250,7 @@ function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntr
       if (action.type === 'error-dismiss') return remote!.client.dismiss(scope, revision, action.key);
       if (action.type === 'reset') return remote!.client.reset(scope, revision);
       if (action.type === 'writing-practised') return remote!.client.writing(scope, revision, action.vocabId);
+      if(action.type==='starting-point-set')return remote!.client.startingPoint(scope,revision,action.dayId,action.source);
       throw new Error('Submit answers through the server learning API');
     };
     void perform(send).then(() => onSaved?.()).catch(() => {});
@@ -258,6 +260,7 @@ function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntr
     entry, progress: snapshot.progress, dispatch, course: snapshot.schedule, stats: snapshot.stats, today: snapshot.today,
     storage: { loadStatus: 'ok', saveFailed: false }, sync: { busy, error, reload },
     server: {
+      placement:(testId,answers,usedTranscript)=>perform(revision=>remote!.client.placement(scope,revision,testId,answers,usedTranscript)),
       lesson: (questId, lessonId, answers) => perform((revision) => remote!.client.lesson(scope, questId, lessonId, revision, answers)),
       test: (testId, answers) => perform((revision) => remote!.client.test(scope, testId, revision, answers)),
       review: (vocabId, input) => perform((revision) => remote!.client.review(scope, revision, vocabId, input)),

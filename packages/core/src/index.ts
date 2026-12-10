@@ -1,4 +1,6 @@
 export { resolveText, extractText } from './localized.ts';
+export {quickPlacement,evaluatePlacement} from './placement.ts';
+export type {QuickPlacement,PlacementCheckpoint,PlacementResult,PlacementEvaluation} from './placement.ts';
 export type { LocalizedLike } from './localized.ts';
 export { createGrader, gradeOutcome } from './grading.ts';
 export type { AnswerInput, FeedbackGrader, GradeOutcome, Grader, GraderSource, ModuleGrade } from './grading.ts';

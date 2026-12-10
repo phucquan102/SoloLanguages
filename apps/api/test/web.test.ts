@@ -49,7 +49,7 @@ describe('same-origin web and API', () => {
   });
 
   it('serves the app on its public routes and keeps the shell revalidatable', async () => {
-    for (const path of ['/', '/courses', '/learn/ko/topik1', '/learn/ko/topik1/review', '/learn/ko/topik1/day/ko%3Aday%3A1', '/learn/ko/topik1/quest/ko%3Aquest%3A1', '/learn/ko/topik1/test/ko%3Atest%3A1']) {
+    for (const path of ['/', '/courses', '/learn/ko/topik1', '/learn/ko/topik1/review', '/learn/ko/topik/placement', '/learn/ko/topik1/day/ko%3Aday%3A1', '/learn/ko/topik1/quest/ko%3Aquest%3A1', '/learn/ko/topik1/test/ko%3Atest%3A1']) {
       const response = await app.request(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('content-type')).toMatch(/^text\/html/u);
@@ -57,7 +57,7 @@ describe('same-origin web and API', () => {
       expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       expect(await response.text()).toBe(shell);
     }
-    const head = await app.request('/learn/ko/topik1/review', { method: 'HEAD' });
+    const head = await app.request('/learn/ko/topik/placement', { method: 'HEAD' });
     expect(head.status).toBe(200);
     expect(head.headers.get('content-length')).toBe(String(Buffer.byteLength(shell)));
     expect(await head.text()).toBe('');

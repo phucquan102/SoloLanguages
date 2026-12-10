@@ -2,6 +2,7 @@ import { createMemoryStateProvider, createRegistry } from '@solo/language-sdk';
 import type { LanguageModule, LanguageRegistry, RegistrySource } from '@solo/language-sdk';
 import type { ModuleGrade } from '@solo/core';
 import { asContentPack, buildCourseIndex, courseHasLessons, createGrader } from '@solo/core';
+import {quickPlacement} from '@solo/core';
 import type { CourseIndex, Grader } from '@solo/core';
 import type { ContentPack } from '@solo/content-schema';
 import * as english from '@solo/lang-en';
@@ -53,8 +54,10 @@ export async function loadStudyCourses(): Promise<readonly StudyCourse[]> {
     if (!pack) throw new Error(`Invalid content: ${module.manifest.code}`);
     for (const course of module.courses) {
       if (!courseHasLessons(pack, course.code)) continue;
+      const index=buildCourseIndex(pack,course.code);
+      if(module.placement?.course===course.code&&module.placement.checkpoints&&!quickPlacement(index,module.placement))throw new Error(`Invalid placement plan for ${module.manifest.code}/${course.code}`);
       courses.push({ language: module.manifest.code, course: course.code, module, pack,
-        index: buildCourseIndex(pack, course.code),
+        index,
         grader: createGrader({ grade: graders[module.manifest.code], textTools: module.textTools }),
       });
     }

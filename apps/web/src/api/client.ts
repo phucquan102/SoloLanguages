@@ -44,6 +44,8 @@ export class ApiClient {
   logout() { return this.request<void>('/v1/auth/logout', 'POST'); }
   profile(input: ProfileUpdate) { return this.request<ProfileSnapshot>('/v1/me/profile', 'PATCH', input); }
   progress(scope: ProgressScope, signal?: AbortSignal) { return this.request<LearningResponse>(`${coursePath(scope)}/progress`, 'GET', undefined, signal); }
+  placement(scope:ProgressScope,revision:number,testId:string,answers:Answers,usedTranscript:boolean){return this.request<LearningResponse>(`${coursePath(scope)}/placement`,'POST',{revision,testId,answers,usedTranscript});}
+  startingPoint(scope:ProgressScope,revision:number,dayId:string,source:'manual'|'assessment'){return this.request<LearningResponse>(`${coursePath(scope)}/starting-point`,'PATCH',{revision,dayId,source});}
   lesson(scope: ProgressScope, questId: string, lessonId: string, revision: number, answers: Answers) {
     return this.request<LessonResponse>(`${coursePath(scope)}/quests/${segment(questId)}/lessons/${segment(lessonId)}/submit`, 'POST', { revision, answers });
   }

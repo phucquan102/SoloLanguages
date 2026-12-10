@@ -26,7 +26,9 @@ Trên máy Mac đã có audio đầy đủ:
 npm run deploy:prepare -- --repo=phucquan102/SoloLanguages
 ```
 
-Lệnh tạo `deploy/audio.json` và `artifacts/deploy/audio-<hash>/speech.tar`. Thư mục artifacts bị Git/Docker bỏ qua; archive chỉ chứa audio, không có tài khoản/DB/.env. Upload `speech.tar` thành asset của GitHub Release đúng tag `audio-<hash>` trong manifest. Release phải truy cập công khai để Docker build không cần GitHub token.
+Lệnh tạo `deploy/audio.json` và, nếu có thay đổi, `artifacts/deploy/audio-<hash>/speech.tar`. Từ bản thứ hai, lệnh so byte nội dung với gói trước, giữ tham chiếu gói cũ và chỉ đóng gói audio mới hoặc đã đổi. Kết quả `upload`/`tag`/`archive` chỉ ra gói cần publish; `changed:false` nghĩa không cần upload. Manifest v1 cũ vẫn đọc được, v2 chứa các layer có checksum riêng. Docker khôi phục lần lượt và kiểm tất cả trước khi ghi file audio.
+
+Thư mục artifacts bị Git/Docker bỏ qua; archive chỉ chứa audio, không có tài khoản/DB/.env. Upload `speech.tar` thành asset của GitHub Release đúng tag `audio-<hash>` do lệnh trả về. Release phải truy cập công khai để Docker build không cần GitHub token. Khi mất cache, bước chuẩn bị có thể cần tải lại gói trước để so sánh; sai checksum thì dừng.
 
 Khi có GitHub CLI đã đăng nhập, dùng tag/path do lệnh trên trả về:
 
@@ -36,7 +38,9 @@ gh release create audio-<hash> artifacts/deploy/audio-<hash>/speech.tar \
   --title "Generated speech audio-<hash>" --notes "Generated audio for the learning app; verified by deploy/audio.json."
 ```
 
-Đưa manifest và code lên nhánh deploy trước, publish release, rồi mới tạo service Render. Không upload archive180MB vào Git source (vượt giới hạn một file của GitHub); GitHub Release asset tách riêng. Thay đổi nội dung/audio sau này thì tạo release/manifest mới trước lần deploy tiếp. Không xóa release cũ đang được bản deploy dùng.
+Publish và xác minh release **trước khi push manifest/code lên nhánh deploy**, vì push sẽ tự kích hoạt Render. Với lần đầu tạo dịch vụ, chỉ tạo sau khi cả release và code đã có trên GitHub. Không đưa archive vào Git source; GitHub Release asset tách riêng. Không xóa bất kỳ release nào còn được manifest tham chiếu, kể cả các layer cũ.
+
+Chuỗi tối đa8 layer, tổng archive tối đa512MiB. Khi đã đủ8 layer hoặc có file bị xóa, lệnh tự tạo lại gói đầy đủ. Có thể chủ động gom lại bằng `npm run deploy:prepare -- --repo=phucquan102/SoloLanguages --full`. Mỗi layer vẫn kiểm SHA256/size/count/đường dẫn; bản hỏng hoặc đích là symlink/hardlink bị chặn trước khi thay file hiện có.
 
 ## 2. Tạo Neon Free
 

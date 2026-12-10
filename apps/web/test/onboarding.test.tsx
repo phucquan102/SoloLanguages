@@ -74,7 +74,7 @@ describe('onboarding portal', () => {
     click('Xác nhận danh tính');
     click(/Ngôn ngữ thử · Khóa thử/u);
     // Honest about the starting point: no placement survey yet.
-    expect(screen.getByText(/chưa có bài khảo sát đầu vào/u)).toBeTruthy();
+    expect(screen.getByText(/xếp lớp nhanh hoặc tự chọn điểm xuất phát/u)).toBeTruthy();
     expect(screen.getByText('Giai đoạn')).toBeTruthy(); // first stage label of the course
     click('Mở nhiệm vụ ngày 1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Chào Minh, bắt đầu hành trình nhé!' })).toBeTruthy();

@@ -2,9 +2,9 @@ import {expect,it} from 'vitest';
 import {buildCourseIndex,computeCourseState,emptyProgress,progressReducer} from '@solo/core';
 import pack from '../../src/content/index.ts';
 
-it('opens the appended level-two unit for existing learners without changing saved progress or waiting for a calendar day',()=>{
+it.each([[12,45],[13,49]])('opens appended unit %i for existing learners without changing saved progress or waiting for a calendar day',(unit,dayNumber)=>{
  const index=buildCourseIndex(pack,'topik');
- const firstNew=index.days.findIndex(day=>day.unitId==='ko:unit:topik2-12');
+ const firstNew=index.days.findIndex(day=>day.unitId===`ko:unit:topik2-${unit}`);
  expect(firstNew).toBeGreaterThan(0);
  let progress=emptyProgress();
  for(const day of index.days.slice(0,firstNew)){
@@ -20,7 +20,7 @@ it('opens the appended level-two unit for existing learners without changing sav
  expect(before.complete).toBe(true);
  const after=computeCourseState(index,progress);
  expect(after.completedDays).toBe(firstNew);
- expect(after.current?.day).toMatchObject({unitId:'ko:unit:topik2-12',day:45});
+ expect(after.current?.day).toMatchObject({unitId:`ko:unit:topik2-${unit}`,day:dayNumber});
  expect(after.current?.mainQuests[0]?.status).toBe('available');
  expect(after.days[firstNew-1]?.next).toEqual({kind:'next-day',dayId:after.current!.day.id,reason:'day-done'});
  expect(after.current?.test?.status).toBe('locked');
