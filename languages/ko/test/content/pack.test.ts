@@ -89,34 +89,18 @@ describe('Korean content pack', () => {
     expect(pack.extensions).toBeUndefined();
   });
 
-  it('reports bad course, level and framework references and a foreign extension with full paths', () => {
-    const wrongCourse = copy();
-    wrongCourse.stages[1].courseCode = 'unknown';
-    expect(paths(validate(wrongCourse))).toContain(JSON.stringify(['stages', 1, 'courseCode']));
-
-    const wrongLevel = copy();
-    wrongLevel.stages[2].levelCode = 'TOPIK2';
-    expect(paths(validate(wrongLevel))).toContain(JSON.stringify(['stages', 2, 'levelCode']));
-
-    const wrongFramework = copy();
-    wrongFramework.stages[2].frameworkCode = 'cefr';
-    expect(paths(validate(wrongFramework))).toContain(JSON.stringify(['stages', 2, 'frameworkCode']));
-
-    const foreign = copy();
-    foreign.stages[0].extensions = { 'en:note': 'x' };
-    expect(paths(validate(foreign))).toContain(JSON.stringify(['stages', 0, 'extensions', 'en:note']));
-
-    const unknownKey = copy();
-    unknownKey.stages[0].extensions = { 'ko:unknown': 'x' };
-    expect(paths(validate(unknownKey))).toContain(JSON.stringify(['stages', 0, 'extensions', 'ko:unknown']));
-
-    const otherLanguage = copy();
-    otherLanguage.language = 'en';
-    expect(paths(validate(otherLanguage))).toContain(JSON.stringify(['language']));
-
-    const duplicateOrder = copy();
-    duplicateOrder.stages[2].order = 1;
-    expect(paths(validate(duplicateOrder))).toContain(JSON.stringify(['stages', 2, 'order']));
+  // Each mutation is independently validated with the normal timeout; do not run seven whole-pack audits in one test.
+  it.each([
+    ['course', ['stages', 1, 'courseCode'], (value: ReturnType<typeof copy>) => { value.stages[1].courseCode = 'unknown'; }],
+    ['level', ['stages', 2, 'levelCode'], (value: ReturnType<typeof copy>) => { value.stages[2].levelCode = 'TOPIK2'; }],
+    ['framework', ['stages', 2, 'frameworkCode'], (value: ReturnType<typeof copy>) => { value.stages[2].frameworkCode = 'cefr'; }],
+    ['foreign extension', ['stages', 0, 'extensions', 'en:note'], (value: ReturnType<typeof copy>) => { value.stages[0].extensions = { 'en:note': 'x' }; }],
+    ['unknown extension', ['stages', 0, 'extensions', 'ko:unknown'], (value: ReturnType<typeof copy>) => { value.stages[0].extensions = { 'ko:unknown': 'x' }; }],
+    ['language', ['language'], (value: ReturnType<typeof copy>) => { value.language = 'en'; }],
+    ['duplicate stage order', ['stages', 2, 'order'], (value: ReturnType<typeof copy>) => { value.stages[2].order = 1; }],
+  ] as const)('reports invalid %s with the full path', (_name, path, mutate) => {
+    const invalid = copy(); mutate(invalid);
+    expect(paths(validate(invalid))).toContain(JSON.stringify(path));
   });
 
   it('accepts the answer-mode extension on a question and rejects an unknown mode', () => {
