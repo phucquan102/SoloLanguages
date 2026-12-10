@@ -1,0 +1,2 @@
+# Build-time only; the deployed app serves pre-generated files.
+edge-tts==7.4.1

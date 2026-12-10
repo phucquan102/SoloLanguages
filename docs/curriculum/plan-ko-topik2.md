@@ -2,6 +2,8 @@
 
 Cập nhật2026-12-11. Cấp2 trong app là **cấp2 của TOPIK I**, không phải kỳ thi TOPIK II. Lộ trình nối tiếp Hangul và cấp1; không tạo lại ID/từ vựng đã có. Đây là thiết kế của dự án dựa trên các nguồn dưới đây, không phải giáo trình được các tổ chức ấy chứng nhận.
 
+Theo [quyết định rà lộ trình 2026-12-11](review-ko-path-20261211.md), dùng khung nhiệm vụ Sejong làm trục đối chiếu; giữ thứ tự riêng và các ID đã có. Tài liệu Sơ cấp 1 người dùng gửi chỉ kiểm phần nền; các bậc cao hơn phải dùng nguồn đúng bậc.
+
 ## Nguồn và cách tổng hợp
 
 | Nguồn chính | Đã đối chiếu | Quyết định áp dụng |

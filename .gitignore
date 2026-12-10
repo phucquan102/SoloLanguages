@@ -32,3 +32,5 @@ languages/*/audio/
 
 # Deployment release archives; only the checksum manifest is versioned.
 artifacts/
+.venv-audio/
+tmp/pdfs/

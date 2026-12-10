@@ -13,5 +13,7 @@
 mockup
 languages/*/audio
 artifacts
+.venv-audio
+tmp/pdfs
 **/*.pem
 **/*.key

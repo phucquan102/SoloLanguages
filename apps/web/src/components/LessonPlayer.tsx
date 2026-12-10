@@ -118,7 +118,9 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
       {session.phase === 'learn' ? (
         <section aria-label={t('lesson.learn')}>
           {hasAudio ? <SpeechNotice /> : null}
-          {lesson.blocks.map((block, i) => <BlockView key={i} block={block} lang={lang} readingAid={readingAid} />)}
+          {/* Show the learning goal before playing the lecture, without changing content/draft identities. */}
+          {lesson.blocks.map((block, i) => block?.kind === 'objective' ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}
+          {lesson.blocks.map((block, i) => block?.kind !== 'objective' ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}
           <button type="button" className="btn btn-primary btn-lg" onClick={() => dispatch({ type: 'start-practice' })}>
             {lesson.questions.length > 0 ? t(run.events.some(event=>event.type==='start-practice')?'lesson.continuePractice':'lesson.startPractice') : t('lesson.finish')}
           </button>

@@ -517,10 +517,12 @@ Báo cáo gồm số test, issues của validation/curriculum/hygiene, `noJamoCo
   `vi-VN` không chứa Hangul; 8–40 đoạn, đoạn Việt ≤ 450 ký tự, đoạn Hàn ≤ 40 ký tự; thời lượng ước tính 60–150 giây
   (`estimateNarrationSeconds`: ~2,5 từ/giây, ~0,6 giây/âm tiết Hàn, cộng `pauseAfterMs`; ước tính hơi dư so với giọng thật).
   Soạn bằng helper `say(...)`, `hangul(...)`, `narration({ segments })` trong `hangul/kit.ts`.
-- [ ] **D25 — Tạo âm thanh.** `npm run audio -w @solo/lang-ko` (macOS: giọng Linh vi_VN và Yuna ko_KR) sinh `languages/ko/audio/<audioKey>.m4a` cho
-  mọi đoạn giảng, mọi mục `speak` của ví dụ, `stimulus.text` và từ vựng; bỏ qua tệp đã có; thư mục này nằm trong `.gitignore`. Ứng dụng
+- [ ] **D25 — Tạo âm thanh.** `npm run audio -w @solo/lang-ko` dùng Hoài My Neural vi-VN đã được chủ dự án nghe chọn, Yuna ko-KR và macOS `afconvert`; xem [cài đặt](../architecture/speech-generation.md). Sinh `languages/ko/audio/<audioKey>.m4a` cho
+  mọi đoạn giảng, mọi mục `speak` của ví dụ, `stimulus.text` và từ vựng; tái tạo khi đổi profile giọng, giữ file cũ nếu lỗi; thư mục này nằm trong `.gitignore`. Ứng dụng
   phát tệp nếu có, không thì giọng trình duyệt, không thì chỉ hiện văn bản. Thêm hoặc sửa chữ đọc thì chạy lại lệnh. Âm thanh chỉ là
-  giọng tổng hợp [Unverified]: giáo viên bản ngữ phải nghe duyệt trước khi phát hành.
+  giọng tổng hợp; kiểm AI/nguồn và nghe thử theo chính sách chủ dự án ở đầu tài liệu, không bắt buộc người bản ngữ. Chọn giọng không đồng nghĩa đã duyệt phát âm toàn khóa.
+
+- [ ] **D25a — Trọng tâm lời giảng.** Một mục tiêu cụ thể → quy tắc → hai ví dụ đối chiếu → lỗi dễ mắc → yêu cầu tự thử. Tránh dẫn nhập và giải thích nguồn gốc không phục vụ nhiệm vụ. Đọc gợi âm bằng chữ Việt khi có thể, không đọc “eo/eu” thành hai âm. Giữ đoạn Hàn riêng để người học đối chiếu âm chuẩn. UI hiển thị mục tiêu trước lời giảng; thứ tự dữ liệu D24 không đổi. [Rà lộ trình](review-ko-path-20261211.md) quy định vai trò nguồn riêng theo bậc.
 
 ### Đơn vị ngữ pháp TOPIK 1 (mẫu T1)
 

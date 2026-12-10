@@ -1,25 +1,27 @@
 #!/usr/bin/env node
-// Generates the speech files the web app plays: languages/ko/audio/<audioKey>.m4a (macOS `say` + `afconvert`).
+// Pre-generates speech: Hoai My (Vietnamese), macOS Yuna (Korean), encoded with afconvert.
 // Collects every narration segment, example `speak` item, listening stimulus and vocabulary headword/example.
-// Existing files are skipped. Output is git-ignored; regenerate locally with `npm run audio -w @solo/lang-ko`.
+// Reuses matching voice profiles; replaces files atomically when a voice changes. Output is git-ignored.
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
 import { audioKey } from '@solo/core';
 import pack from '../src/content/index.ts';
+import {needsGeneration,profileFor,profileKey,replaceSpeechFile} from './speech-files.mjs';
 
 const execAsync = promisify(execFile);
 // A stalled system voice must not leave generation running indefinitely.
 const run = (file, args) => execAsync(file, args, { timeout: 120_000, killSignal: 'SIGKILL' });
 const OUT = fileURLToPath(new URL('../audio/', import.meta.url));
-const VOICES = { vi: { voice: 'Linh', rate: 170 }, ko: { voice: 'Yuna', rate: 150 } };
+const EDGE_TTS=process.env.SOLO_EDGE_TTS??'edge-tts';
+const PROFILE_FILE=join(OUT,'.speech-profiles.json');
 const DEFAULT_LANG = 'ko-KR';
 // macOS voices can stall when several say processes run together.
-const CONCURRENCY = Number(process.env.SOLO_AUDIO_CONCURRENCY ?? 1);
-if (!Number.isInteger(CONCURRENCY) || CONCURRENCY < 1 || CONCURRENCY > 8) throw new Error('SOLO_AUDIO_CONCURRENCY must be an integer from 1 to 8.');
+const CONCURRENCY = Number(process.env.SOLO_AUDIO_CONCURRENCY ?? 2);
+if (!Number.isInteger(CONCURRENCY) || CONCURRENCY < 1 || CONCURRENCY > 16) throw new Error('SOLO_AUDIO_CONCURRENCY must be an integer from 1 to 16.');
 
 const fail = (message) => { console.error(`gen-audio: ${message}`); process.exit(1); };
 
@@ -50,41 +52,52 @@ for (const word of pack.vocab ?? []) {
   for (const example of word.examples ?? []) if (typeof example.text === 'string') add(DEFAULT_LANG, example.text);
 }
 
-const voiceFor = (lang) => VOICES[lang.split('-')[0].toLowerCase()];
+const voiceFor = profileFor;
 for (const { lang } of wanted.values()) {
   const config = voiceFor(lang);
   if (!config) fail(`no voice configured for language ${lang}.`);
-  if (!new RegExp(`^${config.voice}\\s`, 'mu').test(installed)) fail(`macOS voice "${config.voice}" (${lang}) is not installed. Add it in System Settings > Accessibility > Spoken Content > System voice > Manage Voices, then re-run.`);
+  if (config.engine==='say'&&!new RegExp(`^${config.voice}\\s`, 'mu').test(installed)) fail(`macOS voice "${config.voice}" (${lang}) is not installed. Add it in System Settings > Accessibility > Spoken Content > System voice > Manage Voices, then re-run.`);
 }
+try{execFileSync(EDGE_TTS,['--version'],{stdio:'ignore',timeout:10000});}catch{fail('Install edge-tts==7.4.1 in a Python environment, then set SOLO_EDGE_TTS to its executable.');}
 
 mkdirSync(OUT, { recursive: true });
-const todo = [...wanted].filter(([key]) => !existsSync(join(OUT, `${key}.m4a`)));
-const tmp = mkdtempSync(join(tmpdir(), 'solo-audio-'));
+let profiles={};
+try{const cached=JSON.parse(readFileSync(PROFILE_FILE,'utf8'));if(cached.version===1&&cached.profiles&&typeof cached.profiles==='object'&&!Array.isArray(cached.profiles))profiles=cached.profiles;}catch{}
+const todo = [...wanted].filter(([key,{lang}]) => needsGeneration(existsSync(join(OUT, `${key}.m4a`)),profiles[key],voiceFor(lang)));
+const saveProfiles=()=>{const staged=PROFILE_FILE+'.tmp';writeFileSync(staged,JSON.stringify({version:1,profiles}));renameSync(staged,PROFILE_FILE);};
 let made = 0;
 let failed = 0;
 let next = 0;
+let koreanTail=Promise.resolve();
 
 async function worker() {
   while (next < todo.length) {
     const [key, { lang, text }] = todo[next++];
-    const { voice, rate } = voiceFor(lang);
-    const aiff = join(tmp, `${key}.aiff`);
+    const profile=voiceFor(lang),{voice,rate}=profile;
     const target = join(OUT, `${key}.m4a`);
     try {
-      await run('say', ['-v', voice, '-r', String(rate), '-o', aiff, '--', text]);
-      await run('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '64000', aiff, target]);
+      const produce=()=>replaceSpeechFile(target,async(staged,work)=>{
+        const raw=join(work,profile.engine==='edge'?'speech.mp3':'speech.aiff');
+        if(profile.engine==='edge'){
+          const input=join(work,'speech.txt');writeFileSync(input,text,'utf8');
+          const args=['--voice',voice,`--rate=${rate}`,`--pitch=${profile.pitch}`,`--volume=${profile.volume}`,'--file',input,'--write-media',raw];
+          try{await run(EDGE_TTS,args);}catch{await delay(2000);await run(EDGE_TTS,args);}
+        }
+        else await run('say',['-v',voice,'-r',String(rate),'-o',raw,'--',text]);
+        await run('afconvert',['-f','m4af','-d','aac','-b','64000',raw,staged]);
+      });
+      if(profile.engine==='say'){const job=koreanTail.then(produce);koreanTail=job.catch(()=>{});await job;}else await produce();
+      profiles[key]=profileKey(profile);
       made++;
+      if(made%10===0){saveProfiles();console.log(`gen-audio: ${made}/${todo.length} updated (${voice}).`);}
     } catch (error) {
       failed++;
-      console.error(`gen-audio: failed for ${lang} "${text.slice(0, 40)}": ${error.message}`);
-      rmSync(target, { force: true });
-    } finally {
-      rmSync(aiff, { force: true });
+      console.error(`gen-audio: failed for ${lang} "${text.slice(0, 40)}": ${String(error.message).slice(0,500)}`);
     }
   }
 }
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-rmSync(tmp, { recursive: true, force: true });
+saveProfiles();
 
 const bytes = [...wanted.keys()].reduce((sum, key) => sum + (existsSync(join(OUT, `${key}.m4a`)) ? statSync(join(OUT, `${key}.m4a`)).size : 0), 0);
 console.log(`gen-audio: ${wanted.size} unique texts, ${made} generated, ${wanted.size - todo.length} skipped (existing), ${failed} failed; ${(bytes / 1024).toFixed(0)} KiB total.`);

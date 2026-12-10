@@ -104,17 +104,17 @@ export const lessons: readonly Lesson[] = [
     blocks: [
       narration({
         segments: [
-          say('Chào bạn! Hôm nay mình học sáu nguyên âm đầu tiên của tiếng Hàn. Bạn chỉ cần nghe, nhìn hình chữ và nhại theo.'),
-          say('Chữ Hàn gọi là Hangul. Các chữ cái ghép thành khối vuông, và mỗi khối là một âm tiết. Điều giúp bạn nhớ nhanh nhất là quy luật này: nguyên âm được dựng từ ba hình, một nét ngắn, một nét ngang và một nét dọc. Nét ngắn nằm bên phải nét dọc cho âm a, nằm bên trái cho âm eo. Nét ngắn ở trên nét ngang cho âm o, ở dưới cho âm u.'),
+          say('Bài này tập trung vào sáu nguyên âm đầu tiên. Mỗi lần nghe, bạn nhìn một chữ, dừng lại và đọc theo. Chưa cần đọc nhanh cả dãy.'),
+          say('Chữ Hàn ghép thành khối vuông, mỗi khối là một âm tiết. Với các chữ đang học, nét ngắn bên phải nét dọc gợi âm a, bên trái gợi âm gần ơ. Nét ngắn ở trên nét ngang gợi âm gần ô, ở dưới gợi âm gần u. Hãy nhìn chữ trong ví dụ khi nghe.'),
           say('Nghe âm thứ nhất nhé. Âm a, miệng mở rộng, môi không tròn.'),
           hangul('아, 아'),
-          say('Âm eo, gần âm ơ nhưng miệng mở hơn, môi không tròn.'),
+          say('Âm tiếp theo gần âm ơ nhưng miệng mở hơn, môi không tròn. Nghe tiếng Hàn rồi bắt chước, đừng thêm thanh điệu Việt.'),
           hangul('어, 어'),
-          say('Âm o, gần âm ô, môi chụm tròn.'),
+          say('Âm này gần âm ô, môi chụm tròn. Chú ý phân biệt với âm gần ơ vừa nghe.'),
           hangul('오, 오'),
           say('Âm u, gần âm u của mình, môi cũng tròn.'),
           hangul('우, 우'),
-          say('Âm eu, gần âm ư, môi dẹt. Chú ý, eu là một âm, đừng đọc thành e-u.'),
+          say('Âm này gần âm ư, môi dẹt. Chỉ đọc một âm, không tách cách viết phiên âm thành hai tiếng.'),
           hangul('으, 으'),
           say('Âm i, môi kéo ngang.'),
           hangul('이, 이'),
@@ -129,11 +129,10 @@ export const lessons: readonly Lesson[] = [
       note({ text: 'Khóa học có gợi đọc gần âm bằng chữ Việt dưới các ví dụ. Mở mục “Phiên âm gốc / quy ước đọc” để xem cách gõ. Khi luyện, đọc kỹ yêu cầu: bài gõ gợi đọc Việt dùng chữ Việt; bài gõ chữ Hàn dùng bàn phím Hàn. Hãy nghe tiếng Hàn và đọc theo, không thêm thanh điệu Việt.' }),
       explain({
         text: 'Hangul (한글) là bảng chữ cái của tiếng Hàn. Các chữ cái được ghép thành khối vuông, mỗi khối là một âm tiết. ' +
-          'Bài này học sáu nguyên âm, kèm cách viết RR (Revised Romanization, cách viết La-tinh chuẩn) để bạn dễ nhớ: ' +
-          'ㅏ (a), ㅓ (eo), ㅗ (o), ㅜ (u), ㅡ (eu), ㅣ (i). So với tiếng Việt, chỉ là gần đúng: ㅏ gần “a”; ' +
+          'Bài này học sáu nguyên âm với gợi đọc gần âm tiếng Việt: ㅏ gần “a”; ' +
           'ㅓ gần “ơ” nhưng miệng mở hơn và môi không tròn; ㅗ gần “ô”, môi tròn; ㅜ gần “u”, môi tròn; ' +
-          'ㅡ gần “ư”, môi dẹt; ㅣ gần “i”. Chữ ㅇ ở đầu khối là chữ im lặng, chỉ giữ chỗ: 아 chỉ đọc là a, 어 đọc là eo. ' +
-          'RR không phải cách đọc tiếng Việt: eo là một âm (ㅓ), không đọc “e-o”; eu là một âm (ㅡ).',
+          'ㅡ gần “ư”, môi dẹt; ㅣ gần “i”. Chữ ㅇ ở đầu khối là chữ im lặng, chỉ giữ chỗ: 아 đọc gần “a”, 어 đọc gần “ơ”. ' +
+          'Mỗi chữ nguyên âm chỉ là một âm. Nghe mẫu Hàn để chỉnh miệng, không thêm thanh điệu Việt. Cách viết Latin gốc chỉ để tra cứu trong mục phiên âm mở rộng.',
       }),
       example({ text: '아 / 이', translation: 'Hai âm dễ nhất: ㅏ gần “a”, ㅣ gần “i”.', transcription: '[아 이] a i' }),
       example({
@@ -144,7 +143,7 @@ export const lessons: readonly Lesson[] = [
         text: '으 / 우', translation: 'ㅡ gần “ư” (môi dẹt); ㅜ gần “u” (môi tròn).', transcription: '[으 우] eu u',
       }),
       example({
-        text: '아 어 오 우 으 이', translation: 'Sáu khối đọc lần lượt: a, eo, o, u, eu, i.',
+        text: '아 어 오 우 으 이', translation: 'Sáu khối có gợi đọc gần âm: a, ơ, ô, u, ư, i. Không thêm thanh điệu Việt.',
         transcription: '[아 어 오 우 으 이] a eo o u eu i',
       }),
       example({
