@@ -391,7 +391,9 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
   border: 1px solid var(--purple-line); border-radius: 8px; touch-action: none; cursor: crosshair; user-select: none;
   background: linear-gradient(transparent 49%, #ece7f5 49% 51%, transparent 51%), linear-gradient(90deg, transparent 49%, #ece7f5 49% 51%, transparent 51%), white;
 }
-.hangul-cell.wrong { border-color: #b9334e; }
+.hangul-cell[data-active] { outline: 1px solid var(--primary); }
+.hangul-cell[data-result="done"] { border-color: #78a897; }
+.hangul-cell[data-result="retry"] { border-color: #b9334e; outline-color: #b9334e; }
 .hangul-feedback { min-height: 2.5em; margin: 8px 0; }
 .hangul-practice .writing-controls { justify-content: flex-start; }
 .writing-navigation { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

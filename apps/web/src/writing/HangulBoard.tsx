@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { t } from '../i18n/t.ts';
-import { checkStroke, loadPhrase, partialStroke } from './strokes.ts';
+import { checkStroke, loadPhrase, partialStroke, strokeLength } from './strokes.ts';
 import type { Point, Stroke, StrokeResult, WritingCell } from './strokes.ts';
 
 const SIZE = 256;
@@ -41,8 +41,12 @@ function number(ctx: CanvasRenderingContext2D, point: Point, index: number) {
 }
 
 function pointerPoint(event: ReactPointerEvent<HTMLCanvasElement>): Point {
-  const rect = event.currentTarget.getBoundingClientRect();
-  return { x: (event.clientX - rect.left) / (rect.width || SIZE), y: (event.clientY - rect.top) / (rect.height || SIZE) };
+  const canvas = event.currentTarget;
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left - canvas.clientLeft) / (canvas.clientWidth || rect.width || SIZE),
+    y: (event.clientY - rect.top - canvas.clientTop) / (canvas.clientHeight || rect.height || SIZE),
+  };
 }
 
 export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }: {
@@ -57,6 +61,7 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
   const [hintCount, setHintCount] = useState(0);
   const [trace, setTrace] = useState(false);
   const [ink, setInk] = useState<readonly Entry[]>([]);
+  const [selectedCell, setSelectedCell] = useState<number>();
   const [error, setError] = useState<StrokeError>();
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const active = useRef<{ pointer: number; cell: number; points: Point[] } | undefined>(undefined);
@@ -65,6 +70,8 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
   const paths = useMemo(() => cells.map((_, cell) => ink.filter((entry) => entry.cell === cell).map((entry) => entry.path)), [cells, ink]);
   const sequence = useMemo(() => cells.flatMap(({ strokes }, cell) => strokes.map((_, stroke): Target => ({ cell, stroke }))), [cells]);
   const remaining = sequence.find(({ cell, stroke }) => paths[cell]!.length <= stroke);
+  const selected = selectedCell ?? remaining?.cell;
+  const nextHint = sequence.find(({ cell, stroke }) => cell === selected && paths[cell]!.length <= stroke) ?? remaining;
   const complete = sequence.length > 0 && remaining === undefined;
 
   useEffect(() => {
@@ -98,6 +105,9 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
         ctx.lineJoin = 'round';
         if (trace) for (const stroke of strokes) draw(ctx, stroke, '#d2c9e4', 15);
         for (const path of paths[cell]!) draw(ctx, path, '#392570', 10);
+        if (paths[cell]!.length === strokes.length) {
+          draw(ctx, [{ x: .82, y: .12 }, { x: .86, y: .16 }, { x: .94, y: .075 }], '#23705b', 9);
+        }
         if (error?.cell === cell) {
           draw(ctx, error.path, '#b9334e', 9);
           const target = strokes[error.stroke];
@@ -124,13 +134,16 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
 
   const start = (event: ReactPointerEvent<HTMLCanvasElement>, cell: number) => {
     if (disabled || demo === 'phrase' || active.current || event.isPrimary === false ||
-        (event.pointerType === 'mouse' && event.button !== 0) || paths[cell]!.length === cells[cell]!.strokes.length) return;
+        (event.pointerType === 'mouse' && event.button !== 0)) return;
+    setSelectedCell(cell);
+    if (error && error.cell !== cell) setError(undefined);
+    if (demo) setDemo(null);
+    if (paths[cell]!.length === cells[cell]!.strokes.length) return;
     const ctx = event.currentTarget.getContext('2d');
     if (!ctx) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     active.current = { pointer: event.pointerId, cell, points: [pointerPoint(event)] };
-    if (demo) setDemo(null);
   };
   const move = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const stroke = active.current;
@@ -148,6 +161,10 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
     active.current = undefined;
     const { cell, points } = stroke;
     points.push(pointerPoint(event));
+    if (strokeLength(points) < .02) {
+      setInk((previous) => [...previous]); // A tap selects the cell. It does not submit a stroke.
+      return;
+    }
     const index = paths[cell]!.length;
     const reason = checkStroke(points, cells[cell]!.strokes, index, paths[cell]);
     if (reason === 'correct') {
@@ -165,15 +182,16 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
     setInk((previous) => [...previous]); // Redraw the accepted paths and discard the incomplete gesture.
   };
   const hint = () => {
-    if (!remaining || active.current) return;
+    if (!nextHint || active.current) return;
     const next = hintCount + 1;
     setHintCount(next);
     if (next > 3) setTrace(true);
-    else setDemo(error ?? remaining);
+    else setDemo(nextHint);
   };
-  const clear = () => {
+  const clear = (cell?: number) => {
     if (active.current) return;
-    setInk([]);
+    setInk((previous) => cell === undefined ? [] : previous.filter((entry) => entry.cell !== cell));
+    setSelectedCell(cell);
     setError(undefined);
     setDemo(null);
     onChange();
@@ -188,9 +206,12 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
           <div className="hangul-word" key={groupIndex}>
             {group.map(() => {
               const index = cellIndex++;
+              const solved = paths[index]!.length === cells[index]!.strokes.length;
               return <canvas key={index} ref={(node) => { canvases.current[index] = node; }} width={SIZE} height={SIZE}
-                className={error?.cell === index ? 'hangul-cell wrong' : 'hangul-cell'}
+                className="hangul-cell" data-active={selected === index || undefined}
+                data-result={error?.cell === index ? 'retry' : solved ? 'done' : undefined}
                 role="img" aria-label={t('writing.cellNumber', { n: index + 1 })}
+                aria-description={solved ? t('writing.cellComplete') : undefined}
                 onPointerDown={(event) => start(event, index)} onPointerMove={move} onPointerUp={end}
                 onPointerCancel={cancel} onLostPointerCapture={cancel} />;
             })}
@@ -210,7 +231,12 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
           onClick={() => trace ? setTrace(false) : hint()}>{t(trace ? 'writing.hide' : hintCount >= 3 ? 'writing.trace' : 'writing.hint')}</button>
         <button type="button" className="btn btn-ghost" disabled={disabled || ink.length === 0}
           onClick={() => { if (active.current) return; setInk(ink.slice(0, -1)); setError(undefined); setDemo(null); onChange(); }}>{t('writing.undo')}</button>
-        <button type="button" className="btn btn-ghost" disabled={disabled || (!ink.length && !error)} onClick={clear}>{t('writing.clearPhrase')}</button>
+        {cells.length > 1 && selected !== undefined ? (
+          <button type="button" className="btn btn-ghost" disabled={disabled || (paths[selected]!.length === 0 && error?.cell !== selected)} onClick={() => clear(selected)}>
+            {t('writing.clearCell', { n: selected + 1 })}
+          </button>
+        ) : null}
+        <button type="button" className="btn btn-ghost" disabled={disabled || (!ink.length && !error)} onClick={() => clear()}>{t('writing.clearPhrase')}</button>
       </div>
     </section>
   );

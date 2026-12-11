@@ -80,6 +80,43 @@ describe('vocabulary handwriting', () => {
     expect(checkStroke(first!.map(({ x, y }) => ({ x: x + .29, y })), cell!.strokes, 0)).toBe('position');
   });
 
+  it('accepts an oval starting a quarter turn later while rejecting a reversed or incomplete loop', async () => {
+    const [cell] = (await loadPhrase('ㅇ')).flat();
+    const [model] = cell!.strokes;
+    const loop = model!.slice(0, -1);
+    const start = Math.floor(loop.length / 4);
+    const oval = [...loop.slice(start), ...loop.slice(0, start + 1)]
+      .map(({ x, y }) => ({ x: .5 + (x - .5) * .96, y: .5 + (y - .5) * .82 }));
+    expect(checkStroke(oval, cell!.strokes, 0)).toBe('correct');
+    expect(checkStroke([...oval].reverse(), cell!.strokes, 0)).toBe('direction');
+    expect(checkStroke(oval.slice(0, Math.floor(oval.length * .54)), cell!.strokes, 0)).toBe('shape');
+    const square = [{ x: .23, y: .23 }, { x: .23, y: .77 }, { x: .77, y: .77 }, { x: .77, y: .23 }, { x: .23, y: .23 }];
+    expect(checkStroke(square, cell!.strokes, 0)).toBe('shape');
+  });
+
+  it('selects a cell with a tap and clears only that cell in a three-word phrase', async () => {
+    const phrase = '오늘 날씨 좋아요';
+    setup(true, phrase);
+    await screen.findByText(phrase);
+    click(`Luyện viết: ${phrase}`);
+    await skipSample();
+    const cells = (await loadPhrase(phrase)).flat();
+    const last = cells.length - 1;
+    for (const stroke of cells[0]!.strokes) drawStroke(writingCell(0), stroke);
+    for (const stroke of cells[last]!.strokes) drawStroke(writingCell(last), stroke);
+    expect(writingCell(0).dataset.result).toBe('done');
+    expect(writingCell(last).dataset.result).toBe('done');
+
+    drawStroke(writingCell(1), [{ x: .5, y: .5 }]);
+    expect(writingCell(1).dataset.active).toBe('true');
+    expect(writingCell(1).dataset.result).toBeUndefined();
+    expect(screen.getByText(/Đã viết đúng/u)).toBeTruthy();
+    drawStroke(writingCell(0), [{ x: .5, y: .5 }]);
+    click('Xóa ô 1');
+    expect(writingCell(0).dataset.result).toBeUndefined();
+    expect(writingCell(last).dataset.result).toBe('done');
+  });
+
   it('accepts a shorter, off-center ㅣ like the reported handwriting and identifies real placement errors', async () => {
     setup(true, '이');
     await screen.findByText('이');

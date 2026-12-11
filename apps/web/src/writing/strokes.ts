@@ -95,6 +95,23 @@ function winding(path: Stroke): number {
   }, 0);
 }
 
+function normalizedSamples(path: Stroke, length: number, closed: boolean): Point[] {
+  const line = closed ? [...path, path[0]!] : path;
+  const samples = closed ? evenlySpaced(line, strokeLength(line), 25).slice(0, -1) : evenlySpaced(line, length);
+  const center = bounds(samples).center;
+  return samples.map(({ x, y }) => ({ x: (x - center.x) / length, y: (y - center.y) / length }));
+}
+
+function shapeError(actual: Stroke, model: Stroke, closed: boolean): number {
+  const offsets = closed ? model.length : 1;
+  let best = Infinity;
+  for (let offset = 0; offset < offsets; offset++) {
+    const squareError = actual.reduce((sum, point, i) => sum + distance(point, model[(i + offset) % model.length]!) ** 2, 0);
+    best = Math.min(best, squareError);
+  }
+  return Math.sqrt(best / actual.length);
+}
+
 // Compare the path after removing scale and translation. A shorter line can still
 // have the right shape; crossing the wrong side of the syllable is a separate check.
 function sameShape(ink: Stroke, expected: Stroke, length: number, reference: number): boolean {
@@ -102,21 +119,20 @@ function sameShape(ink: Stroke, expected: Stroke, length: number, reference: num
   const start = expected[0]!, end = expected.at(-1)!;
   const startInk = ink[0]!, endInk = ink.at(-1)!;
   const span = distance(start, end), inkSpan = distance(startInk, endInk);
-  if (span < reference * .12) {
-    if (inkSpan > length * .26 || winding(ink) * winding(expected) <= 0) return false;
+  const closed = span < reference * .12;
+  if (closed) {
+    const area = winding(ink);
+    if (inkSpan > length * .26 || area * winding(expected) <= 0 || Math.abs(area) < length ** 2 * .085) return false;
+    const { left, right, top, bottom } = bounds(ink);
+    if (Math.abs(area) > 1.88 * (right - left) * (bottom - top)) return false; // A rectangular outline fills nearly its entire box.
   } else {
     const direction = (end.x - start.x) * (endInk.x - startInk.x) + (end.y - start.y) * (endInk.y - startInk.y);
     const minAlignment = span > reference * .96 ? .93 : .72;
     if (inkSpan < length * .12 || direction < span * inkSpan * minAlignment) return false;
   }
-  const a = evenlySpaced(ink, length), b = evenlySpaced(expected, reference);
-  const actual = bounds(a).center, model = bounds(b).center;
-  const error = a.reduce((sum, point, i) => {
-    const other = b[i]!;
-    return sum + ((point.x - actual.x) / length - (other.x - model.x) / reference) ** 2
-      + ((point.y - actual.y) / length - (other.y - model.y) / reference) ** 2;
-  }, 0);
-  return Math.sqrt(error / a.length) <= .145;
+  const actual = normalizedSamples(ink, length, closed), model = normalizedSamples(expected, reference, closed);
+  // A loop may start anywhere around its perimeter. Its winding and closure still matter.
+  return shapeError(actual, model, closed) <= (closed ? .087 : .145);
 }
 
 function onSameSideOfPrevious(ink: Stroke, expected: Stroke, strokes: readonly Stroke[], accepted: readonly Stroke[]): boolean {
@@ -124,13 +140,14 @@ function onSameSideOfPrevious(ink: Stroke, expected: Stroke, strokes: readonly S
   return accepted.every((stroke, i) => {
     const previous = bounds(strokes[i]!);
     const drawn = bounds(stroke).center;
-    const separated = .03;
-    const drawnGap = .012;
-    if (model.left > previous.right + separated && actual.x < drawn.x + drawnGap) return false;
-    if (model.right < previous.left - separated && actual.x > drawn.x - drawnGap) return false;
-    if (model.top > previous.bottom + separated && actual.y < drawn.y + drawnGap) return false;
-    if (model.bottom < previous.top - separated && actual.y > drawn.y - drawnGap) return false;
-    return true;
+    const xGap = Math.max(model.left - previous.right, previous.left - model.right);
+    const yGap = Math.max(model.top - previous.bottom, previous.top - model.bottom);
+    if (Math.max(xGap, yGap) <= .03) return true;
+    // Across components compare the axis that actually separates them. Small shifts
+    // along the other axis (such as a slanted vowel beside an initial) are normal.
+    const axis = xGap >= yGap ? 'x' : 'y';
+    const direction = Math.sign(model.center[axis] - previous.center[axis]);
+    return (actual[axis] - drawn[axis]) * direction >= .012;
   });
 }
 

@@ -66,7 +66,7 @@ Lệnh audit báo số bài/độ phủ và lỗi tự động riêng biệt. `r
 ## Luyện từ vựng và viết tiếng Hàn
 
 - Mở **Luyện viết** từ một thẻ trong Sổ từ vựng, từ nhóm đang xem hoặc từ Ôn tập thông minh. Có thể luyện từ mới ngay và chọn **Thêm vào ôn** để lưu lượt viết.
-- Bảng Hangul chạy mẫu từ đầu đến cuối cụm rồi tự ẩn. Viết bằng chuột, bút hoặc ngón tay. App chấp nhận chênh lệch vừa phải về kích thước và vị trí. Khi cần sửa, app đánh dấu ô và nét, rồi chỉ điểm bắt đầu và chiều viết.
+- Bảng Hangul chạy mẫu từ đầu đến cuối cụm rồi tự ẩn. Viết bằng chuột, bút hoặc ngón tay. App chấp nhận chênh lệch vừa phải về kích thước và vị trí. Khi cần sửa, app đánh dấu ô và nét, rồi chỉ điểm bắt đầu và chiều viết. Chạm một ô để chọn và có thể xóa riêng ô đó. Dấu tích cho biết bạn đã hoàn thành ô.
 - Ba lượt gợi nhớ đầu nhắc nét tiếp theo. Từ lượt thứ tư có thể bật mẫu mờ. Dữ liệu nét từ [Hangul Writer](https://github.com/mirodn/hangul-writer) dùng làm mẫu tập viết, áp dụng cho chữ Hangul hiện đại.
 - Lượt luyện được ghi khi hoàn thành, theo từ và khóa học. Với tài khoản, lượt viết lưu trên server. Ở chế độ học trên thiết bị, lượt viết lưu trên trình duyệt. Nét vẽ chỉ giữ trong phiên đang mở và kết quả viết lưu riêng với lịch ôn.
 
