@@ -67,7 +67,7 @@ export const vocabSchema = z.strictObject({
   collocations: z.array(z.string()).optional(),
   notes: localizedTextSchema.optional(),
   mistakes: z.array(localizedTextSchema).optional(),
-  topic: nonEmpty.optional(),
+  topic: z.union([localizedTextSchema, nonEmpty]).optional(),
   stageId: nonEmpty.optional(),
   levelCode: nonEmpty.optional(),
 });

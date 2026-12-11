@@ -246,7 +246,7 @@ describe('Sổ từ vựng actions', () => {
     open(`${base}/vocabulary`, storage);
     expect(await screen.findByText('alpha')).toBeTruthy();
     expect(screen.getByText('beta', { selector: '.vocab-word' })).toBeTruthy();
-    expect(screen.queryByText('gamma')).toBeNull();
+    expect(screen.getByText('gamma')).toBeTruthy();
     const card = screen.getByText('alpha').closest('li') as HTMLElement;
     expect(within(card).getAllByRole('button', { name: 'Nghe' })).toHaveLength(2); // word + its example
     expect(within(card).getAllByRole('button', { name: 'Nghe chậm' })).toHaveLength(2);
@@ -270,15 +270,20 @@ describe('Sổ từ vựng actions', () => {
     expect(progress.xp).toBe(0);
   });
 
-  it('can show words not learned yet greyed out as "Chưa học"', async () => {
-    open(`${base}/vocabulary`, learn(['v1']).storage);
-    await screen.findByText('alpha');
-    expect(screen.queryByText('omega')).toBeNull();
-    act(() => { fireEvent.click(screen.getByLabelText('Hiện cả từ chưa học')); });
-    const card = screen.getByText('omega').closest('li') as HTMLElement;
-    expect(card.dataset.state).toBe('new');
-    expect(card.textContent).toContain('Chưa học');
-    expect(within(card).queryByRole('button', { name: /Tạm bỏ ôn/u })).toBeNull();
+  it('adds a catalog word to review before its lesson and preserves lesson progress', async () => {
+    const { storage, store } = learn(['v1']);
+    open(`${base}/vocabulary`, storage);
+    const card = (await screen.findByText('omega')).closest('li')!;
+    expect(card.getAttribute('data-state')).toBe('new');
+    const before = saved(store);
+    click('Thêm vào ôn: omega');
+    click('Đã thêm');
+    expect(screen.getByText('omega')).toBeTruthy();
+    expect(screen.queryByText('gamma')).toBeNull();
+    expect(saved(store)).toEqual({
+      ...before,
+      vocab: { ...before.vocab, v4: expect.objectContaining({ state: 'reviewing', box: 1 }) },
+    });
   });
 });
 

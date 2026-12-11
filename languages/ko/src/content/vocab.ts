@@ -29,14 +29,41 @@ function exampleOf(block: ExampleBlock, id: string): { text: string; translation
  */
 type Row = Omit<HangulVocabRow, 'pos'> & { readonly pos: string; readonly example?: Topik1VocabRow['example'] };
 
+// Group words by the situation in which the course first introduces them.
+const vocabularyTopics = [
+  ['Đọc Hangul', 'h1', 'h2', 'h3', 'h4', 'h5'],
+  ['Chào hỏi và giới thiệu', 't1'],
+  ['Trường lớp và đồ vật', 't2'],
+  ['Số đếm, ngày giờ và lịch hẹn', 't3', 't4', 't5', 'topik2-3'],
+  ['Nhà cửa và nơi chốn', 't6', 'topik2-9'],
+  ['Sinh hoạt hằng ngày', 't7', 't10', 't11', 'topik2-1'],
+  ['Mua sắm và đổi hàng', 't8', 'topik2-7'],
+  ['Ăn uống và gọi món', 't9'],
+  ['Gia đình và kính ngữ', 't12'],
+  ['Thời tiết và môi trường', 't13', 'topik2-13'],
+  ['Sở thích và lời mời', 't14', 't21', 'topik2-8'],
+  ['Đi lại và du lịch', 't15', 'topik2-2', 'topik2-11'],
+  ['Nhờ giúp và quy tắc', 't17', 'topik2-4'],
+  ['Kế hoạch và thông báo', 't18', 't19'],
+  ['Điện thoại và tin nhắn', 't22'],
+  ['Sức khỏe', 'topik2-5'],
+  ['Mô tả và so sánh', 'topik2-6'],
+  ['Ngân hàng và bưu điện', 'topik2-10'],
+  ['Học tập và công việc', 'topik2-12'],
+] as const;
+const topicByUnit = new Map<string, string>(vocabularyTopics.flatMap(([topic, ...units]) =>
+  units.map((unit) => [`ko:unit:${unit}`, topic] as const)));
+
 export function buildVocab(rows: readonly Row[], authoredLessons: readonly Lesson[], file: string, declaration = 'hangulVocabManifest'): Vocab[] {
   return rows.map((row) => {
     const owner = authoredLessons.find((lesson) => lesson.id === `ko:lesson:${row.lessonSlug}` && lesson.unitId === row.unitId);
+    const topic = topicByUnit.get(row.unitId);
     return {
       id: row.id, headword: row.hangul, glosses: row.gloss, fields: { romanization: row.romanization },
       examples: row.example !== undefined ? [{ text: row.example.ko, translations: { vi: row.example.vi } }] : owner?.blocks.flatMap((block) => block.kind === 'example' && block.vocabIds?.includes(row.id)
         && block.translations ? [exampleOf(block, row.id)] : []) ?? [],
       ...(owner?.stageId === undefined ? {} : { stageId: owner.stageId }),
+      ...(topic === undefined ? {} : { topic: { vi: topic } }),
       ...(row.note === undefined ? {} : { notes: { vi: row.note } }),
       ...authored(file, declaration, row.id, owner?.provenance.retrievedAt),
     };

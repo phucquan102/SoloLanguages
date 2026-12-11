@@ -67,7 +67,7 @@ describe('app shell', () => {
     expect(sidebar.classList.contains('open')).toBe(false);
     click('Mở điều hướng');
     clickLink(/Sổ từ vựng/u); // navigating closes the drawer
-    expect(await screen.findByRole('heading', { level: 1, name: /Học từ trong ngữ cảnh/u })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: /^Sổ từ vựng$/u })).toBeTruthy();
     expect(document.getElementById('sidebar')!.classList.contains('open')).toBe(false);
   });
 });
@@ -194,13 +194,11 @@ describe('other pages', () => {
     expect(await screen.findByText('alpha')).toBeTruthy();
     expect(screen.getByText('/al/')).toBeTruthy();
     expect(screen.getByText('ví dụ một')).toBeTruthy();
-    expect(screen.queryByText('omega')).toBeNull(); // not learned yet: hidden unless asked for
-    act(() => { fireEvent.click(screen.getByLabelText('Hiện cả từ chưa học')); });
     expect(screen.getByText('omega')).toBeTruthy();
     act(() => { fireEvent.change(screen.getByLabelText('Tìm từ, nghĩa hoặc gợi đọc'), { target: { value: 'cuối' } }); });
     expect(screen.queryByText('alpha')).toBeNull();
     expect(screen.getByText('omega')).toBeTruthy();
-    expect(screen.getByText('1 từ đã học / 2 từ của khóa')).toBeTruthy();
+    expect(screen.getByText(/1 từ đã thêm vào sổ/u)).toBeTruthy();
   });
 
   it('Sổ từ vựng says plainly when the course has none', async () => {

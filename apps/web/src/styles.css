@@ -384,6 +384,7 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 .writing-cell-done { position: absolute; bottom: -4px; right: -4px; display: grid; place-items: center; width: 18px; height: 18px; font-size: .875rem; background: var(--green-bg); color: var(--green); border-radius: 50%; }
 .writing-canvas { display: block; width: min(100%, 340px); height: auto; aspect-ratio: 1; margin: 0 auto 16px; border: 2px solid var(--purple-line); border-radius: 12px; touch-action: none; cursor: crosshair; user-select: none; }
 .writing-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.writing-navigation { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .writing-dialog .muted { font-size: .875rem; margin-top: 16px; }
 @media (max-width: 760px) {
   .account-page { grid-template-columns: 1fr; gap: 24px; padding: 32px 18px; max-width: 520px; }

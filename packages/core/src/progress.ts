@@ -117,6 +117,7 @@ export type ProgressAction =
   }
   /** Tạm bỏ ôn / Thêm lại. A word that is not learned, or already in that state, changes nothing. Never pays XP. */
   | { readonly type: 'vocab-state'; readonly vocabId: string; readonly state: VocabState }
+  | { readonly type: 'vocab-added'; readonly vocabId: string; readonly at: string }
   /** One scored answer of a review quiz for one word: moves the SRS box and keeps/clears the word's error. Never pays XP. */
   | { readonly type: 'review-answered'; readonly vocabId: string; readonly correct: boolean; readonly at: string }
   | { readonly type: 'error-dismiss'; readonly key: string }
@@ -147,6 +148,17 @@ function recordErrors(
 
 const questionRefs = (ids: readonly string[]) => [...new Set(ids)].map((ref) => ({ kind: 'question' as const, ref }));
 
+function addVocabulary(vocab: Progress['vocab'], ids: readonly string[], at: string): Progress['vocab'] {
+  const fresh = [...new Set(ids)].filter((id) => own(vocab, id) === undefined);
+  if (fresh.length === 0) return vocab;
+  let order = Object.values(vocab).reduce((max, entry) => Math.max(max, entry.order), 0);
+  const added: Record<string, VocabEntry> = Object.create(null);
+  for (const id of fresh) {
+    added[id] = { learnedAt: at, order: ++order, state: 'reviewing', ...initialSrs(at), right: 0, wrong: 0 };
+  }
+  return { ...vocab, ...added };
+}
+
 /**
  * Pure reducer. XP rules: a quest pays once, when its last lesson is completed; replaying earns nothing.
  * A Daily Test pays once, on the first passing attempt; failed attempts and retakes earn nothing.
@@ -167,14 +179,7 @@ export function progressReducer(state: Progress, action: ProgressAction): Progre
       const alreadyDone = own(state.lessonsDone, action.lessonId) !== undefined;
       const lessonsDone = alreadyDone ? state.lessonsDone : { ...state.lessonsDone, [action.lessonId]: action.at };
       // Learned words: only new ids are added, so a replay never resets a box or state.
-      const fresh = [...new Set(action.vocabIds ?? [])].filter((id) => own(state.vocab, id) === undefined);
-      let vocab = state.vocab;
-      if (fresh.length > 0) {
-        const added: Record<string, VocabEntry> = {};
-        let order = Object.values(state.vocab).reduce((max, entry) => Math.max(max, entry.order), 0);
-        for (const id of fresh) { order += 1; added[id] = { learnedAt: action.at, order, state: 'reviewing', ...initialSrs(action.at), right: 0, wrong: 0 }; }
-        vocab = { ...state.vocab, ...added };
-      }
+      const vocab = addVocabulary(state.vocab, action.vocabIds ?? [], action.at);
       const errors = recordErrors(state.errors, questionRefs(action.wrongQuestionIds ?? []), 'lesson', action.at);
       const { quest } = action;
       const questDone = own(state.quests, quest.id) !== undefined;
@@ -207,6 +212,10 @@ export function progressReducer(state: Progress, action: ProgressAction): Progre
       };
       const errors = recordErrors(state.errors, questionRefs(action.wrongQuestionIds), 'test', action.at);
       return { ...state, xp: state.xp + xp, tests: { ...state.tests, [action.testId]: record }, errors };
+    }
+    case 'vocab-added': {
+      const vocab = addVocabulary(state.vocab, [action.vocabId], action.at);
+      return vocab === state.vocab ? state : { ...state, vocab };
     }
     case 'vocab-state': {
       const entry = own(state.vocab, action.vocabId);

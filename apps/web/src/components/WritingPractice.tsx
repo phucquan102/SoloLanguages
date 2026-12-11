@@ -46,6 +46,7 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
   const { entry, progress, dispatch, today, server, sync } = useCourse();
   const [wordId, setWordId] = useState(initialId ?? words[0]?.id);
   const word = words.find((item) => item.id === wordId) ?? words[0];
+  const wordIndex = words.findIndex((item) => item.id === word?.id);
   const cells = writingCells(word?.text ?? '');
   const [cell, setCell] = useState(0);
   const [model, setModel] = useState(true);
@@ -64,6 +65,7 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
   const strokes = ink[cell] ?? [];
   const done = cells.filter((_, index) => (ink[index]?.length ?? 0) > 0).length;
   const learned = word && own(progress.vocab, word.id) !== undefined;
+  const busy = Boolean(sync?.busy || sync?.error);
   useEffect(() => {
     const previous = document.activeElement;
     const element = dialog.current;
@@ -93,6 +95,11 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
     active.current = undefined;
     setInk((previous) => ({ ...previous, [cell]: next })); setSaved(false); setFailed(false);
   };
+  const cancelStroke = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (active.current?.pointer !== event.pointerId) return;
+    active.current = undefined;
+    paint(canvas.current, letter, model, strokes);
+  };
   const record = () => {
     if (!word || !learned || done !== cells.length || !cells.length || saveLock.current) return;
     saveLock.current = true; setSaving(true); setFailed(false);
@@ -111,7 +118,7 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
       <div className="writing-cells" role="group" aria-label={t('writing.characters')}>
         {cells.map((char, index) => <button key={index} type="button" lang={entry.bcp47} disabled={saving} aria-pressed={index === cell} aria-label={`${char}, ${index + 1}/${cells.length}`} className={`writing-cell${cell === index ? ' selected' : ''}`} onClick={() => { active.current = undefined; setCell(index); }}><span>{char}</span>{(ink[index]?.length ?? 0) > 0 ? <span className="writing-cell-done" aria-label={t('writing.saved')}>✓</span> : null}</button>)}
       </div>
-      <canvas ref={canvas} width={SIZE} height={SIZE} className="writing-canvas" role="img" aria-label={t('writing.canvas', { letter })} onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={() => { active.current = undefined; paint(canvas.current, letter, model, strokes); }} />
+      <canvas ref={canvas} width={SIZE} height={SIZE} className="writing-canvas" role="img" aria-label={t('writing.canvas', { letter })} onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelStroke} onLostPointerCapture={cancelStroke} />
       <div className="writing-controls">
         <button type="button" className="btn btn-ghost" disabled={saving} aria-pressed={model} onClick={() => setModel(!model)}>{t(model ? 'writing.hide' : 'writing.show')}</button>
         <button type="button" className="btn btn-ghost" disabled={saving || !strokes.length} onClick={() => { setInk((previous) => ({ ...previous, [cell]: strokes.slice(0, -1) })); setSaved(false); }}>{t('writing.undo')}</button>
@@ -120,9 +127,15 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
       <p className="muted" role="status">{t('writing.progress', { done, total: cells.length })} · {t('writing.count', { n: progress.writing?.[word.id]?.attempts ?? 0 })}</p>
       <p className="muted" id={`writing-note${uid}`}>{t('writing.note')}</p>
       <p className="muted">{t('writing.keyboard')}</p>
-      {!learned ? <Notice>{t('writing.unlearned')}</Notice> : <button type="button" className="btn btn-primary" disabled={saving || sync?.busy || Boolean(sync?.error) || done !== cells.length || saved} onClick={record}>{t(saving ? 'sync.saving' : 'writing.record')}</button>}
+      {!learned ? <Notice>{t('writing.unlearned')} <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => dispatch({ type: 'vocab-added', vocabId: word.id, at: today })}>{t('vocab.add')}</button></Notice>
+        : <button type="button" className="btn btn-primary" disabled={saving || busy || done !== cells.length || saved} onClick={record}>{t(saving ? 'sync.saving' : 'writing.record')}</button>}
       {saved ? <p className="form-msg ok" role="status">{t('writing.saved')}</p> : null}
-      {failed ? <Notice tone="warn">{t('sync.uncertain')}<button type="button" className="btn btn-ghost" onClick={() => { onClose(); sync?.reload(); }}>{t('sync.reload')}</button></Notice> : null}
+      {failed || sync?.error ? <Notice tone="warn">{sync?.error || t('sync.uncertain')}<button type="button" className="btn btn-ghost" onClick={() => { onClose(); sync?.reload(); }}>{t('sync.reload')}</button></Notice> : null}
+      {words.length > 1 ? <nav className="writing-navigation" aria-label={t('writing.select')}>
+        <button type="button" className="btn btn-ghost" disabled={saving || wordIndex === 0} onClick={() => resetWord(words[wordIndex - 1]!.id)}>{t('writing.previousWord')}</button>
+        <span>{t('writing.wordPosition', { current: wordIndex + 1, total: words.length })}</span>
+        <button type="button" className="btn btn-ghost" disabled={saving || wordIndex === words.length - 1} onClick={() => resetWord(words[wordIndex + 1]!.id)}>{t('writing.nextWord')}</button>
+      </nav> : null}
     </dialog>
   );
 }

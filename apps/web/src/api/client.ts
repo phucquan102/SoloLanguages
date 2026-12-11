@@ -58,6 +58,9 @@ export class ApiClient {
   vocabulary(scope: ProgressScope, revision: number, vocabId: string, state: 'reviewing' | 'paused') {
     return this.request<LearningResponse>(`${coursePath(scope)}/vocabulary`, 'PATCH', { revision, vocabId, state });
   }
+  addVocabulary(scope: ProgressScope, revision: number, vocabId: string) {
+    return this.request<LearningResponse>(`${coursePath(scope)}/vocabulary`, 'POST', { revision, vocabId });
+  }
   dismiss(scope: ProgressScope, revision: number, key: string) { return this.request<LearningResponse>(`${coursePath(scope)}/errors`, 'PATCH', { revision, key }); }
   reset(scope: ProgressScope, revision: number) { return this.request<LearningResponse>(`${coursePath(scope)}/reset`, 'POST', { revision }); }
   writing(scope: ProgressScope, revision: number, vocabId: string) { return this.request<LearningResponse>(`${coursePath(scope)}/writing`, 'POST', { revision, vocabId }); }

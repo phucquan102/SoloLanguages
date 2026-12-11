@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { courseParams, errorDismissal, profileUpdate, progressReset, reviewSubmission, submission, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
+import { courseParams, errorDismissal, profileUpdate, progressReset, reviewSubmission, submission, vocabularyAddition, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
 import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, own, profileReducer, progressReducer, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
 import type { StudyCourse } from '@solo/course-catalog';
 import type { LearningState } from '@solo/db';
@@ -126,6 +126,20 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
     });
     if (!state) throw conflict();
     return c.json({ answers: result!.answers, score: result!.score, ...describeState(course, state) });
+  });
+  app.post('/courses/:language/:course/vocabulary', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, vocabularyAddition);
+    const word = course.pack.vocab.find(({ id }) => id === input.vocabId);
+    if (!word || (word.stageId !== undefined && !course.index.stages.some(({ id }) => id === word.stageId))) {
+      throw new ApiError(404, 'not_found', 'Word not found in this course');
+    }
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => ({
+      ...previous,
+      progress: progressReducer(previous.progress, { type: 'vocab-added', vocabId: word.id, at: currentDate() }),
+    }));
+    if (!state) throw conflict();
+    return c.json(describeState(course, state));
   });
   app.patch('/courses/:language/:course/vocabulary', async (c) => {
     const course = courseOf(c.req.param());

@@ -33,9 +33,13 @@
 .error-list > li:first-child { border-top: 0; }
 .error-list .prompt { font-size: 17px; margin: 0 0 6px; }
 .error-list [lang] { font-family: var(--font-target); }
-.vocab-card.unlearned { opacity: .6; background: #faf9fc; }
+.vocab-filters { display: flex; flex-wrap: wrap; gap: 12px; }
+.vocab-filters label { display: grid; flex: 1 1 190px; min-width: 0; gap: 4px; font-weight: 650; }
+.vocab-filters select { width: 100%; }
+.vocab-results { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.vocab-results p, .vocab-meta { margin: 0; }
+.vocab-meta { font-size: .875rem; }
 .vocab-state { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
-.check-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #5b4f70; }
 .vocab-card .speak { margin-top: 6px; }
 .vocab-card .speak .btn, .word-detail .speak .btn, .example .speak .btn { min-height: 36px; padding: 6px 12px; }
 @media (max-width: 640px) {

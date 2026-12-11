@@ -211,6 +211,20 @@ describe('server-owned learning state', () => {
 });
 
 describe('writing and progress management', () => {
+  it('adds a course word before any lesson and preserves its review history on repeat adds', async () => {
+    const add = (revision: number, vocabId = 'word1') => request(`${base}/vocabulary`, 'POST', { revision, vocabId });
+    expect((await add(0, 'not-in-catalog')).status).toBe(404);
+    const first = await add(0);
+    expect(first.status).toBe(200);
+    const state = await first.json() as LearningResponse;
+    expect(state.progress.vocab.word1).toMatchObject({ box: 1, state: 'reviewing', learnedAt: '2026-11-27' });
+    expect(state.progress.lessonsDone).toEqual({});
+    expect(state.progress.xp).toBe(0);
+    expect((await add(0)).status).toBe(409);
+    const reviewed = await (await request(`${base}/reviews`, 'POST', { revision: 1, vocabId: 'word1', input: 'hello' })).json() as ReviewResponse;
+    const repeated = await (await add(2)).json() as LearningResponse;
+    expect(repeated.progress.vocab.word1).toEqual(reviewed.progress.vocab.word1);
+  });
   it('records self-reported writing separately from SRS, XP and test progress', async () => {
     expect((await request(`${base}/writing`, 'POST', { revision: 0, vocabId: 'word1' })).status).toBe(404);
     await complete('one', 0);

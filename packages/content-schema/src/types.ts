@@ -62,7 +62,7 @@ export interface Vocab extends ContentRecord {
   readonly collocations?: readonly string[];
   readonly notes?: LocalizedText;
   readonly mistakes?: readonly LocalizedText[];
-  readonly topic?: string;
+  readonly topic?: LocalizedText | string;
   readonly stageId?: string;
   readonly levelCode?: string;
 }

@@ -60,15 +60,44 @@ describe('vocabulary handwriting', () => {
     click('Đóng luyện viết');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
-  it('offers unlearned-word practice without learning the word or recording mastery', async () => {
+  it('lets a new word be traced immediately and saves the attempt after adding it to review', async () => {
     const { store } = setup(false);
-    await screen.findByText('Bạn chưa học từ nào');
-    act(() => fireEvent.click(screen.getByLabelText('Hiện cả từ chưa học')));
+    await screen.findByText('가나');
     click('Luyện viết: 가나');
-    expect(screen.getByText(/lượt viết được lưu sau khi từ đã được học/u)).toBeTruthy();
+    expect(screen.getByText(/Thêm từ vào sổ để lưu lượt viết/u)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mình đã viết thử' })).toBeNull();
     draw();
     expect(store.loadProgress(scope).value.vocab).toEqual({});
+    click('나, 2/2');
+    draw();
+    act(() => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Thêm vào ôn' })));
+    click('Mình đã viết thử');
+    expect(store.loadProgress(scope).value.writing?.word1?.attempts).toBe(1);
+    expect(store.loadProgress(scope).value.xp).toBe(0);
+  });
+
+  it('combines topic and level and walks through the visible words with a fresh canvas for each', async () => {
+    const pack = makePack();
+    const stage = pack.stages[0]!;
+    const second = { ...stage, id: 'xx:stage:2', order: 1, levelCode: '2', labels: { vi: 'Cấp 2' } };
+    const vocab = [
+      { id: 'a', headword: '가', stageId: stage.id, topic: 'Mua sắm' },
+      { id: 'b', headword: '나', stageId: second.id, topic: { vi: 'Mua sắm' } },
+      { id: 'c', headword: '다', stageId: second.id, topic: 'Mua sắm' },
+      { id: 'd', headword: '라', stageId: second.id, topic: 'Sức khỏe' },
+    ].map((word) => ({ ...word, fields: {}, glosses: { vi: 'từ thử' }, examples: [], provenance: stage.provenance }));
+    renderApp(`${base}/vocabulary`, { catalog: makeCatalog({ ...pack, stages: [...pack.stages, second], vocab }) });
+    const level = await screen.findByRole('combobox', { name: 'Cấp độ' });
+    fireEvent.change(level, { target: { value: second.id } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Chủ đề' }), { target: { value: 'Mua sắm' } });
+    expect(screen.queryByText('가')).toBeNull();
+    expect(screen.queryByText('라')).toBeNull();
+    click('Luyện viết 2 từ đang xem');
+    expect(screen.getByRole('img', { name: 'Ô luyện viết: 나' })).toBeTruthy();
+    draw();
+    click('Từ tiếp theo');
+    expect(screen.getByRole('img', { name: 'Ô luyện viết: 다' })).toBeTruthy();
+    expect(screen.getByText(/Đã viết 0\/1 ô/u)).toBeTruthy();
   });
   it('opens writing from review even when only one word has been learned', async () => {
     setup();

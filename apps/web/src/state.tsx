@@ -247,6 +247,7 @@ function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntr
   const dispatch = useCallback((action: ProgressAction, onSaved?: () => void) => {
     const send = (revision: number) => {
       if (action.type === 'vocab-state') return remote!.client.vocabulary(scope, revision, action.vocabId, action.state);
+      if (action.type === 'vocab-added') return remote!.client.addVocabulary(scope, revision, action.vocabId);
       if (action.type === 'error-dismiss') return remote!.client.dismiss(scope, revision, action.key);
       if (action.type === 'reset') return remote!.client.reset(scope, revision);
       if (action.type === 'writing-practised') return remote!.client.writing(scope, revision, action.vocabId);
