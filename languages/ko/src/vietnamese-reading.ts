@@ -1,3 +1,4 @@
+import { topik3VocabManifest } from './content/manifest/topik3.ts';
 import {topik2VocabManifest} from './content/manifest/topik2.ts';
 import { decomposeSyllable } from './hangul.ts';
 import { hangulVocabManifest } from './content/manifest/hangul.ts';
@@ -47,7 +48,7 @@ const READINGS: Readonly<Record<string, string>> = {
   '맵다': '맵따', '접시': '접씨', '숟가락': '숟까락', '젓가락': '젇까락',
   '앞접시': '압쩝씨', '직원': '지권',
 };
-const rows = [...hangulVocabManifest, ...topik1VocabManifest,...topik2VocabManifest];
+const rows = [...hangulVocabManifest, ...topik1VocabManifest,...topik2VocabManifest,...topik3VocabManifest];
 const known = new Map(rows.map((row) => [row.hangul, READINGS[row.hangul] ?? row.pronunciation ?? row.hangul]));
 
 /** Curated words or an authored `[pronounced Hangul] RR` transcription. Unknown sentences stay unsupported. */

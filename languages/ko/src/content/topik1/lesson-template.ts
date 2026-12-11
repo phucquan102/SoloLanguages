@@ -16,7 +16,7 @@ import { assertSchedule } from '../schedule.ts';
 import type { ScheduleRow } from '../schedule.ts';
 import type { Listen } from '../hangul/kit.ts';
 import { dialogue, finishUnit, hangul, introducedBy, item, mistake, narration, objective, POLITE, TYPE_SENTENCE, questionKit, rule, say, sentence, tip, vi } from './kit.ts';
-export type ChoiceSpec=readonly [prompt:string,options:readonly [string,string,string],correct:number,explanation:string,passage?:string|undefined,listen?:Listen|undefined];
+export type ChoiceSpec=readonly [prompt:string,options:readonly [string,string,string,...string[]],correct:number,explanation:string,passage?:string|undefined,listen?:Listen|undefined];
 export type TypedSpec=readonly [prompt:string,answer:string,explanation:string,speechAct?:SpeechAct|undefined,passage?:string|undefined,mode?:'hangul'|'hangul-strict-spacing'|undefined,alternatives?:readonly string[]|undefined];
 export interface LessonSpec {
  slug:string;title:string;en:string;skill:string;goal:string;rule:string;lecture:string;

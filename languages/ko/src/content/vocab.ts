@@ -1,3 +1,4 @@
+import { topik3VocabManifest } from './manifest/topik3.ts';
 import {topik2VocabManifest} from './manifest/topik2.ts';
 import type { Lesson, Vocab } from '@solo/content-schema';
 import { hangulVocabManifest } from './manifest/hangul.ts';
@@ -46,6 +47,7 @@ const vocabularyTopics = [
   ['Nhờ giúp và quy tắc', 't17', 'topik2-4'],
   ['Kế hoạch và thông báo', 't18', 't19'],
   ['Điện thoại và tin nhắn', 't22'],
+  ['Tin tức và thông báo học tập', 'topik3-1'],
   ['Sức khỏe', 'topik2-5'],
   ['Mô tả và so sánh', 'topik2-6'],
   ['Ngân hàng và bưu điện', 'topik2-10'],
@@ -75,5 +77,6 @@ export function vocabOf(authoredLessons: readonly Lesson[]): Vocab[] {
     ...buildVocab(hangulVocabManifest, authoredLessons, 'languages/ko/src/content/manifest/hangul.ts'),
     ...buildVocab(topik1VocabManifest, authoredLessons, 'languages/ko/src/content/manifest/topik1.ts', 'topik1VocabManifest'),
     ...buildVocab(topik2VocabManifest, authoredLessons, 'languages/ko/src/content/manifest/topik2.ts', 'topik2VocabManifest'),
+    ...buildVocab(topik3VocabManifest, authoredLessons, 'languages/ko/src/content/manifest/topik3.ts', 'topik3VocabManifest'),
   ];
 }

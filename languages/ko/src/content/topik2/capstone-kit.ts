@@ -20,7 +20,7 @@ export interface LessonMaterial {
   readonly slug: string;
   readonly title: string;
   readonly en: string;
-  readonly skill: 'grammar' | 'reading' | 'listening';
+  readonly skill: 'grammar' | 'reading' | 'listening' | 'writing';
   readonly goal: string;
   readonly rule: string;
   readonly examples: readonly [Example, Example, Example, Example];

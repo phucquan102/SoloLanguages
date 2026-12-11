@@ -31,7 +31,7 @@ function records(value: unknown): ContentRecord[] {
 }
 
 const STAGE_SLUGS = ['hangul', 'topik1', 'topik2', 'topik3', 'topik4', 'topik5', 'topik6'];
-/** Units in curriculum order: Hangul H1 to H5 and TOPIK 1 units T1 to T22 are authored; TOPIK grade2 units1–16 are authored; levels3–6 still have stubs. */
+/** Units in curriculum order: Hangul H1 to H5 and TOPIK 1 units T1 to T22 are authored; TOPIK grade2 units1–16 are authored; grade 3 has its first unit and levels 4–6 have stubs. */
 const TOPIK_UNIT_COUNT = 22;
 const GRADE2_UNIT_COUNT = 16;
 const UNIT_IDS = [...Array.from({length:5},(_,i)=>`ko:unit:h${i+1}`),...Array.from({length:TOPIK_UNIT_COUNT},(_,i)=>`ko:unit:t${i+1}`),...Array.from({length:GRADE2_UNIT_COUNT},(_,i)=>`ko:unit:topik2-${i+1}`),...STAGE_SLUGS.slice(3).map(slug=>`ko:unit:${slug}-1`)];
@@ -75,17 +75,17 @@ describe('Korean content pack', () => {
     expect(pack.units![6]!.canDo.length).toBeGreaterThanOrEqual(3);
     expect(pack.units![7]!.titles['vi']).toBe('Số Hán-Hàn: điện thoại, tiền, ngày tháng');
     expect(pack.units![7]!.canDo.length).toBeGreaterThanOrEqual(3);
-    for (const unit of pack.units!.slice(5+TOPIK_UNIT_COUNT+GRADE2_UNIT_COUNT)) expect(unit.canDo).toEqual([]);
+    for (const unit of pack.units!.slice(5+TOPIK_UNIT_COUNT+GRADE2_UNIT_COUNT+1)) expect(unit.canDo).toEqual([]);
     expect(pack.placement).toHaveLength(12);
-    // Authored content belongs to H1–H5, T1–T22 or grade2 units1–16.
-    const authoredUnits = UNIT_IDS.slice(0,5+TOPIK_UNIT_COUNT+GRADE2_UNIT_COUNT);
+    // Authored content belongs to H1–H5, T1–T22 grade 2 or grade 3 unit 1.
+    const authoredUnits = UNIT_IDS.slice(0,5+TOPIK_UNIT_COUNT+GRADE2_UNIT_COUNT+1);
     for (const lesson of pack.lessons) expect(authoredUnits).toContain(lesson.unitId);
     for (const day of pack.days!) expect(authoredUnits).toContain(day.unitId);
-    expect(pack.lessons).toHaveLength(327);
+    expect(pack.lessons).toHaveLength(335);
     // Day numbers are per stage: Hangul days 1-14, then TOPIK 1 days 1-85.
-    expect(pack.days!.map(({day})=>day)).toEqual([...Array.from({length:14},(_,i)=>i+1),...Array.from({length:85},(_,i)=>i+1),...Array.from({length:GRADE2_UNIT_COUNT*4},(_,i)=>i+1)]);
-    expect(pack.tests).toHaveLength(163);
-    expect(pack.vocab).toHaveLength(972);
+    expect(pack.days!.map(({day})=>day)).toEqual([...Array.from({length:14},(_,i)=>i+1),...Array.from({length:85},(_,i)=>i+1),...Array.from({length:GRADE2_UNIT_COUNT*4},(_,i)=>i+1),1,2,3,4]);
+    expect(pack.tests).toHaveLength(167);
+    expect(pack.vocab).toHaveLength(980);
     expect(pack.extensions).toBeUndefined();
   });
 
@@ -173,7 +173,7 @@ describe('Korean content ids and provenance', () => {
   it('cites an existing file under languages/ko that really declares the cited item', () => {
     for (const item of records(pack)) {
       const { file, declaration } = item.provenance.source;
-      expect(file, item.id).toMatch(/^languages\/ko\/src\/content\/(?:stages|placement|hangul\/h[1-5]|manifest\/(?:hangul|topik1|topik2)|topik[1-6]\/u[1-9]\d*|topik1\/(?:pbt-practice|checkpoint-transfer)|topik2\/final-exam)\.ts$/u);
+      expect(file, item.id).toMatch(/^languages\/ko\/src\/content\/(?:stages|placement|hangul\/h[1-5]|manifest\/(?:hangul|topik[1-3])|topik[1-6]\/u[1-9]\d*|topik1\/(?:pbt-practice|checkpoint-transfer)|topik2\/final-exam)\.ts$/u);
       const text = readFileSync(new URL(`../../../../${file}`, import.meta.url), 'utf8');
       expect(text, item.id).toContain(declaration);
       if (item.id.startsWith('ko:unit:')) expect(text, item.id).toContain(/^ko:unit:h\d$/u.test(item.id) ? item.id : `'${item.id}'`);

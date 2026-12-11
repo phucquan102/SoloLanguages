@@ -1,3 +1,4 @@
+import { topik3VocabManifest } from '../manifest/topik3.ts';
 import {topik2VocabManifest,topik2OwnForms} from '../manifest/topik2.ts';
 import {t22OwnForms} from '../manifest/topik1-t22.ts';
 import {t19OwnForms} from '../manifest/topik1-t19.ts';
@@ -35,7 +36,7 @@ export const TYPE_SENTENCE = 'Bấm Nghe (có thể nghe lại hoặc nghe chậ
 export const POLITE = '(câu lịch sự kết thúc bằng -요)';
 
 /** Manifest ids a TOPIK 1 lesson owns, in manifest order. */
-export const introducedBy = (unit: string, lessonSlug: string): string[] => [...topik1VocabManifest,...topik2VocabManifest]
+export const introducedBy = (unit: string, lessonSlug: string): string[] => [...topik1VocabManifest,...topik2VocabManifest,...topik3VocabManifest]
   .filter((row) => row.unitId === unit && row.lessonSlug === lessonSlug).map((row) => row.id);
 
 /** An explanation block with the pattern line the app can show on its own (guide D26 step 1). */

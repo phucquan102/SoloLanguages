@@ -1,3 +1,4 @@
+import { topik3VocabManifest } from './manifest/topik3.ts';
 import {topik2VocabManifest} from './manifest/topik2.ts';
 import { readingForRomanization } from '../vietnamese-reading.ts';
 import { checkTipStandard } from '@solo/content-schema/testing';
@@ -36,7 +37,7 @@ for (const row of hangulVocabManifest) idsByHangul.set(row.hangul, [...idsByHang
  * a bare syllable stays a sound drill, as in the Hangul units, which use 저 as a reading syllable.
  */
 const t1Stems = new Map<string, string[]>();
-for (const row of [...topik1VocabManifest,...topik2VocabManifest]) {
+for (const row of [...topik1VocabManifest,...topik2VocabManifest,...topik3VocabManifest]) {
   // A determiner (이, 그) or a numeral (오, 이) never takes a grammar ending in the text, and 오이 or 이예요 must not name it.
   if (row.pos !== 'determiner' && row.pos !== 'numeral') t1Stems.set(row.hangul, [...t1Stems.get(row.hangul) ?? [], row.id]);
   if ([...row.hangul].length > 1) idsByHangul.set(row.hangul, [...idsByHangul.get(row.hangul) ?? [], row.id]);
@@ -488,7 +489,7 @@ export function koCurriculumOptions(pack: ContentPack): CurriculumOptions {
  * Guide A-Tips / D24: units whose lessons must open with a narration block. Opt-in by unit: add a unit here once all
  * its lectures are written (H1–H5 and T1–T22 are required; a narration in any other unit is still checked).
  */
-export const narrationRequiredUnits: ReadonlySet<string> = new Set(['ko:unit:h1', 'ko:unit:h2', 'ko:unit:h3', 'ko:unit:h4', 'ko:unit:h5', 'ko:unit:t1', 'ko:unit:t2', 'ko:unit:t3', 'ko:unit:t4', 'ko:unit:t5', 'ko:unit:t6', 'ko:unit:t7', 'ko:unit:t8', 'ko:unit:t9', 'ko:unit:t10', 'ko:unit:t11', 'ko:unit:t12', 'ko:unit:t13', 'ko:unit:t14', 'ko:unit:t15', 'ko:unit:t16', 'ko:unit:t17', 'ko:unit:t18', 'ko:unit:t19', 'ko:unit:t20', 'ko:unit:t21', 'ko:unit:t22','ko:unit:topik2-1','ko:unit:topik2-2','ko:unit:topik2-3','ko:unit:topik2-4','ko:unit:topik2-5','ko:unit:topik2-6','ko:unit:topik2-7','ko:unit:topik2-8','ko:unit:topik2-9','ko:unit:topik2-10','ko:unit:topik2-11','ko:unit:topik2-12','ko:unit:topik2-13','ko:unit:topik2-14','ko:unit:topik2-15','ko:unit:topik2-16']);
+export const narrationRequiredUnits: ReadonlySet<string> = new Set(['ko:unit:h1', 'ko:unit:h2', 'ko:unit:h3', 'ko:unit:h4', 'ko:unit:h5', 'ko:unit:t1', 'ko:unit:t2', 'ko:unit:t3', 'ko:unit:t4', 'ko:unit:t5', 'ko:unit:t6', 'ko:unit:t7', 'ko:unit:t8', 'ko:unit:t9', 'ko:unit:t10', 'ko:unit:t11', 'ko:unit:t12', 'ko:unit:t13', 'ko:unit:t14', 'ko:unit:t15', 'ko:unit:t16', 'ko:unit:t17', 'ko:unit:t18', 'ko:unit:t19', 'ko:unit:t20', 'ko:unit:t21', 'ko:unit:t22','ko:unit:topik2-1','ko:unit:topik2-2','ko:unit:topik2-3','ko:unit:topik2-4','ko:unit:topik2-5','ko:unit:topik2-6','ko:unit:topik2-7','ko:unit:topik2-8','ko:unit:topik2-9','ko:unit:topik2-10','ko:unit:topik2-11','ko:unit:topik2-12','ko:unit:topik2-13','ko:unit:topik2-14','ko:unit:topik2-15','ko:unit:topik2-16','ko:unit:topik3-1']);
 export const NARRATION_SECONDS = { min: 60, max: 150 } as const;
 export const NARRATION_SEGMENTS = { min: 8, max: 40 } as const;
 export const NARRATION_TEXT_MAX = { 'vi-VN': 450, 'ko-KR': 40 } as const;

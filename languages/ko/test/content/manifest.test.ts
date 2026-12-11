@@ -1,3 +1,4 @@
+import { topik3VocabManifest } from '../../src/content/manifest/topik3.ts';
 import {topik2VocabManifest} from '../../src/content/manifest/topik2.ts';
 import { describe, expect, it } from 'vitest';
 import pack from '../../src/content/index.ts';
@@ -128,7 +129,7 @@ describe('Hangul vocab manifest (frozen)', () => {
 
   it('builds vocabulary without an owning lesson as a record without examples or stage', () => {
     const bare = vocabOf([]);
-    expect(bare).toHaveLength(hangulVocabManifest.length + topik1VocabManifest.length + topik2VocabManifest.length);
+    expect(bare).toHaveLength(hangulVocabManifest.length + topik1VocabManifest.length + topik2VocabManifest.length + topik3VocabManifest.length);
     // TOPIK 1 rows carry their own example sentence; the Hangul rows take theirs from the owning lesson.
     for (const record of bare.filter(({ id }) => hangulVocabManifest.some((row) => row.id === id))) {
       expect(record.examples).toEqual([]);

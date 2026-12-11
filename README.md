@@ -50,9 +50,9 @@ Deploy thử miễn phí bằng **Render Free + Neon Free**: xem [hướng dẫn
 
 Khung Sejong là trục đối chiếu; giáo trình người Việt, SNU và Darakwon bổ trợ đúng phạm vi. [Kết quả rà lộ trình và nguồn theo bậc](docs/curriculum/review-ko-path-20261211.md). Có bài xếp lớp nhanh 4–12 câu và tự chọn điểm xuất phát; chỉ gợi ý vị trí học, không quy đổi chứng chỉ.
 
-Hiện có **327 bài, 163 buổi và 972 mục từ**. Hangul có 29 bài trong 14 buổi. Cấp 1 có 170 bài trong 85 buổi, giữ lộ trình T1–T22 và bổ sung ngữ liệu nghe, đọc vào tám bài kiểm tra chặng. Cấp 2 có 128 bài trong 64 buổi, đủ [16 chặng theo kế hoạch](docs/curriculum/plan-ko-topik2.md). Chặng 14–16 luyện phỏng đoán, hiểu thông báo và lời đính chính, suy luận ngắn và tổng ôn.
+Hiện có **335 bài, 167 buổi và 980 mục từ**. Hangul có 29 bài trong 14 buổi. Cấp 1 có 170 bài trong 85 buổi, giữ lộ trình T1–T22 và bổ sung ngữ liệu nghe, đọc vào tám bài kiểm tra chặng. Cấp 2 có 128 bài trong 64 buổi, đủ [16 chặng theo kế hoạch](docs/curriculum/plan-ko-topik2.md). Chặng 14–16 luyện phỏng đoán, hiểu thông báo và lời đính chính, suy luận ngắn và tổng ôn.
 
-Đề luyện T20 của cấp 1 và đề cuối cấp 2 ở buổi 64 đều có 30 câu nghe trong 40 phút và 40 câu đọc trong 60 phút. Hai phần chấm riêng trên 100 điểm. Đề dùng audio tiếng Hàn, giữ bản nháp khi tải lại trong cùng tab và hiển thị lời thoại cùng giải thích sau khi nộp. Ngưỡng 80 và 140 điểm là mốc ôn trong ứng dụng. Các đề tự soạn dựa trên khung [TOPIK I PBT](https://www.niied.go.kr/web/NIIED/contents/niiedEng/eng_topikOverview). Nội dung ở trạng thái `ai-draft` và độ khó chưa được hiệu chuẩn trên học viên. Cấp 3–6 thuộc TOPIK II và chưa có bài.
+Đề luyện T20 của cấp 1 và đề cuối cấp 2 ở buổi 64 đều có 30 câu nghe trong 40 phút và 40 câu đọc trong 60 phút. Hai phần chấm riêng trên 100 điểm. Đề dùng audio tiếng Hàn, giữ bản nháp khi tải lại trong cùng tab và hiển thị lời thoại cùng giải thích sau khi nộp. Ngưỡng 80 và 140 điểm là mốc ôn trong ứng dụng. Các đề tự soạn dựa trên khung [TOPIK I PBT](https://www.niied.go.kr/web/NIIED/contents/niiedEng/eng_topikOverview). Nội dung ở trạng thái `ai-draft` và độ khó chưa được hiệu chuẩn trên học viên. Cấp 3 thuộc TOPIK II đã mở chặng đầu với 8 bài, 4 buổi và bài gõ theo dạng viết câu 51. [Lộ trình 12 chặng cấp 3](docs/curriculum/plan-ko-topik3.md). Cấp 4–6 chưa có bài.
 
 ```sh
 npm run curriculum:audit -w @solo/lang-ko

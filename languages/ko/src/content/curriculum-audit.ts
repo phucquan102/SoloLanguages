@@ -9,11 +9,12 @@ import {
 import {checkKoreanStandardization} from './exam-standard.ts';
 import { extensionValidators } from './extension-schemas.ts';
 
-/** Internal authoring targets from plan-ko-hangul-topik1.md, not official exam quotas. */
+/** Internal authoring targets from the Korean curriculum plans. */
 export const authoringTargets = {
   'ko:stage:hangul': { unitIds: ['h1', 'h2', 'h3', 'h4', 'h5'].map((id) => `ko:unit:${id}`), days: 14, lessons: 29 },
   'ko:stage:topik1': { unitIds: Array.from({ length: 22 }, (_, i) => `ko:unit:t${i + 1}`), days: 85, lessons: 170 },
   'ko:stage:topik2': { unitIds: Array.from({ length: 16 }, (_, i) => `ko:unit:topik2-${i + 1}`), days: 64, lessons: 128 },
+  'ko:stage:topik3': { unitIds: Array.from({ length: 12 }, (_, i) => `ko:unit:topik3-${i + 1}`), days: 48, lessons: 96 },
 } as const;
 
 /** Coverage, automatic checks and editorial approval are deliberately independent results. */
@@ -74,7 +75,7 @@ export function auditCurriculum(pack: ContentPack) {
     readyForRelease: beginnerStages.every(stage => stage?.readyForRelease === true),
   };
   return {
-    planBasis: 'Internal authoring targets: docs/curriculum/plan-ko-hangul-topik1.md and plan-ko-topik2.md; counts do not certify proficiency or language accuracy.',
+    planBasis: 'Internal authoring targets: docs/curriculum/plan-ko-hangul-topik1.md plan-ko-topik2.md, and plan-ko-topik3.md; counts do not certify proficiency or language accuracy.',
     totals: { lessons: pack.lessons.length, days: pack.days?.length ?? 0, vocab: pack.vocab.length },
     stages, beginner, technicalChecks, technicalIssueCount,
     unfinishedScheduleAllowed: options.truncateAtScheduleEnd === true,
