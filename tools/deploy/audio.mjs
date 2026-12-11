@@ -12,6 +12,8 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const audioPath=/^[a-z][a-z0-9-]{1,15}\/audio\/[a-f0-9]{16}\.m4a$/;
 const maxArchiveBytes=512*1024*1024;
 const maxLayers=8;
+// Large GitHub release assets can take several minutes to reach a Render build region.
+const audioDownloadTimeoutMs=5*60*1000;
 async function digest(file){const hash=createHash('sha256');for await(const part of createReadStream(file))hash.update(part);return hash.digest('hex');}
 export function validateAudioManifest(value){
   if(value?.version===2){
@@ -40,11 +42,16 @@ async function stageAudio(manifest,projectRoot,work){
     let archive=cached;
     try{await access(cached);}catch(error){
       if(error.code!=='ENOENT')throw error;
-      archive=join(work,`speech-${index}.tar`);const response=await fetch(layer.url,{signal:AbortSignal.timeout(120000)});
-      if(!response.ok||!response.body)throw new Error(`Audio release download failed (HTTP ${response.status}). Publish the matching GitHub release before deploying.`);
-      let received=0;
-      async function* bounded(){for await(const part of Readable.fromWeb(response.body)){received+=part.length;if(received>layer.bytes)throw new Error('Audio download exceeds manifest size');yield part;}}
-      await pipeline(bounded(),createWriteStream(archive,{flags:'wx'}));
+      archive=join(work,`speech-${index}.tar`);
+      try {
+        const response=await fetch(layer.url,{signal:AbortSignal.timeout(audioDownloadTimeoutMs)});
+        if(!response.ok||!response.body)throw new Error(`Audio release download failed (HTTP ${response.status}). Publish the matching GitHub release before deploying.`);
+        let received=0;
+        async function* bounded(){for await(const part of Readable.fromWeb(response.body)){received+=part.length;if(received>layer.bytes)throw new Error('Audio download exceeds manifest size');yield part;}}
+        await pipeline(bounded(),createWriteStream(archive,{flags:'wx'}));
+      } catch (downloadError) {
+        throw new Error(`Could not download audio release ${tag}: ${downloadError.message}`, {cause:downloadError});
+      }
     }
     if((await stat(archive)).size!==layer.bytes||await digest(archive)!==layer.sha256)throw new Error('Deployment audio checksum/size mismatch');
     const opts={encoding:'utf8',maxBuffer:32*1024*1024};
