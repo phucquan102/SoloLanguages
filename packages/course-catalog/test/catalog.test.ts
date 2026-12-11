@@ -15,5 +15,5 @@ describe('shared course discovery', () => {
         expect(course.grader(question, -1)).toBe(false);
       }
     }
-  });
+  }, 20_000); // Discovery parses and validates every language pack.
 });

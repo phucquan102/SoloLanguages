@@ -9,6 +9,12 @@ interface Target { readonly cell: number; readonly stroke: number }
 interface Entry { readonly cell: number; readonly path: Stroke }
 interface StrokeError extends Target { readonly path: Stroke; readonly reason: Exclude<StrokeResult, 'correct'> }
 type Demo = 'phrase' | Target;
+const ERROR_MESSAGES = {
+  direction: 'writing.directionError',
+  order: 'writing.orderError',
+  position: 'writing.positionError',
+  shape: 'writing.shapeError',
+} as const;
 
 function draw(ctx: CanvasRenderingContext2D, path: Stroke, color: string, width: number) {
   const start = path[0];
@@ -117,13 +123,14 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
   }, [cells, demo, error, paths, sequence, trace]);
 
   const start = (event: ReactPointerEvent<HTMLCanvasElement>, cell: number) => {
-    if (disabled || demo || active.current || event.isPrimary === false ||
+    if (disabled || demo === 'phrase' || active.current || event.isPrimary === false ||
         (event.pointerType === 'mouse' && event.button !== 0) || paths[cell]!.length === cells[cell]!.strokes.length) return;
     const ctx = event.currentTarget.getContext('2d');
     if (!ctx) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     active.current = { pointer: event.pointerId, cell, points: [pointerPoint(event)] };
+    if (demo) setDemo(null);
   };
   const move = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const stroke = active.current;
@@ -142,7 +149,7 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
     const { cell, points } = stroke;
     points.push(pointerPoint(event));
     const index = paths[cell]!.length;
-    const reason = checkStroke(points, cells[cell]!.strokes, index);
+    const reason = checkStroke(points, cells[cell]!.strokes, index, paths[cell]);
     if (reason === 'correct') {
       setInk((previous) => [...previous, { cell, path: points }]);
       setError(undefined);
@@ -174,7 +181,6 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
 
   if (!groups) return <p role="status">{t('writing.loadingModel')}</p>;
   let cellIndex = 0;
-  const errorKey = error?.reason === 'direction' ? 'writing.directionError' : error?.reason === 'order' ? 'writing.orderError' : 'writing.shapeError';
   return (
     <section className="hangul-practice" aria-label={t('writing.board')}>
       <div className="hangul-board">
@@ -192,7 +198,7 @@ export function HangulBoard({ text, disabled, onReady, onChange, onUnavailable }
         ))}
       </div>
       <p className="hangul-feedback" role="status">
-        {error ? t(errorKey, { letter: cells[error.cell]!.letter, cell: error.cell + 1, n: error.stroke + 1 })
+        {error ? t(ERROR_MESSAGES[error.reason], { letter: cells[error.cell]!.letter, cell: error.cell + 1, n: error.stroke + 1 })
           : complete ? t('writing.phraseCorrect')
           : demo === 'phrase' ? t('writing.watching')
           : t('writing.strokeProgress', { done: ink.length, total: sequence.length })}

@@ -77,7 +77,26 @@ describe('vocabulary handwriting', () => {
     expect(checkStroke(first!.map(({ x, y }) => ({ x: x + .025, y: y - .015 })), cell!.strokes, 0)).toBe('correct');
     expect(checkStroke(second!, cell!.strokes, 0)).toBe('order');
     expect(checkStroke(first!.slice(0, 1), cell!.strokes, 0)).toBe('shape');
-    expect(checkStroke(first!.map(({ x, y }) => ({ x: x + .29, y })), cell!.strokes, 0)).toBe('shape');
+    expect(checkStroke(first!.map(({ x, y }) => ({ x: x + .29, y })), cell!.strokes, 0)).toBe('position');
+  });
+
+  it('accepts a shorter, off-center ㅣ like the reported handwriting and identifies real placement errors', async () => {
+    setup(true, '이');
+    await screen.findByText('이');
+    click('Luyện viết: 이');
+    await skipSample();
+    const [cell] = (await loadPhrase('이')).flat();
+    const [circle] = cell!.strokes;
+    const canvas = writingCell(0);
+    drawStroke(canvas, circle!);
+
+    const mark = [{ x: .664, y: .17 }, { x: .67, y: .48 }, { x: .664, y: .76 }];
+    drawStroke(canvas, mark.map((point) => ({ ...point, x: .27 })));
+    expect(screen.getByText(/hình nét 2 đã đúng/u)).toBeTruthy();
+    drawStroke(canvas, mark);
+    expect(screen.getByText('Bạn đã viết đủ các nét theo mẫu.')).toBeTruthy();
+    expect(checkStroke([...mark].reverse(), cell!.strokes, 1, [circle!])).toBe('direction');
+    expect(checkStroke([mark[0]!, { x: .93, y: .65 }], cell!.strokes, 1, [circle!])).toBe('shape');
   });
 
   it('lets a new word be traced immediately and saves the attempt after adding it to review', async () => {

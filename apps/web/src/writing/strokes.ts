@@ -2,7 +2,7 @@ import type { CharacterJson } from 'hangul-writer';
 
 export interface Point { readonly x: number; readonly y: number }
 export type Stroke = readonly Point[];
-export type StrokeResult = 'correct' | 'direction' | 'order' | 'shape';
+export type StrokeResult = 'correct' | 'direction' | 'order' | 'position' | 'shape';
 export interface WritingCell { readonly letter: string; readonly strokes: readonly Stroke[] }
 export function supportsHangul(text: string): boolean {
   const word = text.normalize('NFC').trim();
@@ -79,26 +79,78 @@ export function partialStroke(path: Stroke, fraction: number): Stroke {
   return visible;
 }
 
-function matches(ink: Stroke, expected: Stroke): boolean {
-  if (ink.length < 2 || expected.length < 2) return false;
-  const length = strokeLength(ink), reference = strokeLength(expected);
-  if (reference < .015 || length < reference * .52 || length > reference * 1.75) return false;
-  const start = expected[0]!, end = expected.at(-1)!;
-  const startInk = ink[0]!, endInk = ink.at(-1)!;
-  const tolerance = Math.min(.12, .045 + reference * .19);
-  if (distance(startInk, start) > tolerance + .035 || distance(endInk, end) > tolerance + .035) return false;
-  const direction = (end.x - start.x) * (endInk.x - startInk.x) + (end.y - start.y) * (endInk.y - startInk.y);
-  const displacement = distance(start, end) * distance(startInk, endInk);
-  if (distance(start, end) > .05 && direction < displacement * .62) return false;
-  const a = evenlySpaced(ink, length), b = evenlySpaced(expected, reference);
-  const error = Math.sqrt(a.reduce((sum, pt, i) => sum + distance(pt, b[i]!) ** 2, 0) / a.length);
-  return error <= tolerance;
+function bounds(path: Stroke) {
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const { x, y } of path) {
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+  return { left, right, top, bottom, center: { x: (left + right) / 2, y: (top + bottom) / 2 } };
 }
 
-export function checkStroke(ink: Stroke, strokes: readonly Stroke[], index: number): StrokeResult {
+function winding(path: Stroke): number {
+  return path.reduce((area, point, index) => {
+    const next = path[(index + 1) % path.length]!;
+    return area + point.x * next.y - next.x * point.y;
+  }, 0);
+}
+
+// Compare the path after removing scale and translation. A shorter line can still
+// have the right shape; crossing the wrong side of the syllable is a separate check.
+function sameShape(ink: Stroke, expected: Stroke, length: number, reference: number): boolean {
+  if (ink.length < 2 || reference < .015 || length < Math.max(.018, reference * .48) || length > reference * 1.8) return false;
+  const start = expected[0]!, end = expected.at(-1)!;
+  const startInk = ink[0]!, endInk = ink.at(-1)!;
+  const span = distance(start, end), inkSpan = distance(startInk, endInk);
+  if (span < reference * .12) {
+    if (inkSpan > length * .26 || winding(ink) * winding(expected) <= 0) return false;
+  } else {
+    const direction = (end.x - start.x) * (endInk.x - startInk.x) + (end.y - start.y) * (endInk.y - startInk.y);
+    const minAlignment = span > reference * .96 ? .93 : .72;
+    if (inkSpan < length * .12 || direction < span * inkSpan * minAlignment) return false;
+  }
+  const a = evenlySpaced(ink, length), b = evenlySpaced(expected, reference);
+  const actual = bounds(a).center, model = bounds(b).center;
+  const error = a.reduce((sum, point, i) => {
+    const other = b[i]!;
+    return sum + ((point.x - actual.x) / length - (other.x - model.x) / reference) ** 2
+      + ((point.y - actual.y) / length - (other.y - model.y) / reference) ** 2;
+  }, 0);
+  return Math.sqrt(error / a.length) <= .145;
+}
+
+function onSameSideOfPrevious(ink: Stroke, expected: Stroke, strokes: readonly Stroke[], accepted: readonly Stroke[]): boolean {
+  const actual = bounds(ink).center, model = bounds(expected);
+  return accepted.every((stroke, i) => {
+    const previous = bounds(strokes[i]!);
+    const drawn = bounds(stroke).center;
+    const separated = .03;
+    const drawnGap = .012;
+    if (model.left > previous.right + separated && actual.x < drawn.x + drawnGap) return false;
+    if (model.right < previous.left - separated && actual.x > drawn.x - drawnGap) return false;
+    if (model.top > previous.bottom + separated && actual.y < drawn.y + drawnGap) return false;
+    if (model.bottom < previous.top - separated && actual.y > drawn.y - drawnGap) return false;
+    return true;
+  });
+}
+
+export function checkStroke(ink: Stroke, strokes: readonly Stroke[], index: number, accepted: readonly Stroke[] = []): StrokeResult {
   const expected = strokes[index];
   if (!expected) return 'order';
-  if (matches(ink, expected)) return 'correct';
-  if (matches(ink, [...expected].reverse())) return 'direction';
-  return strokes.some((stroke, other) => other !== index && matches(ink, stroke)) ? 'order' : 'shape';
+  const length = strokeLength(ink), reference = strokeLength(expected);
+  const center = bounds(ink).center;
+  const offset = distance(center, bounds(expected).center);
+  const forward = sameShape(ink, expected, length, reference);
+  const placed = offset <= Math.min(.16, .115 + reference * .07)
+    && onSameSideOfPrevious(ink, expected, strokes, accepted);
+  const matchesAnother = () => strokes.some((stroke, other) => {
+    if (other === index) return false;
+    const otherOffset = distance(center, bounds(stroke).center);
+    return otherOffset <= .07 && offset - otherOffset >= .075
+      && sameShape(ink, stroke, length, strokeLength(stroke));
+  });
+  if (forward && placed) return offset >= .09 && matchesAnother() ? 'order' : 'correct';
+  if (placed && sameShape(ink, [...expected].reverse(), length, reference)) return 'direction';
+  if (matchesAnother()) return 'order';
+  return forward ? 'position' : 'shape';
 }
