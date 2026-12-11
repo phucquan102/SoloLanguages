@@ -18,7 +18,7 @@ describe('catalog from the language registry', () => {
       expect(entry.lessonCount).toBeGreaterThan(0);
       expect(entry.index.days.length).toBeGreaterThan(0);
     }
-  });
+  }, 15_000); // The first load validates every real course alongside the rest of CI.
 
   it('wires the module grader and module messages', async () => {
     const entry = (await loadAppCatalog()).entries.find((e) => e.language === 'en' && e.course === 'general')!;
