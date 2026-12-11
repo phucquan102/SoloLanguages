@@ -1,3 +1,4 @@
+import { examScoreRecord } from '@solo/core';
 import type { Question } from '@solo/content-schema';
 import type { StudyCourse } from '@solo/course-catalog';
 import type { Submission } from '@solo/api-contract';
@@ -43,9 +44,10 @@ export function submitTest(course: StudyCourse, state: LearningState, testId: st
   if (missing.length || questions.length === 0) throw new ApiError(503, 'content_unavailable', 'Test content is incomplete');
   const answers = gradeAnswers(course, questions, body);
   const score = scoreTest(answers, test.passRatio, test.exam);
+  const examScore = examScoreRecord(score);
   const progress = progressReducer(state.progress, {
     type: 'test-submitted', testId, correct: score.correct, total: score.total, passed: score.passed,
-      ...(score.points!==undefined&&score.maxPoints!==undefined&&score.requiredPoints!==undefined?{examScore:{points:score.points,maxPoints:score.maxPoints,requiredPoints:score.requiredPoints}}:{}), wrongQuestionIds: score.wrongQuestionIds, at: today,
+      ...(examScore ? { examScore } : {}), wrongQuestionIds: score.wrongQuestionIds, at: today,
   });
   return { answers, score, state: { ...state, progress, streak: recordStudy(state.streak, today) } };
 }

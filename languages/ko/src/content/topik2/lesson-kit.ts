@@ -48,6 +48,10 @@ const patterns:Readonly<Record<string,string>>={
  'recurring-units':'N마다: mỗi đơn vị hoặc cứ mỗi khoảng, viết liền với danh từ.',
  'becoming-states':'A-아/어지다: thay đổi trạng thái, phân biệt hiện trạng, kết quả và dự kiến.',
  'change-and-reasons':'Ôn -아/어서 với trạng thái/thay đổi: lý do được nói rõ khác nguyên nhân tự suy.',
+ 'tentative-states':'A-(으)ㄴ 것 같아요: phỏng đoán về trạng thái.',
+ 'tentative-actions':'V-는 것 같아요: phỏng đoán về hành động hiện tại.',
+ 'tentative-endings':'춥다 → 추운 것 같아요 / 만들다 → 만드는 것 같아요.',
+ 'evidence-and-hedge':'있다 / 없다 → 있는 / 없는 것 같아요.',
  conditions:'V/A-(으)면: nếu điều kiện thì hành động.',
 };
 export function levelTwoVocabulary(text:string,unit:number):string[]{

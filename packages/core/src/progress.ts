@@ -1,5 +1,6 @@
 import { DAILY_TEST_XP } from './rules.ts';
 import type {PlacementResult} from './placement.ts';
+import type { ExamSectionScore } from './scoring.ts';
 import { clampBox, initialSrs, reviewedSrs } from './srs.ts';
 
 export const PROGRESS_VERSION = 1;
@@ -11,7 +12,12 @@ export interface QuestCompletion {
   readonly xp: number;
 }
 
-export interface ExamScoreRecord { readonly points:number; readonly maxPoints:number; readonly requiredPoints:number; }
+export interface ExamScoreRecord {
+  readonly points: number;
+  readonly maxPoints: number;
+  readonly requiredPoints: number;
+  readonly sectionScores?: readonly ExamSectionScore[];
+}
 
 export interface TestRecord {
   readonly lastExamScore?: ExamScoreRecord;
@@ -255,7 +261,20 @@ const count = (value: unknown): number | undefined => (typeof value === 'number'
 function sanitizeExamScore(value: unknown): ExamScoreRecord | undefined {
   if(!isRecord(value))return undefined;
   const points=count(value.points),maxPoints=count(value.maxPoints),requiredPoints=count(value.requiredPoints);
-  return points!==undefined&&maxPoints!==undefined&&requiredPoints!==undefined&&maxPoints>0&&requiredPoints>0&&points<=maxPoints&&requiredPoints<=maxPoints?{points,maxPoints,requiredPoints}:undefined;
+  if (points === undefined || maxPoints === undefined || requiredPoints === undefined
+    || maxPoints === 0 || requiredPoints === 0 || points > maxPoints || requiredPoints > maxPoints) return undefined;
+  const sectionScores: ExamSectionScore[] = [];
+  if (Array.isArray(value.sectionScores) && value.sectionScores.length <= 20) for (const item of value.sectionScores) {
+    if (!isRecord(item)) break;
+    const correct = count(item.correct), total = count(item.total), earned = count(item.points), max = count(item.maxPoints);
+    if (correct === undefined || total === undefined || total === 0 || correct > total
+      || earned === undefined || max === undefined || max === 0 || earned > max) break;
+    sectionScores.push({ correct, total, points: earned, maxPoints: max });
+  }
+  const validSections = Array.isArray(value.sectionScores) && sectionScores.length === value.sectionScores.length
+    && sectionScores.reduce((sum, item) => sum + item.points, 0) === points
+    && sectionScores.reduce((sum, item) => sum + item.maxPoints, 0) === maxPoints;
+  return { points, maxPoints, requiredPoints, ...(validSections ? { sectionScores } : {}) };
 }
 
 function sanitizeTest(value: unknown): TestRecord | undefined {

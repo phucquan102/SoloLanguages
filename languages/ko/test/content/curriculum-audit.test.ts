@@ -9,8 +9,8 @@ describe('curriculum coverage and release audit', () => {
     expect(report.technicalIssueCount).toBe(0);
     expect(report.unfinishedScheduleAllowed).toBe(false);
     expect(report.fullCourseReady).toBe(false);
-    expect(report.beginner).toMatchObject({stageIds:['ko:stage:topik1','ko:stage:topik2'],lessons:274,days:137,vocab:895,countCoverageComplete:false,readyForRelease:false});
-    expect(report.beginner.stagesNeedingContent).toEqual(['ko:stage:topik2']);
+    expect(report.beginner).toMatchObject({stageIds:['ko:stage:topik1','ko:stage:topik2'],lessons:298,days:149,vocab:895,countCoverageComplete:true,readyForRelease:false});
+    expect(report.beginner.stagesNeedingContent).toEqual([]);
     const foundation = report.stages.find((stage) => stage.id === 'ko:stage:hangul')!;
     expect(foundation.countCoverageComplete).toBe(true);
     expect(foundation.readyForRelease).toBe(false);
@@ -20,8 +20,8 @@ describe('curriculum coverage and release audit', () => {
     expect(first.missingUnitIds).toEqual([]);
     expect(first.countCoverageComplete).toBe(true);
     expect(first.readyForRelease).toBe(false);
-    expect(report.stages[2]).toMatchObject({plannedUnits:16,authoredUnits:13,days:52,lessons:104,vocab:158,countCoverageComplete:false,readyForRelease:false});
-    expect(report.stages[2]!.missingUnitIds).toHaveLength(3);
+    expect(report.stages[2]).toMatchObject({plannedUnits:16,authoredUnits:16,days:64,lessons:128,vocab:158,countCoverageComplete:true,readyForRelease:false});
+    expect(report.stages[2]!.missingUnitIds).toEqual([]);
     for (const stage of report.stages.slice(3)) {
       expect(stage.lessons).toBe(0);
       expect(stage.plannedLessons).toBeNull();

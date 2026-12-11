@@ -19,6 +19,7 @@ export interface QuestionViewProps {
   readonly submitLabel: string;
   /** Legacy heuristic: read `passage` aloud. Ignored when the question has a `stimulus`. */
   readonly listening: boolean;
+  readonly requireAudio?: boolean;
   /** Session/attempt id; with the question id it seeds the option order. */
   readonly seed: string;
   readonly onSubmit: (input: AnswerInput) => void;
@@ -49,7 +50,7 @@ function ListeningPrompt({ passage, lang }: { readonly passage: string | undefin
 }
 
 /** Listening stimulus: the audio is never shown as text. Without a matching voice the fallback prompt replaces it. */
-function StimulusPrompt({ stimulus, lang }: { readonly stimulus: NonNullable<Question['stimulus']>; readonly lang: string }) {
+function StimulusPrompt({ stimulus, lang, strict }: { readonly stimulus: NonNullable<Question['stimulus']>; readonly lang: string; readonly strict?: boolean | undefined }) {
   const speech = useSpeech();
   const [played, setPlayed] = useState(false);
   const target = stimulus.lang;
@@ -59,16 +60,17 @@ function StimulusPrompt({ stimulus, lang }: { readonly stimulus: NonNullable<Que
   } else return <SpeechNotice />;
   return (
     <div className="stimulus" lang={target ?? lang}>
-      <span onClick={() => setPlayed(true)}><SpeakButton text={stimulus.text} lang={target} label={played ? t('speech.replay') : t('speech.listen')} audioOnly /></span>
+      <span onClick={() => setPlayed(true)}><SpeakButton text={stimulus.text} lang={target} label={played ? t('speech.replay') : t('speech.listen')} slow={!strict} audioOnly /></span>
     </div>
   );
 }
 
-export function QuestionView({ question, lang, locked, submitLabel, listening, seed, onSubmit, initialInput, onInput, children }: QuestionViewProps) {
+export function QuestionView({ question, lang, locked, submitLabel, listening, requireAudio, seed, onSubmit, initialInput, onInput, children }: QuestionViewProps) {
   const speech = useSpeech();
   const readingAid = useReadingAid();
   const stimulus = question.stimulus;
   const audioOk = !stimulus || (speech.availability === 'ready' && speech.hasVoice(stimulus.lang));
+  const audioBlocked = Boolean(requireAudio && stimulus && !speech.canSpeak(stimulus.text, stimulus.lang));
   const order = useMemo(
     () => (question.kind === 'choice' ? shuffleOrder(question.options.length, questionSeed(seed, question.id)) : []),
     [question, seed],
@@ -80,7 +82,7 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, s
   // True while an OS input method (IME) is composing; Enter then confirms the composition, not the answer.
   const composing = useRef(false);
   // With a stimulus, the audio prompt shows only when audio can play; otherwise the same-objective fallback does.
-  const prompt = resolveText(stimulus && !audioOk && speech.availability !== 'loading' ? stimulus.fallback.prompt : question.prompt, UI_LOCALE);
+  const prompt = resolveText(stimulus && !requireAudio && !audioOk && speech.availability !== 'loading' ? stimulus.fallback.prompt : question.prompt, UI_LOCALE);
   // Retry (locked -> unlocked) starts from a clean answer.
   useEffect(() => {
     const previous=previousInput.current,next={locked,initialInput,questionId:question.id,order:order.join(',')};
@@ -101,7 +103,7 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, s
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (locked || !ready || composing.current) return;
+    if (locked || audioBlocked || !ready || composing.current) return;
     if (question.kind === 'choice') {
       const original = originalIndex(order, selected as number);
       if (original === undefined) return;
@@ -111,9 +113,9 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, s
 
   return (
     <form className="question" onSubmit={submit}>
-      {stimulus ? <StimulusPrompt stimulus={stimulus} lang={lang} /> : listening ? <ListeningPrompt passage={question.passage} lang={lang} /> : question.passage ? <div><p className="passage" lang={lang}>{question.passage}</p><SpeakButton text={question.passage} /></div> : null}
+      {audioBlocked ? <Notice tone="warn">{t('exam.audioRequired')}</Notice> : stimulus ? <StimulusPrompt stimulus={stimulus} lang={lang} strict={requireAudio} /> : listening ? <ListeningPrompt passage={question.passage} lang={lang} /> : question.passage ? <div><p className="passage" lang={lang}>{question.passage}</p>{requireAudio ? null : <SpeakButton text={question.passage} />}</div> : null}
       {question.kind === 'choice' ? (
-        <fieldset className={`options${question.optionImages?' options-visual':''}`} role="radiogroup" disabled={locked}>
+        <fieldset className={`options${question.optionImages?' options-visual':''}`} role="radiogroup" disabled={locked || audioBlocked}>
           <legend className="prompt"><Inline text={prompt} /></legend>
           {order.map((originalOption, index) => {
             const option = question.options[originalOption]!;
@@ -138,7 +140,7 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, s
         <div className="typed">
           <label className="prompt" htmlFor={`a-${question.id}`}><Inline text={prompt} /></label>
           <input
-            ref={typedInput} id={`a-${question.id}`} type="text" defaultValue={typeof initialInput==='string'?initialInput:''} readOnly={locked} lang={inputConfig?.lang ?? lang} aria-describedby={inputHint ? hintId : undefined} placeholder={t('lesson.typeHere')}
+            ref={typedInput} id={`a-${question.id}`} type="text" defaultValue={typeof initialInput==='string'?initialInput:''} readOnly={locked || audioBlocked} lang={inputConfig?.lang ?? lang} aria-describedby={inputHint ? hintId : undefined} placeholder={t('lesson.typeHere')}
             autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
             onChange={(event) => {setTyped(event.target.value);onInput?.(event.target.value);}}
             onCompositionStart={() => { composing.current = true; }}
@@ -160,7 +162,7 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, s
           {inputGuide ? <details className="input-guide"><summary>{t('lesson.inputGuide')}</summary><p>{inputGuide}</p></details> : null}
         </div>
       )}
-      {!locked ? <button type="submit" className="btn btn-primary btn-lg" disabled={!ready}>{submitLabel}</button> : null}
+      {!locked ? <button type="submit" className="btn btn-primary btn-lg" disabled={!ready || audioBlocked}>{submitLabel}</button> : null}
       {children}
     </form>
   );

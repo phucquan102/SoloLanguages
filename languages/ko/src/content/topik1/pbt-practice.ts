@@ -34,7 +34,7 @@ add('L','Nghe lời mua rồi chọn tranh đúng số lượng và vật chứa
 add('L','Nghe rồi chọn tranh đúng vị trí chiếc túi.','의자 옆',['의자 아래','책상 위','의자 위'],'Túi ở cạnh ghế, không phải trên hoặc dưới ghế.',undefined,{speak:'가방이 의자 옆에 있어요',fallback:'Nếu không có âm thanh: túi nằm cạnh ghế. Chọn hình tương ứng.'},bagPositions);
 short('Nghe câu hỏi rồi chọn câu trả lời đúng loại thông tin.','삼천 원이에요',['사과 세 개예요','내일 오전이에요','책상 위에 있어요'],'Câu hỏi về giá cần số tiền, không phải lượng, thời điểm hay vị trí.','이것은 얼마예요','Người kia hỏi vật này giá bao nhiêu.');
 short('Nghe lời rủ rồi chọn lời đáp phù hợp.','좋아요 같이 봐요',['한 개에 삼천 원이에요','도서관은 오전 아홉 시에 문을 열어요','책은 책상 위에 있어요'],'Chấp nhận lời rủ cùng xem phim; các câu kia trả lời dữ kiện khác.','같이 영화를 볼까요','Người kia rủ bạn cùng xem phim. Chọn lời đáp phù hợp.');
-short('Nghe câu hỏi rồi chọn lời đáp về thời gian có thể dành ra.','네 오늘 시간이 있어요',['지금 열한 시예요','책이 두 권 있어요','가방이 작아요'],'Câu hỏi có thời gian rảnh không khác câu hỏi mấy giờ.','오늘 시간이 있어요','Người kia hỏi hôm nay bạn có thời gian rảnh không.');
+short('Nghe câu hỏi rồi chọn lời đáp về thời gian có thể dành ra.','네 오늘 시간이 있어요',['지금 열한 시예요','책이 두 권 있어요','가방이 작아요'],'Câu hỏi có thời gian rảnh không khác câu hỏi mấy giờ.','오늘 시간이 있어요?','Người kia hỏi hôm nay bạn có thời gian rảnh không.');
 short('Nghe mô tả. Sách ở đâu so với bàn?','책상 위',['책상 아래','의자 옆','문 앞'],'Giữ vị trí trên bàn.','책이 책상 위에 있어요','Người nói cho biết sách ở trên bàn.');
 short('Nghe thời tiết. Hôm nay thế nào?','추워요',['더워요','따뜻해요','시원해요'],'Không đổi lạnh sang nóng, ấm hoặc mát.','오늘은 추워요','Người nói cho biết hôm nay lạnh.');
 short('Nghe kế hoạch. Người nói định mang đồ vật nào đến?','신분증',['우산','운동화','수건'],'Đúng đồ vật được nhắc, không suy giấy tờ khác.','내일 신분증을 가져올 거예요','Người nói dự định ngày mai mang giấy tờ tùy thân đến.');
@@ -98,12 +98,12 @@ const p1='민수 씨는 토요일에 도서관에서 한국어를 공부했어�
 add('R','Theo nhật ký, Minsu đã học vào ngày nào?','토요일',['일요일','월요일','금요일'],'Giữ ngày của việc đã học.',p1);
 add('R','Theo nhật ký, Minsu đã học ở đâu?','도서관',['학교','집','공원'],'Không lấy nơi nghỉ hoặc nơi hẹn làm nơi học.',p1);
 add('R','Theo nhật ký, chủ nhật Minsu làm gì?','집에서 쉬었어요',['도서관에서 공부했어요','공원에서 친구를 만났어요','회사에서 일했어요'],'Giữ hành động và quá khứ của chủ nhật.',p1);
-add('R','Theo nhật ký, chọn đúng kế hoạch thứ hai.','공원에서 친구를 만날 거예요',['도서관에서 친구를 만났어요','집에서 쉴 거예요','학교에서 한국어를 공부할 거예요'],'Không biến kế hoạch thành việc đã làm.',p1);
+add('R','Theo nhật ký, chọn đúng kế hoạch vào thứ Hai.','공원에서 친구를 만날 거예요',['도서관에서 친구를 만났어요','집에서 쉴 거예요','학교에서 한국어를 공부할 거예요'],'Không biến kế hoạch thành việc đã làm.',p1);
 const p2='지은 씨는 학교가 멀어서 버스로 가요. 오전 아홉 시에 집에서 출발해요. 학교까지 이십 분 걸려요. 수업은 오전 아홉 시 삼십 분에 있어요.';
 add('R','Theo đoạn, lý do Jieun đi xe buýt là gì?','학교가 멀어요',['학교가 가까워요','배고파요','졸려요'],'Lý do được nêu là trường xa.',p2);
 add('R','Theo đoạn, chặng từ nhà đến trường mất bao lâu?','이십 분',['아홉 시간','삼십 분','십 분'],'Giữ thời lượng, không chép giờ đồng hồ.',p2);
-add('R','Nếu đi đúng thời lượng trong đoạn, Jieun đến trường lúc nào?','오전 아홉 시 이십 분',['오전 아홉 시 삼십 분','오전 아홉 시','오후 아홉 시 이십 분'],'Chín giờ cộng hai mươi phút là9:20 sáng.',p2);
-add('R','Nếu đến đúng thời lượng đã cho, còn bao nhiêu phút đến giờ học?','십 분',['이십 분','삼십 분','한 시간'],'Từ9:20 đến9:30 là10 phút.',p2);
+add('R','Nếu đi đúng thời lượng trong đoạn, Jieun đến trường lúc nào?','오전 아홉 시 이십 분',['오전 아홉 시 삼십 분','오전 아홉 시','오후 아홉 시 이십 분'],'Chín giờ cộng hai mươi phút là 9:20 sáng.',p2);
+add('R','Nếu đến đúng thời lượng đã cho, còn bao nhiêu phút đến giờ học?','십 분',['이십 분','삼십 분','한 시간'],'Từ 9:20 đến 9:30 là 10 phút.',p2);
 const p3='도서관 공지: 월요일 휴무. 화요일 한국어 수업 시간 변경: 오후 두 시 → 오후 세 시. 지은 씨는 예약을 확인할 거예요.';
 add('R','Theo thông báo cuối, ngày nào thư viện nghỉ?','월요일',['화요일','수요일','일요일'],'Không nhầm ngày đổi giờ với ngày nghỉ.',p3);
 add('R','Theo thông báo cuối, lớp tiếng Hàn thứ ba có giờ mới là lúc nào?','오후 세 시',['오후 두 시','오전 세 시','오전 두 시'],'Chọn mốc sau thay đổi.',p3);

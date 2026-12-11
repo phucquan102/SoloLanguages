@@ -67,6 +67,7 @@ export function registerTopikSuite(cfg: TopikUnitSuite): void {
   const lessons = pack.lessons.filter(({ unitId }) => unitId === cfg.unitId);
   const slugPrefix = cfg.prefix??cfg.unitId.replace('ko:unit:', '');
   const stageId=cfg.stageId??'ko:stage:topik1';
+  const transfer = (question: Question) => /-transfer-(?:listen|read)$/u.test(question.id);
   const assessments = pack.assessments.filter(({ id }) => id.startsWith(`ko:assessment:${slugPrefix}-`));
   const practice = lessons.flatMap(({ questions }) => questions);
   const allQuestions = [...practice, ...assessments];
@@ -374,11 +375,16 @@ export function registerTopikSuite(cfg: TopikUnitSuite): void {
             const selected=question.options[question.correctIndex]!;
             expect(typeof selected==='string'?selected:selected['vi'],question.id).toBe(comprehension.answer);
             expect(comprehension.answer,question.id).not.toBe(comprehension.heard);
+          } else if (transfer(question)) {
+            const option = question.options[question.correctIndex]!;
+            expect(typeof option === 'string' ? option : option['vi'], question.id).not.toBe(spec.speak);
           } else expect(question.options[question.correctIndex], question.id).toBe(spec.speak);
         }
         else expect(question.acceptedAnswers[0], question.id).toBe(spec.speak);
         // Terminal punctuation preserves question intonation; spoken words still must be Hangul.
-        expect(spec.speak, question.id).toMatch(/^[가-힣]+(?: [가-힣]+)*[?!.]?$/u);
+        expect(spec.speak, question.id).toMatch(transfer(question)
+          ? /^[가-힣]+(?:(?: |[.,?!] ?)[가-힣]+)*[.?!]?$/u
+          : /^[가-힣]+(?: [가-힣]+)*[?!.]?$/u);
       }
       expect(listeningFallbacks(pack)).toEqual([]);
     });
@@ -491,7 +497,8 @@ export function registerTopikSuite(cfg: TopikUnitSuite): void {
     it('records ai-draft provenance that cites this unit file for every record it authors, and the manifest for every word', () => {
       for (const item of [...lessons, ...assessments, ...unitDays, ...unitTests, ...practice]) {
         expect(item.review?.status, item.id).toBe('ai-draft');
-        expect(item.provenance?.source.file, item.id).toBe(cfg.unitFile);
+        const file = /-transfer-(?:listen|read)$/u.test(item.id) ? 'languages/ko/src/content/topik1/checkpoint-transfer.ts' : cfg.unitFile;
+        expect(item.provenance?.source.file, item.id).toBe(file);
       }
       for (const row of cfg.vocabRows) {
         const record = pack.vocab.find(({ id }) => id === row.id)!;

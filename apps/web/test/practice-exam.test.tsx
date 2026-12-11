@@ -27,9 +27,21 @@ describe('timed practice exam',()=>{
   fireEvent.click(screen.getByLabelText('right-c'));boundary('Nộp bài');
   expect(saved).toHaveBeenCalledTimes(1);
   expect(saved.mock.calls[0]![0]).toMatchObject({points:6,total:3,correct:2,passed:true});
+  const scores = screen.getByRole('list', { name: 'Điểm từng kỹ năng' });
+  expect(within(scores).getByText('Nghe · 2/6 điểm (1/2 câu đúng)')).toBeTruthy();
+  expect(within(scores).getByText('Đọc · 4/4 điểm (1/1 câu đúng)')).toBeTruthy();
   expect(saved.mock.calls[0]![1]).toEqual([{questionId:'a',input:0},{questionId:'b',input:''},{questionId:'c',input:0}]);
   fireEvent.click(screen.getByText('Đáp án và giải thích'));expect(screen.getByText('Giải thích b')).toBeTruthy();
   expect(screen.getByText('Bạn chọn: Bỏ trống')).toBeTruthy();
+ });
+ it('keeps the listening fallback hidden when audio is unavailable', () => {
+  const unavailable = [{
+   ...questions[0]!,
+   stimulus: { kind: 'audio' as const, text: '안녕하세요', fallback: { prompt: { vi: 'Bản Việt của câu nghe' } } },
+  }, ...questions.slice(1)];
+  render(<SpeechProvider speech={undefined}><PracticeExamRunner exam={exam} questions={unavailable} grader={grader} lang="ko" online={false} onSubmitted={vi.fn()} onRetake={vi.fn()} /></SpeechProvider>);
+  expect((screen.getByRole('button', { name: 'Bắt đầu đề luyện' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByText('Bản Việt của câu nghe')).toBeNull();
  });
  it('advances on absolute time after background sleep and submits only once',()=>{
   vi.useFakeTimers();vi.setSystemTime(1000);const saved=vi.fn();play(saved);click('Bắt đầu đề luyện');

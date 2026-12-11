@@ -1,4 +1,5 @@
 import { assemble } from '../unit-content.ts';
+import { addCheckpointTransfer } from './checkpoint-transfer.ts';
 import u1 from './u1.ts';
 import u2 from './u2.ts';
 import u3 from './u3.ts';
@@ -22,4 +23,7 @@ import u20 from './u20.ts';
 import u21 from './u21.ts';
 import u22 from './u22.ts';
 
-export const { units, lessons, quests, assessments, days, tests } = assemble([u1, u2, u3, u4, u5, u6, u7, u8, u9, u10, u11, u12, u13, u14, u15, u16, u17, u18, u19, u20, u21, u22]);
+const course = assemble([u1, u2, u3, u4, u5, u6, u7, u8, u9, u10, u11, u12, u13, u14, u15, u16, u17, u18, u19, u20, u21, u22]);
+
+export const { units, lessons, quests, days } = course;
+export const { assessments, tests } = addCheckpointTransfer(course.tests, course.assessments);

@@ -7,8 +7,8 @@ export type { AnswerInput, FeedbackGrader, GradeOutcome, Grader, GraderSource, M
 export { asContentPack, buildCourseIndex, isAiDraft, courseHasLessons, resolveQuestLessons, resolveTestQuestions } from './content.ts';
 export type { CourseIndex, ResolvedLessons, ResolvedQuestions } from './content.ts';
 export { DAILY_TEST_XP, DEFAULT_PASS_RATIO } from './rules.ts';
-export { requiredCorrect, resolveThreshold, scoreTest } from './scoring.ts';
-export type { TestAnswer, TestScore } from './scoring.ts';
+export { examScoreRecord, requiredCorrect, resolveThreshold, scoreTest } from './scoring.ts';
+export type { ExamSectionScore, TestAnswer, TestScore } from './scoring.ts';
 export { emptyProgress, own, PROGRESS_VERSION, progressReducer, sanitizeProgress } from './progress.ts';
 export type { Progress, ProgressAction, QuestCompletion, TestRecord } from './progress.ts';
 export { currentStreak, daysBetween, emptyStreak, recordStudy, sanitizeStreak, toDateKey } from './streak.ts';

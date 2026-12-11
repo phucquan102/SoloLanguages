@@ -1,9 +1,17 @@
 import { DEFAULT_PASS_RATIO } from './rules.ts';
 import type { ExamSettings } from '@solo/content-schema';
+import type { ExamScoreRecord } from './progress.ts';
 
 export interface TestAnswer {
   readonly questionId: string;
   readonly correct: boolean;
+}
+
+export interface ExamSectionScore {
+  readonly correct: number;
+  readonly total: number;
+  readonly points: number;
+  readonly maxPoints: number;
 }
 
 export interface TestScore {
@@ -20,10 +28,17 @@ export interface TestScore {
   readonly points?: number;
   readonly maxPoints?: number;
   readonly requiredPoints?: number;
+  readonly sectionScores?: readonly ExamSectionScore[];
 }
 
 export function resolveThreshold(passRatio: unknown): number {
   return typeof passRatio === 'number' && Number.isFinite(passRatio) && passRatio > 0 && passRatio <= 1 ? passRatio : DEFAULT_PASS_RATIO;
+}
+
+export function examScoreRecord(score: TestScore): ExamScoreRecord | undefined {
+  const { points, maxPoints, requiredPoints, sectionScores } = score;
+  if (points === undefined || maxPoints === undefined || requiredPoints === undefined) return undefined;
+  return { points, maxPoints, requiredPoints, ...(sectionScores ? { sectionScores } : {}) };
 }
 
 /** Correct answers needed out of `total`. A small epsilon keeps 0.85 * 20 at exactly 17 despite float error. */
@@ -42,7 +57,12 @@ export function scoreTest(answers: readonly TestAnswer[], passRatio?: unknown, e
     let required=0, best=0;
     for(const weight of [...weights].sort((a,b)=>b-a)){if(best>=exam.passPoints)break;best+=weight;required++;}
     const correct=ids.filter(id=>byId.get(id)?.correct).length;
-    return {correct,total:ids.length,ratio:maxPoints?points/maxPoints:0,percent:maxPoints?Math.round(points/maxPoints*100):0,threshold:exam.passPoints/maxPoints,required,passed:ids.length>0&&points>=exam.passPoints,wrongQuestionIds:ids.filter(id=>!byId.get(id)?.correct),points,maxPoints,requiredPoints:exam.passPoints};
+    const sectionScores = exam.sections.map(({ questionIds }) => questionIds.reduce<ExamSectionScore>((sum, id) => {
+      const right = byId.get(id)?.correct === true;
+      const weight = exam.weights[id]!;
+      return { correct: sum.correct + Number(right), total: sum.total + 1, points: sum.points + (right ? weight : 0), maxPoints: sum.maxPoints + weight };
+    }, { correct: 0, total: 0, points: 0, maxPoints: 0 }));
+    return {correct,total:ids.length,ratio:maxPoints?points/maxPoints:0,percent:maxPoints?Math.round(points/maxPoints*100):0,threshold:exam.passPoints/maxPoints,required,passed:ids.length>0&&points>=exam.passPoints,wrongQuestionIds:ids.filter(id=>!byId.get(id)?.correct),points,maxPoints,requiredPoints:exam.passPoints,sectionScores};
   }
   const threshold = resolveThreshold(passRatio);
   const total = answers.length;

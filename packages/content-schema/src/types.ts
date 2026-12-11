@@ -206,6 +206,7 @@ export type TestKind = 'daily' | 'unit';
 
 /** Self-study exam structure; timing is a browser practice aid, not proctoring. */
 export interface ExamSettings {
+  readonly title?: LocalizedText;
   readonly instructions: LocalizedText;
   readonly sections: readonly { readonly title: LocalizedText; readonly durationSeconds: number; readonly questionIds: readonly string[] }[];
   readonly weights: Readonly<Record<string, number>>;

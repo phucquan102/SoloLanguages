@@ -92,14 +92,16 @@ export function TestsPage() {
             {rows.map((state) => {
               const test = state.test!;
               const record = test.record;
+              const examTitle = resolveText(entry.index.tests.get(test.testId)?.exam?.title, UI_LOCALE);
+              const title = examTitle || t('today.day', { n: state.day.day });
               return (
                 <li key={state.day.id} className="test-row" data-status={test.status}>
                   <div>
-                    <strong>{t('today.day', { n: state.day.day })}</strong>
-                    <small>{record?.bestExamScore?t('exam.bestPoints',{...record.bestExamScore,attempts:record.attempts}):record ? t('tests.best', { correct: record.bestCorrect, total: record.bestTotal, attempts: record.attempts }) : t('tests.notTaken')}</small>
+                    <strong>{title}</strong>
+                    <small>{record?.bestExamScore?t('exam.bestPoints',{points: record.bestExamScore.points, maxPoints: record.bestExamScore.maxPoints, requiredPoints: record.bestExamScore.requiredPoints,attempts:record.attempts}):record ? t('tests.best', { correct: record.bestCorrect, total: record.bestTotal, attempts: record.attempts }) : t('tests.notTaken')}</small>
                   </div>
                   <span className={`badge badge-${test.status}`}>{t(`status.${test.status === 'passed' ? 'passed' : test.status === 'failed' ? 'failed' : test.status === 'locked' ? 'locked' : 'available'}`)}</span>
-                  {test.status === 'locked' ? null : <Link className="btn btn-ghost" to={paths.test(entry.language, entry.course, test.testId)} aria-label={`${t('today.start')}: ${t('test.title')} ${t('today.day', { n: state.day.day })}`}>{record ? t('today.redo') : t('today.start')}</Link>}
+                  {test.status === 'locked' ? null : <Link className="btn btn-ghost" to={paths.test(entry.language, entry.course, test.testId)} aria-label={`${t('today.start')}: ${examTitle || `${t('test.title')} ${title}`}`}>{record ? t('today.redo') : t('today.start')}</Link>}
                 </li>
               );
             })}

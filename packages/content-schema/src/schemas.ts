@@ -194,6 +194,7 @@ export const testSchema = z.strictObject({
   passRatio: z.number().gt(0).lte(1),
   reviewVocabIds: z.array(nonEmpty).optional(),
   exam: z.strictObject({
+    title: localizedTextSchema.optional(),
     instructions: localizedTextSchema,
     sections: z.array(z.strictObject({ title: localizedTextSchema, durationSeconds: z.number().int().min(1).max(86400), questionIds: z.array(nonEmpty).min(1) })).min(1).max(20),
     weights: z.record(nonEmpty, z.number().int().min(1).max(100)),

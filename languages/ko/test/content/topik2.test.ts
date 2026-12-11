@@ -145,7 +145,7 @@ describe('level two has a genuine course boundary',()=>{
   expect(sentenceVocabulary('친구에게',21)).toContain('ko:vocab:chingu');
  });
  it('keeps unit/lesson/day ids distinct and all new words available in the Vietnamese reader',()=>{
-  expect(pack.days!.filter(d=>d.stageId==='ko:stage:topik2').map(d=>d.day)).toEqual(Array.from({length:52},(_,i)=>i+1));
+  expect(pack.days!.filter(d=>d.stageId==='ko:stage:topik2').map(d=>d.day)).toEqual(Array.from({length:64},(_,i)=>i+1));
   for(const row of topik2VocabManifest){expect(vietnameseReading(row.hangul),row.id).toBeTruthy();expect(pack.vocab.find(v=>v.id===row.id)?.stageId).toBe('ko:stage:topik2');}
  });
  it('indexes the comparison baseline only from its taught unit and keeps noun metadata',()=>{

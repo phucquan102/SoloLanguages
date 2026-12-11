@@ -12,10 +12,10 @@
 
 ## Nội dung tiếng Hàn
 
-- Local **303 bài/151 buổi/972 mục từ**: Hangul29/14/77; cấp1 T1–T22:170/85/737; cấp2:13/16chặng,104/52/158. Sơ cấp cấp1–2:274/137/895; còn14–16, cấp3–6 chưa có bài.12câu placement đứng riêng, không tính thành bài học.
+- **327 bài, 163 buổi, 972 mục từ**. Hangul có 29 bài, 14 buổi và 77 mục từ. Cấp 1 giữ T1–T22 với 170 bài trong 85 buổi và 737 mục từ. Cấp 2 có 16 chặng, 128 bài trong 64 buổi và 158 mục từ. Bài xếp lớp gồm 12 câu. Cấp 3–6 chưa có bài.
 - Unit13 ngày49–52: A-아/어지다/thay đổi và lý do,12từ,80luyện/50kiểmtra. Giữ hiện trạng khác thay đổi, tương đối khác mức tuyệt đối, chưa tốt lên khác xấu đi, dự kiến khác đã đổi. Reviewer độc lập đọc8bài và sửa chat vẫn nhỏ≠chưa lớn hơn; root tự đọc50assessment sau khiagent hếtquota. Giữ ai-draft/releasefalse, không coi test xanh là chứng nhận. AuthoredAt12-09 theo lúc bắt đầu; placement12-11.
-- Sửa các gate unit13: khai 예전에는/최근에는 đúng unit/index0 để liên kết ví dụ; fallback nghe thuần Việt; 조용해질 được dạy+khai từindex2. Không whitelist từ lạ hay chuyển ownership về bài cũ.12từ dùng trong nguồn/đáp án đúng cả51+52, không chỉdistractor. Tiếp unit14 suy đoán có dấu hiệu -(으)ㄴ/는 것 같다 theo [plan](curriculum/plan-ko-topik2.md).
-- Cấp2 là cấp2 TOPIK I, không TOPIK II. Mỗi chặng8bài/4buổi/80luyện/50kiểmtra; Daily10câu4/3/3, checkpoint20câu4/4/12, đạt85% là chính sách app; không đợi ngày lịch. Không đổi ID/tiến độ cũ. Gợi đọc Việt, cógõ/canvas/audio; chưa tự chấm phát âm/nét viết. Đề70câu tự soạn cấp1 có, chưa đề thứhai độc lập/pilot.
+- Sửa các gate unit13: khai 예전에는/최근에는 đúng unit/index0 để liên kết ví dụ; fallback nghe thuần Việt; 조용해질 được dạy+khai từindex2. Không whitelist từ lạ hay chuyển ownership về bài cũ.12từ dùng trong nguồn/đáp án đúng cả51+52, không chỉdistractor. Chặng 14–16 đã bổ sung phỏng đoán có căn cứ, xử lý ngữ liệu nghe đọc mới và tổng ôn theo [kế hoạch](curriculum/plan-ko-topik2.md).
+- Tám bài kiểm tra chặng cấp 1 có thêm cặp câu nghe và đoạn đọc tự soạn. Cấp 2 có đề cuối riêng ở buổi 64, gồm 30 câu nghe và 40 câu đọc. Kết quả lưu riêng điểm từng phần cùng điểm tổng, dùng mốc ôn 140/200. Chế độ đề cần phát được audio và hiển thị lời thoại sau nộp. Độ khó chưa được hiệu chuẩn trên học viên.
 
 ## Vận hành và deploy
 

@@ -26,8 +26,9 @@ it('grades with trusted exam weights, accepts blanks, hides keys and preserves r
  expect((await request('tests/test1/submit',{revision:2,answers,exam:{weights:{a:1000}}})).status).toBe(422);
  const response=await request('tests/test1/submit',{revision:2,answers});expect(response.status).toBe(200);
  const result=await response.json() as TestResponse;
- expect(result.score).toMatchObject({correct:2,total:3,points:6,maxPoints:10,passed:true,wrongQuestionIds:['b']});
- expect(result.progress.tests.test1).toMatchObject({passed:true,attempts:1,lastExamScore:{points:6,maxPoints:10,requiredPoints:6},bestExamScore:{points:6,maxPoints:10,requiredPoints:6}});expect(result.progress.xp).toBe(40);
+ const sectionScores=[{correct:1,total:2,points:2,maxPoints:6},{correct:1,total:1,points:4,maxPoints:4}];
+ expect(result.score).toMatchObject({correct:2,total:3,points:6,maxPoints:10,passed:true,wrongQuestionIds:['b'],sectionScores});
+ expect(result.progress.tests.test1).toMatchObject({passed:true,attempts:1,lastExamScore:{points:6,maxPoints:10,requiredPoints:6,sectionScores},bestExamScore:{points:6,maxPoints:10,requiredPoints:6,sectionScores}});expect(result.progress.xp).toBe(40);
  const restored=await (await request('progress')).json() as TestResponse;expect(restored.progress.tests.test1).toEqual(result.progress.tests.test1);
  expect((await request('tests/test1/submit',{revision:2,answers})).status).toBe(409);
  const repeat=await (await request('tests/test1/submit',{revision:3,answers})).json() as TestResponse;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DAILY_TEST_XP, findTestAccess, getLocalStorage, own, resolveTestQuestions, resolveText, resolveThreshold, scoreTest,
+  DAILY_TEST_XP, examScoreRecord, findTestAccess, getLocalStorage, own, resolveTestQuestions, resolveText, resolveThreshold, scoreTest,
 } from '@solo/core';
 import type { TestScore } from '@solo/core';
 import type { Question } from '@solo/content-schema';
@@ -49,9 +49,10 @@ function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId
 
   const submitted = useCallback((score: TestScore, answers: Answers): void | Promise<TestScore> => {
     if (server) return server.test(testId, answers).then((result) => result.score);
+    const examScore = examScoreRecord(score);
     dispatch({
       type: 'test-submitted', testId, correct: score.correct, total: score.total, passed: score.passed,
-      ...(score.points!==undefined&&score.maxPoints!==undefined&&score.requiredPoints!==undefined?{examScore:{points:score.points,maxPoints:score.maxPoints,requiredPoints:score.requiredPoints}}:{}),
+      ...(examScore ? { examScore } : {}),
       wrongQuestionIds: score.wrongQuestionIds, at: today,
     });
     record();
@@ -63,10 +64,10 @@ function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId
       <div className="lesson-wrap">
       <p className="lesson-top"><Link className="back-link" to={paths.day(entry.language, entry.course, dayId)}><span aria-hidden="true">← </span>{t('test.exit')}</Link></p>
       <article className="test card-lg">
-        <h1>{t(test.exam?'exam.title':'test.title')}</h1>
+        <h1>{test.exam?.title ? resolveText(test.exam.title, UI_LOCALE) : t(test.exam ? 'exam.title' : 'test.title')}</h1>
         {resolved.missing.length > 0 ? <Notice tone="warn">{t('test.missing', { n: resolved.missing.length })}</Notice> : null}
         {resolved.questions.length === 0 ? <><Notice tone="warn">{t('test.empty')}</Notice>{back}</> : (
-          test.exam?<PracticeExamRunner key={`${testId}-${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back}/>:<Attempt
+          test.exam?<PracticeExamRunner key={`${testId}-${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} previousSections={own(progress.tests, testId)?.lastExamScore?.sectionScores} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back}/>:<Attempt
             key={`${dailyKey}:${dailyDraft.fingerprint}:${attempt}`}
             draftStore={dailyDraft}
             passRatio={test.passRatio}

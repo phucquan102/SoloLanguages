@@ -23,7 +23,7 @@ export function PhaseBanner({ entry, state }: { readonly entry: CatalogEntry; re
     <section className={`day-status phase-${tone}${tone === 'done' ? ' ready' : tone === 'review' ? ' review' : ''}`} data-phase={state.phase}>
       <span className="day-status-label">{label}</span>
       <h3>{tDynamic(`phase.${state.phase}.title`)}</h3>
-      <p>{record?.lastExamScore?t('exam.savedPoints',{...record.lastExamScore}):tDynamic(`phase.${state.phase}.body`, params)}</p>
+      <p>{record?.lastExamScore?t('exam.savedPoints',{points: record.lastExamScore.points, maxPoints: record.lastExamScore.maxPoints, requiredPoints: record.lastExamScore.requiredPoints}):tDynamic(`phase.${state.phase}.body`, params)}</p>
       {state.phase === 'test-failed' && record ? <ReviewList entry={entry} questionIds={record.wrongQuestionIds} /> : null}
     </section>
   );
