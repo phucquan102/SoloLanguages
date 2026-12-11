@@ -17,6 +17,7 @@
     "@solo/lang-ko": "0.1.0",
     "@solo/lang-zh": "0.1.0",
     "@solo/language-sdk": "0.1.0",
+    "hangul-writer": "1.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "@solo/course-catalog": "0.1.0",

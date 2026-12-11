@@ -1,28 +1,22 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage, createProgressStore, progressReducer } from '@solo/core';
 import { click, COURSE, LANG, makeCatalog, makePack, renderApp } from './fixtures.tsx';
 import { writingCells } from '../src/components/WritingPractice.tsx';
+import { checkStroke, loadPhrase } from '../src/writing/strokes.ts';
+import { drawStroke, skipSample, writePhrase, writingCell } from './write-gesture.ts';
 
 const base = `/learn/${LANG}/${COURSE}`;
 const scope = { language: LANG, course: COURSE };
-function setup(learned = true) {
+function setup(learned = true, headword = '가나') {
   const pack = makePack();
   const provenance = pack.stages[0]!.provenance;
-  const catalog = makeCatalog({ ...pack, vocab: [{ id: 'word1', headword: '가나', fields: {}, glosses: { vi: 'từ thử' }, examples: [], provenance }] });
+  const catalog = makeCatalog({ ...pack, vocab: [{ id: 'word1', headword, fields: {}, glosses: { vi: 'từ thử' }, examples: [], provenance }] });
   const storage = createMemoryStorage();
   const store = createProgressStore(storage);
   if (learned) store.saveProgress(scope, progressReducer(store.loadProgress(scope).value, { type: 'lesson-completed', lessonId: 'l1', quest: { id: 'm1', xp: 10, lessonIds: ['l1'] }, at: '2026-11-27', vocabIds: ['word1'] }));
   renderApp(`${base}/vocabulary`, { catalog, storage });
   return { store, storage };
-}
-function draw() {
-  const canvas = screen.getByRole('img', { name: /Ô luyện viết/u });
-  act(() => {
-    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 20, clientY: 20, isPrimary: true, button: 0 });
-    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 80, clientY: 90 });
-    fireEvent.pointerUp(canvas, { pointerId: 1 });
-  });
 }
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect() {}, fillRect() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {}, arc() {}, fill() {} } as unknown as CanvasRenderingContext2D);
@@ -33,43 +27,68 @@ describe('vocabulary handwriting', () => {
     expect(writingCells('가 나!')).toEqual(['가', '나']);
     expect(writingCells('가가')).toEqual(['가', '가']);
   });
-  it('requires ink in every cell and supports model/undo/clear without giving XP', async () => {
-    const { store } = setup();
-    await screen.findByText('가나');
-    click('Luyện viết: 가나');
-    expect(screen.getByRole('dialog').textContent).toContain('chưa chấm nét hoặc thứ tự nét');
-    const record = screen.getByRole('button', { name: 'Mình đã viết thử' }) as HTMLButtonElement;
+  it('corrects the reversed stroke inside a spaced phrase, grades all cells and records once', async () => {
+    const phrase = '수업 시간';
+    const { store } = setup(true, phrase);
+    await screen.findByText(phrase);
+    click(`Luyện viết: ${phrase}`);
+    await screen.findByText('Đang chạy mẫu theo thứ tự nét…');
+    expect(screen.getAllByRole('img', { name: /Ô chữ /u })).toHaveLength(4);
+    expect(within(screen.getByRole('dialog')).queryByText(phrase)).toBeNull();
+    await skipSample();
+    const record = screen.getByRole<HTMLButtonElement>('button', { name: 'Mình đã viết thử' });
     expect(record.disabled).toBe(true);
-    click('Ẩn mẫu');
-    expect(screen.getByRole('button', { name: 'Hiện mẫu' }).getAttribute('aria-pressed')).toBe('false');
-    draw();
-    expect(screen.getByText(/Đã viết 1\/2 ô/u)).toBeTruthy();
+    const [first] = (await loadPhrase(phrase)).flat();
+    drawStroke(writingCell(0), [...first!.strokes[0]!].reverse());
+    expect(screen.getByText(/Ô 1 \(수\), nét 1 bị ngược chiều/u)).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Xem lại thứ tự nét' }).disabled).toBe(false));
+    drawStroke(writingCell(0), first!.strokes[0]!);
+    expect(screen.queryByText(/bị ngược chiều/u)).toBeNull();
     click('Hoàn tác nét');
-    expect(screen.getByText(/Đã viết 0\/2 ô/u)).toBeTruthy();
-    draw();
-    click('나, 2/2');
-    draw();
-    click('Xóa nét trong ô');
-    expect(record.disabled).toBe(true);
-    draw();
+    expect(screen.getByText(/Đã viết đúng 0\//u)).toBeTruthy();
+    await writePhrase(phrase);
+    expect(screen.getByText('Bạn đã viết đủ các nét theo mẫu.')).toBeTruthy();
     click('Mình đã viết thử');
-    expect(store.loadProgress(scope).value.writing?.word1?.attempts).toBe(1);
-    expect(store.loadProgress(scope).value.xp).toBe(10);
-    expect(store.loadProgress(scope).value.vocab.word1?.box).toBe(1);
+    const progress = store.loadProgress(scope).value;
+    expect(progress.writing?.word1?.attempts).toBe(1);
+    expect(progress.xp).toBe(10);
+    expect(progress.vocab.word1?.box).toBe(1);
     expect(record.disabled).toBe(true);
-    click('Đóng luyện viết');
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('offers a persistent tracing guide after three temporary hints', async () => {
+    setup(true, 'ㄱ');
+    await screen.findByText('ㄱ');
+    click('Luyện viết: ㄱ');
+    await skipSample();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      click('Gợi nhớ nét tiếp theo');
+      await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Xem lại thứ tự nét' }).disabled).toBe(false));
+    }
+    click('Hiện nét mờ để viết tiếp');
+    expect(screen.getByRole('button', { name: 'Ẩn mẫu' }).getAttribute('aria-pressed')).toBe('true');
+    await writePhrase('ㄱ');
+    expect(screen.getByText('Bạn đã viết đủ các nét theo mẫu.')).toBeTruthy();
+  }, 8000);
+
+  it('matches approximate geometry, rejecting out of sequence, short, and displaced strokes', async () => {
+    const [cell] = (await loadPhrase('가')).flat();
+    const [first, second] = cell!.strokes;
+    expect(checkStroke(first!.map(({ x, y }) => ({ x: x + .025, y: y - .015 })), cell!.strokes, 0)).toBe('correct');
+    expect(checkStroke(second!, cell!.strokes, 0)).toBe('order');
+    expect(checkStroke(first!.slice(0, 1), cell!.strokes, 0)).toBe('shape');
+    expect(checkStroke(first!.map(({ x, y }) => ({ x: x + .29, y })), cell!.strokes, 0)).toBe('shape');
+  });
+
   it('lets a new word be traced immediately and saves the attempt after adding it to review', async () => {
     const { store } = setup(false);
     await screen.findByText('가나');
     click('Luyện viết: 가나');
     expect(screen.getByText(/Thêm từ vào sổ để lưu lượt viết/u)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mình đã viết thử' })).toBeNull();
-    draw();
+    await skipSample();
+    await writePhrase('가나');
     expect(store.loadProgress(scope).value.vocab).toEqual({});
-    click('나, 2/2');
-    draw();
     act(() => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Thêm vào ôn' })));
     click('Mình đã viết thử');
     expect(store.loadProgress(scope).value.writing?.word1?.attempts).toBe(1);
@@ -93,11 +112,11 @@ describe('vocabulary handwriting', () => {
     expect(screen.queryByText('가')).toBeNull();
     expect(screen.queryByText('라')).toBeNull();
     click('Luyện viết 2 từ đang xem');
-    expect(screen.getByRole('img', { name: 'Ô luyện viết: 나' })).toBeTruthy();
-    draw();
+    await skipSample();
+    await writePhrase('나');
     click('Từ tiếp theo');
-    expect(screen.getByRole('img', { name: 'Ô luyện viết: 다' })).toBeTruthy();
-    expect(screen.getByText(/Đã viết 0\/1 ô/u)).toBeTruthy();
+    await skipSample();
+    expect(screen.getByText(/Đã viết đúng 0\//u)).toBeTruthy();
   });
   it('opens writing from review even when only one word has been learned', async () => {
     setup();
@@ -108,6 +127,6 @@ describe('vocabulary handwriting', () => {
     const start = screen.getByRole('button', { name: /Ôn .*từ đến hạn|Bắt đầu ôn/u }) as HTMLButtonElement;
     expect(start.disabled).toBe(false);
     act(() => fireEvent.click(start));
-    expect(within(screen.getByRole('dialog')).getByText('가나')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Bảng luyện viết Hangul' })).toBeTruthy();
   });
 });

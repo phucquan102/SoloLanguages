@@ -384,6 +384,16 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 .writing-cell-done { position: absolute; bottom: -4px; right: -4px; display: grid; place-items: center; width: 18px; height: 18px; font-size: .875rem; background: var(--green-bg); color: var(--green); border-radius: 50%; }
 .writing-canvas { display: block; width: min(100%, 340px); height: auto; aspect-ratio: 1; margin: 0 auto 16px; border: 2px solid var(--purple-line); border-radius: 12px; touch-action: none; cursor: crosshair; user-select: none; }
 .writing-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.hangul-board { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
+.hangul-word { display: flex; flex-wrap: wrap; gap: 3px; max-width: 100%; }
+.hangul-cell {
+  display: block; width: clamp(70px, 21vw, 108px); height: auto; box-sizing: border-box; aspect-ratio: 1;
+  border: 1px solid var(--purple-line); border-radius: 8px; touch-action: none; cursor: crosshair; user-select: none;
+  background: linear-gradient(transparent 49%, #ece7f5 49% 51%, transparent 51%), linear-gradient(90deg, transparent 49%, #ece7f5 49% 51%, transparent 51%), white;
+}
+.hangul-cell.wrong { border-color: #b9334e; }
+.hangul-feedback { min-height: 2.5em; margin: 8px 0; }
+.hangul-practice .writing-controls { justify-content: flex-start; }
 .writing-navigation { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .writing-dialog .muted { font-size: .875rem; margin-top: 16px; }
 @media (max-width: 760px) {

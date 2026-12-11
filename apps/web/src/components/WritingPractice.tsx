@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { QuizWord } from '@solo/core';
 import { own } from '@solo/core';
@@ -8,6 +8,8 @@ import { t } from '../i18n/t.ts';
 import { useCourse } from '../state.tsx';
 import { Notice } from './Notice.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
+import { HangulBoard } from '../writing/HangulBoard.tsx';
+import { supportsHangul } from '../writing/strokes.ts';
 
 interface Point { x: number; y: number }
 type Stroke = readonly Point[];
@@ -54,6 +56,10 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [guidedDone, setGuidedDone] = useState(false);
+  const [manual, setManual] = useState(false);
+  const useManual = useCallback(() => setManual(true), []);
+  const guided = !manual && supportsHangul(word?.text ?? '');
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef<{ pointer: number; points: Point[] } | undefined>(undefined);
@@ -64,6 +70,7 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
   const letter = cells[cell] ?? '';
   const strokes = ink[cell] ?? [];
   const done = cells.filter((_, index) => (ink[index]?.length ?? 0) > 0).length;
+  const canRecord = guided ? guidedDone : done === cells.length && cells.length > 0;
   const learned = word && own(progress.vocab, word.id) !== undefined;
   const busy = Boolean(sync?.busy || sync?.error);
   useEffect(() => {
@@ -73,7 +80,11 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
     return () => { element?.close?.(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
   }, []);
   useEffect(() => { paint(canvas.current, letter, model, strokes); }, [letter, model, strokes]);
-  const resetWord = (id: string) => { active.current = undefined; setWordId(id); setCell(0); setInk({}); setSaved(false); setFailed(false); };
+  const resetWord = (id: string) => {
+    active.current = undefined;
+    setWordId(id); setCell(0); setInk({}); setModel(true);
+    setManual(false); setGuidedDone(false); setSaved(false); setFailed(false);
+  };
   const point = (event: ReactPointerEvent<HTMLCanvasElement>): Point => {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / (bounds.width || SIZE))), y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / (bounds.height || SIZE))) };
@@ -101,7 +112,7 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
     paint(canvas.current, letter, model, strokes);
   };
   const record = () => {
-    if (!word || !learned || done !== cells.length || !cells.length || saveLock.current) return;
+    if (!word || !learned || !canRecord || saveLock.current) return;
     saveLock.current = true; setSaving(true); setFailed(false);
     const confirmed = () => { setSaved(true); setSaving(false); saveLock.current = false; };
     if (server) void server.writing(word.id).then(confirmed).catch(() => { setFailed(true); setSaving(false); saveLock.current = false; });
@@ -111,9 +122,16 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
   return (
     <dialog ref={dialog} className="writing-dialog" aria-labelledby={`writing-title${uid}`} aria-describedby={`writing-note${uid}`} onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <div className="writing-head"><div><p className="eyebrow">{t('writing.open')}</p><h2 id={`writing-title${uid}`}>{t('writing.title')}</h2></div><button type="button" className="btn btn-ghost" onClick={onClose} aria-label={t('writing.close')}>✕</button></div>
-      {words.length > 1 ? <div className="writing-select"><label htmlFor={`writing-word${uid}`}>{t('writing.select')}</label><select id={`writing-word${uid}`} className="text-input" value={word.id} disabled={saving} onChange={(event) => resetWord(event.target.value)}>{words.map((item) => <option key={item.id} value={item.id}>{item.text} · {item.meaning}</option>)}</select></div> : null}
-      <div className="writing-word"><strong lang={entry.bcp47}>{word.text}</strong><span>{word.meaning}</span><SpeakButton text={word.text} /></div>
+      {words.length > 1 ? <div className="writing-select"><label htmlFor={`writing-word${uid}`}>{t('writing.select')}</label><select id={`writing-word${uid}`} className="text-input" value={word.id} disabled={saving} onChange={(event) => resetWord(event.target.value)}>{words.map((item, index) => <option key={item.id} value={item.id}>{supportsHangul(item.text) ? `${index + 1}. ${item.meaning}` : `${item.text} · ${item.meaning}`}</option>)}</select></div> : null}
+      <div className="writing-word">{!guided || guidedDone ? <strong lang={entry.bcp47}>{word.text}</strong> : null}<span>{word.meaning}</span><SpeakButton text={word.text} /></div>
+      {guided ? <>
+        <p>{t('writing.guidedIntro')}</p>
+        <HangulBoard key={word.id} text={word.text} disabled={saving} onReady={setGuidedDone}
+          onChange={() => { setSaved(false); setFailed(false); }} onUnavailable={useManual} />
+        <p className="muted">{t('writing.count', { n: progress.writing?.[word.id]?.attempts ?? 0 })}</p>
+      </> : <>
       <ReadingAid aid={entry.readingAid?.(word.text, UI_LOCALE)} />
+      {manual ? <Notice>{t('writing.modelUnavailable')}</Notice> : null}
       <p>{t('writing.guide')}</p>
       <div className="writing-cells" role="group" aria-label={t('writing.characters')}>
         {cells.map((char, index) => <button key={index} type="button" lang={entry.bcp47} disabled={saving} aria-pressed={index === cell} aria-label={`${char}, ${index + 1}/${cells.length}`} className={`writing-cell${cell === index ? ' selected' : ''}`} onClick={() => { active.current = undefined; setCell(index); }}><span>{char}</span>{(ink[index]?.length ?? 0) > 0 ? <span className="writing-cell-done" aria-label={t('writing.saved')}>✓</span> : null}</button>)}
@@ -125,10 +143,10 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
         <button type="button" className="btn btn-ghost" disabled={saving || !strokes.length} onClick={() => { setInk((previous) => ({ ...previous, [cell]: [] })); setSaved(false); }}>{t('writing.clear')}</button>
       </div>
       <p className="muted" role="status">{t('writing.progress', { done, total: cells.length })} · {t('writing.count', { n: progress.writing?.[word.id]?.attempts ?? 0 })}</p>
-      <p className="muted" id={`writing-note${uid}`}>{t('writing.note')}</p>
-      <p className="muted">{t('writing.keyboard')}</p>
+      </>}
+      <p className="muted" id={`writing-note${uid}`}>{t(guided ? 'writing.guidedNote' : 'writing.note')}</p>
       {!learned ? <Notice>{t('writing.unlearned')} <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => dispatch({ type: 'vocab-added', vocabId: word.id, at: today })}>{t('vocab.add')}</button></Notice>
-        : <button type="button" className="btn btn-primary" disabled={saving || busy || done !== cells.length || saved} onClick={record}>{t(saving ? 'sync.saving' : 'writing.record')}</button>}
+        : <button type="button" className="btn btn-primary" disabled={saving || busy || !canRecord || saved} onClick={record}>{t(saving ? 'sync.saving' : 'writing.record')}</button>}
       {saved ? <p className="form-msg ok" role="status">{t('writing.saved')}</p> : null}
       {failed || sync?.error ? <Notice tone="warn">{sync?.error || t('sync.uncertain')}<button type="button" className="btn btn-ghost" onClick={() => { onClose(); sync?.reload(); }}>{t('sync.reload')}</button></Notice> : null}
       {words.length > 1 ? <nav className="writing-navigation" aria-label={t('writing.select')}>

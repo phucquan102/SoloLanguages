@@ -1,3 +1,4 @@
+import { skipSample, writePhrase } from './write-gesture.ts';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCourseIndex, createGrader, createMemoryStorage, createProgressStore } from '@solo/core';
@@ -70,8 +71,8 @@ describe('server-backed learner experience', () => {
       const app = await setup();
       await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
       app.mount(`${base}/vocabulary`); await screen.findByText('가'); click('Luyện viết: 가');
-      const canvas = screen.getByRole('img', { name: 'Ô luyện viết: 가' });
-      act(() => { fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 30, clientY: 40, isPrimary: true }); fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 80, clientY: 100 }); fireEvent.pointerUp(canvas, { pointerId: 1 }); });
+      await skipSample();
+      await writePhrase('가');
       click('Mình đã viết thử');
       await screen.findByText('Đã ghi nhận lượt viết thử.');
       const state = await app.client.progress({ language: LANG, course: COURSE });
