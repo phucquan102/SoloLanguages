@@ -11,6 +11,10 @@ import { placement } from './placement.ts';
 export { gradeAnswer } from './grading.ts';
 export type { AnswerMode } from './grading.ts';
 
+export async function loadVocabularyBank(course: string) {
+  if (course === 'topik') return (await import('./content/bank/index.ts')).vocabularyBank;
+}
+
 export default defineLanguage({
   sdk: '^0.1.0', manifest, levelFrameworks: [topik], courses, skills,
   vocabFields, textTools, speech, placement,

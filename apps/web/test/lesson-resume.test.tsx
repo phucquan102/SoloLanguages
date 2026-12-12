@@ -12,6 +12,22 @@ const scope={accountId:null,language:'xx',course:'c1',questId:'quest',lessonId:c
 function player(onComplete=vi.fn(),accountId:string|null=null){return <PersistedLessonPlayer draftKey={lessonDraftKey({...scope,accountId})} lesson={content} lang="xx" grader={grader} title="Bài đang học" onComplete={onComplete} done={<p>Đã xong</p>}/>;}
 
 describe('resuming a lesson after remount / reload',()=>{
+  it('focuses and scrolls to the question when the long reading step is replaced', () => {
+    const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scroll });
+    try {
+      render(player());
+      click('Bắt đầu luyện');
+      const practice = screen.getByText('Câu 1/2').closest('section');
+      expect(document.activeElement).toBe(practice);
+      expect(scroll.mock.contexts.at(-1)).toBe(practice);
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    } finally {
+      if (previous) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previous);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
+  });
   it('restores unsubmitted choice and stable option order, then unfinished typed text on the next question',()=>{
     const complete=vi.fn();let view=render(player(complete));click('Bắt đầu luyện');
     const labels=screen.getAllByRole('radio').map(r=>r.getAttribute('aria-label'));

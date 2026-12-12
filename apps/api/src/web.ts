@@ -12,6 +12,8 @@ const courseRoute = /^\/learn\/[a-z]{2,3}\/[a-z0-9][a-z0-9:_-]*(?:\/(?:placement
 const publicAsset = /^\/(?:assets|audio)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.[a-z0-9]+$/iu;
 const hashedAsset = /^\/assets\/.*-[\w-]{8}\.[a-z0-9]+$/iu;
 
+const versionedSpeech = /^\/audio\/[a-f0-9]{16}\/[a-f0-9]{16}\.m4a$/u;
+
 function isHistoryPath(path: string) {
   // Colons are encoded by the browser when it constructs day, quest and test URLs.
   const route = path.replace(/%3a/giu, ':');
@@ -55,7 +57,7 @@ export function createWebApp(api: ReturnType<typeof createApp>, webRoot: string)
     const response = await asset(c, next);
     if (response) {
       if (file.endsWith('.m4a')) response.headers.set('Content-Type', 'audio/mp4');
-      response.headers.set('Cache-Control', hashedAsset.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      response.headers.set('Cache-Control', (hashedAsset.test(path) || versionedSpeech.test(path)) ? 'public, max-age=31536000, immutable' : 'no-cache');
     }
     return response;
   });

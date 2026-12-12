@@ -68,7 +68,7 @@ export function QuestPage({ questId }: { readonly questId: string }) {
     </div>
   ) : (
     <div className="actions">
-      <button type="button" className="btn btn-primary" onClick={() => { setSaved(!server); setPosition(position + 1); }}>{t('lesson.nextLesson')}</button>
+      <button type="button" className="btn btn-primary" onClick={() => { setSaved(!server); setPosition(position + 1); window.scrollTo(0, 0); }}>{t('lesson.nextLesson')}</button>
     </div>
   );
   const done = saved ? confirmed : <Notice tone={saveError ? 'warn' : 'info'}>{saveError || t('sync.saving')}{!sync?.busy && saveError ? <p>{t('sync.reloadBeforeRetry')}</p> : null}{saveError && !sync?.error ? <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>{t('sync.reload')}</button> : null}</Notice>;

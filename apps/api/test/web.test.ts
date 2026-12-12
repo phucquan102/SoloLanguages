@@ -30,12 +30,14 @@ describe('same-origin web and API', () => {
     dist = join(fixture, 'dist');
     await mkdir(join(dist, 'assets'), { recursive: true });
     await mkdir(join(dist, 'audio', 'ko'), { recursive: true });
+    await mkdir(join(dist, 'audio', '1234567890abcdef'));
     await Promise.all([
       writeFile(join(dist, 'index.html'), shell),
       writeFile(join(dist, 'assets', 'index-A1b2_c-3.js'), 'export {};'),
       writeFile(join(dist, 'assets', 'index-G6c3-d9_.css'), 'body { color: black; }'),
       writeFile(join(dist, 'assets', 'example-C1a2_p-3.m4a'), 'sound'),
       writeFile(join(dist, 'audio', 'ko', 'example.m4a'), 'sound'),
+      writeFile(join(dist, 'audio', '1234567890abcdef', '1234567890abcdef.m4a'), 'sound'),
       writeFile(join(dist, '.env'), 'private config'),
       writeFile(join(dist, 'assets', '.env'), 'private config'),
       writeFile(join(fixture, 'outside.txt'), 'outside dist'),
@@ -88,6 +90,11 @@ describe('same-origin web and API', () => {
     expect(audio.headers.get('content-type')).toBe('audio/mp4');
     expect(audio.headers.get('cache-control')).toBe('no-cache');
     expect(await audio.text()).toBe('sound');
+
+    const versioned = await app.request('/audio/1234567890abcdef/1234567890abcdef.m4a', { headers: { Range: 'bytes=1-3' } });
+    expect(versioned.status).toBe(206);
+    expect(versioned.headers.get('cache-control')).toContain('immutable');
+    expect(await versioned.text()).toBe('oun');
   });
 
   it('returns 404 for missing assets, unrecognized routes and nonpublic files', async () => {

@@ -156,6 +156,7 @@ export class LectureEngine {
     if (url) {
       const audio = new Audio(url);
       this.audio = audio;
+      audio.preservesPitch = true;
       audio.playbackRate = this.state.rate;
       audio.onended = done;
       audio.ontimeupdate = () => {

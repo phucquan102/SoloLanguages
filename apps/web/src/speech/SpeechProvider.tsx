@@ -116,7 +116,7 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
   const stopSound = useCallback(() => {
     run.current += 1;
     const audio = audioRef.current;
-    if (audio) { audio.onplaying = null; audio.onended = null; audio.onerror = null; audio.pause(); audioRef.current = undefined; }
+    if (audio) { audio.onplaying = null; audio.onended = null; audio.onerror = null; audio.pause(); }
     synthesis()?.cancel();
     setPlaying(false);
     setPlayingOwner(undefined);
@@ -159,13 +159,23 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
     };
     const say = (index: number): void => {
       const url = audioUrl(tag, items[index]!);
-      if (!url) { if (index === 0 && !chosen) return; viaVoice(index); return; }
-      const audio = new Audio(url);
+      if (!url) { viaVoice(index); return; }
+      // Safari grants playback per element. Keep that element through pauses and split syllables.
+      const existing = audioRef.current;
+      const audio = existing ?? new Audio(url);
+      if (existing) audio.src = url;
       audioRef.current = audio;
-      if (options?.rate !== undefined && options.rate < 1) audio.playbackRate = SLOW_FILE_RATE;
+      audio.preservesPitch = true;
+      audio.playbackRate = options?.rate !== undefined && options.rate < 1 ? SLOW_FILE_RATE : 1;
+      let waitingForFile = true;
       audio.onplaying = () => { if (current()) { setPlayingOwner(options?.owner); setPlaying(true); } };
-      audio.onended = () => { if (current()) { audioRef.current = undefined; next(index); } };
-      const fallback = (): void => { if (current()) { audioRef.current = undefined; viaVoice(index); } };
+      audio.onended = () => { if (current()) { waitingForFile = false; next(index); } };
+      const fallback = (): void => {
+        if (!current() || !waitingForFile) return;
+        waitingForFile = false;
+        audio.onplaying = null; audio.onended = null; audio.onerror = null; audio.pause();
+        viaVoice(index);
+      };
       audio.onerror = fallback;
       try {
         const started = audio.play();

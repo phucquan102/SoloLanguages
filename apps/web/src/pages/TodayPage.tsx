@@ -13,6 +13,7 @@ import { skillLabel, stageLabel } from '../components/helpers.ts';
 import { t } from '../i18n/t.ts';
 import { Link, paths } from '../router.tsx';
 import { useCourse, useProfile, useStreak } from '../state.tsx';
+import { useCourseWords } from '../review/words.ts';
 
 function HeroArt() {
   return (
@@ -185,7 +186,9 @@ function GoalCard() {
 
 function ReviewCard() {
   const { entry, progress, today } = useCourse();
-  const known = (id: string): boolean => entry.pack.vocab.some((word) => word.id === id);
+  const baseIds = new Set(entry.pack.vocab.map((word) => word.id));
+  const { byId } = useCourseWords(Object.keys(progress.vocab).some((id) => !baseIds.has(id)));
+  const known = (id: string): boolean => byId.has(id);
   const learned = learnedWords(progress, known).length;
   const due = dueCount(progress, today, known);
   const wrong = new Set(collectErrors(progress, (item) => (item.kind === 'question' ? entry.index.questions.has(item.ref) : known(item.ref))).map((item) => `${item.kind}:${item.ref}`));

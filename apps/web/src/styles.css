@@ -410,6 +410,7 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 }
 
 /* Lesson tables remain readable on small screens without widening the page. */
+.lesson-practice { scroll-margin-top: 16px; }
 .lesson-table-scroll { overflow-x: auto; }
 .block-table table { width: 100%; border-collapse: collapse; text-align: left; }
 .block-table caption { text-align: left; font-weight: 700; padding-bottom: .75rem; }

@@ -1,12 +1,16 @@
 import {lstat,mkdtemp,rename,rm} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 
-/** Vietnamese narration approved by the learner; Korean demonstrations retain the Korean voice. */
+/** Use the learner-approved Vietnamese voice and a clearer dedicated voice for Korean listening. */
 export const speechProfiles={
  vi:{engine:'edge',voice:'vi-VN-HoaiMyNeural',rate:'-5%',pitch:'-2Hz',volume:'-5%'},
  ko:{engine:'say',voice:'Yuna',rate:150},
+ koListening:{engine:'edge',voice:'ko-KR-SunHiNeural',rate:'-8%',pitch:'+0Hz',volume:'+0%'},
 };
-export const profileFor=lang=>speechProfiles[lang.split('-')[0].toLowerCase()];
+export function profileFor(lang,listening=false){
+ const code=lang.split('-')[0].toLowerCase();
+ return code==='ko'&&listening?speechProfiles.koListening:speechProfiles[code];
+}
 export const profileKey=profile=>JSON.stringify({version:1,...profile});
 export function needsGeneration(exists,savedProfile,profile){
  if(!exists)return true;

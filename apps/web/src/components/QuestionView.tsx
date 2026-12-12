@@ -33,7 +33,7 @@ export interface QuestionViewProps {
 function ListeningPrompt({ passage, lang }: { readonly passage: string | undefined; readonly lang: string }) {
   const speech = useSpeech();
   const [revealed, setRevealed] = useState(false);
-  const canPlay = speech.availability === 'ready';
+  const canPlay = Boolean(passage && speech.canSpeak(passage));
   if (!passage) return null;
   return (
     <div className="listening">
@@ -55,9 +55,10 @@ function StimulusPrompt({ stimulus, lang, strict }: { readonly stimulus: NonNull
   const [played, setPlayed] = useState(false);
   const target = stimulus.lang;
   if (speech.availability === 'loading') return <p className="muted" role="status">{t('speech.loading')}</p>;
-  if (speech.availability === 'ready') {
-    if (!speech.hasVoice(target)) return <Notice tone="warn">{t('speech.noVoice', { tags: target ?? speech.tags.join(', ') })}</Notice>;
-  } else return <SpeechNotice />;
+  if (!speech.canSpeak(stimulus.text, target)) {
+    if (speech.availability !== 'ready') return <SpeechNotice />;
+    return <Notice tone="warn">{t('speech.noVoice', { tags: target ?? speech.tags.join(', ') })}</Notice>;
+  }
   return (
     <div className="stimulus" lang={target ?? lang}>
       <span onClick={() => setPlayed(true)}><SpeakButton text={stimulus.text} lang={target} label={played ? t('speech.replay') : t('speech.listen')} slow={!strict} audioOnly /></span>
@@ -69,7 +70,7 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, r
   const speech = useSpeech();
   const readingAid = useReadingAid();
   const stimulus = question.stimulus;
-  const audioOk = !stimulus || (speech.availability === 'ready' && speech.hasVoice(stimulus.lang));
+  const audioOk = !stimulus || speech.canSpeak(stimulus.text, stimulus.lang);
   const audioBlocked = Boolean(requireAudio && stimulus && !speech.canSpeak(stimulus.text, stimulus.lang));
   const order = useMemo(
     () => (question.kind === 'choice' ? shuffleOrder(question.options.length, questionSeed(seed, question.id)) : []),

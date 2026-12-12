@@ -31,12 +31,14 @@ function ReviewContent({ initialMode }: { readonly initialMode: QuizMode }) {
   const speech = useSpeech();
   const [mode, setMode] = useState<ReviewMode>(server && initialMode === 'mixed' ? 'typed' : initialMode);
   const [session, setSession] = useState<{ readonly mode: ReviewMode; readonly ids: readonly string[] } | undefined>(undefined);
-  const canListen = speech.availability === 'ready' && speech.hasVoice();
+  const listenIds = mode === 'listen' ? new Set(data.pool.filter((word) => speech.canSpeak(word.text)).map((word) => word.id)) : undefined;
+  const canListen = !listenIds || listenIds.size > 0;
+  const dueCount = listenIds?.size ? data.due.filter(({ id }) => listenIds.has(id)).length : data.due.length;
   const enough = mode === 'writing' ? data.learned.length > 0 : mode === 'typed' && server ? data.pool.length > 0 : data.pool.length >= MIN_POOL;
   const blockedListen = mode === 'listen' && !canListen;
 
   const start = () => {
-    const ids = mode === 'writing' ? data.learned.map((word) => word.id) : selectReviewIds(progress, today, DEFAULT_SIZE, (id) => data.byId.has(id));
+    const ids = mode === 'writing' ? data.learned.map((word) => word.id) : selectReviewIds(progress, today, DEFAULT_SIZE, (id) => listenIds?.has(id) ?? data.byId.has(id));
     setSession({ mode, ids });
   };
 
@@ -55,7 +57,8 @@ function ReviewContent({ initialMode }: { readonly initialMode: QuizMode }) {
   return (
     <div>
       <PageHeading title={t('review.title')} subtitle={t('review.subtitle')} />
-      {data.learned.length === 0 ? (
+      {data.bankStatus === 'loading' ? <p className="muted" role="status">{t('vocab.loadingBank')}</p> : null}
+      {data.learned.length === 0 && data.bankStatus === 'loading' ? null : data.learned.length === 0 ? (
         <section className="card empty"><h3>{t('rv.noneLearned')}</h3><p>{t('rv.noneLearnedBody')}</p></section>
       ) : (
         <section className="card review-start" aria-labelledby="rv-start-title">
@@ -72,11 +75,12 @@ function ReviewContent({ initialMode }: { readonly initialMode: QuizMode }) {
           </div>
           <p className="sub">{mode === 'writing' ? t('writing.guide') : tDynamic(`rv.modeHint.${mode}`)}</p>
           {server ? <Notice>{t('writing.typedOnly')}</Notice> : null}
-          {mode === 'listen' ? (speech.availability === 'loading' ? <p className="muted" role="status">{t('rv.listenLoading')}</p> : canListen ? null : <SpeechNotice />) : null}
+          {blockedListen ? (speech.availability === 'loading' ? <p className="muted" role="status">{t('rv.listenLoading')}</p>
+            : speech.availability === 'ready' ? <Notice tone="warn">{t('rv.listenNoVoice')}</Notice> : <SpeechNotice />) : null}
           {!enough ? <Notice tone="warn"><b>{t('rv.tooSmallTitle')}.</b> {t('rv.tooSmallBody', { n: data.pool.length })}</Notice> : null}
           <div className="actions">
             <button type="button" className="btn btn-primary btn-lg" disabled={!enough || blockedListen} onClick={start}>
-              {data.due.length > 0 ? t('rv.startDue', { n: Math.min(data.due.length, DEFAULT_SIZE) }) : t('rv.start')}
+              {dueCount > 0 ? t('rv.startDue', { n: Math.min(dueCount, DEFAULT_SIZE) }) : t('rv.start')}
             </button>
           </div>
         </section>

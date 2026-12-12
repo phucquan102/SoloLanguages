@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pre-generates speech: Hoai My (Vietnamese), macOS Yuna (Korean), encoded with afconvert.
+// Pre-generates speech using Hoài My, Yuna, and SunHi (Korean listening), encoded with afconvert.
 // Collects every narration segment, example `speak` item, listening stimulus and vocabulary headword/example.
 // Reuses matching voice profiles; replaces files atomically when a voice changes. Output is git-ignored.
 import { execFile, execFileSync } from 'node:child_process';
@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { audioKey } from '@solo/core';
 import pack from '../src/content/index.ts';
+import { vocabularyBank } from '../src/content/bank/index.ts';
 import {needsGeneration,profileFor,profileKey,replaceSpeechFile} from './speech-files.mjs';
 
 const execAsync = promisify(execFile);
@@ -32,9 +33,13 @@ try { installed = execFileSync('say', ['-v', '?'], { encoding: 'utf8' }); } catc
 /** Same split as the app (SpeechProvider.speechItems): items separated by `|`, trimmed, non-empty. */
 const items = (text) => String(text).split('|').map((item) => item.trim()).filter(Boolean);
 
-const wanted = new Map(); // key -> { lang, text }
-const add = (lang, text) => {
-  for (const item of items(text)) wanted.set(audioKey(lang, item), { lang, text: item.normalize('NFC').replace(/\s+/gu, ' ') });
+const wanted = new Map(); // key -> { lang, text, listening }
+const add = (lang, text, listening = false) => {
+  for (const item of items(text)) {
+    const key = audioKey(lang, item);
+    const normalized = item.normalize('NFC').replace(/\s+/gu, ' ');
+    wanted.set(key, { lang, text: normalized, listening: listening || wanted.get(key)?.listening === true });
+  }
 };
 
 (function walk(value) {
@@ -43,7 +48,7 @@ const add = (lang, text) => {
   if (value.kind === 'narration' && Array.isArray(value.segments)) for (const s of value.segments) add(s.lang, s.text);
   else if (value.kind === 'example' && typeof value.text === 'string') {
     add(DEFAULT_LANG, typeof value.speak === 'string' && value.speak ? value.speak : value.text);
-  } else if (value.kind === 'audio' && typeof value.text === 'string') add(value.lang ?? DEFAULT_LANG, value.text);
+  } else if (value.kind === 'audio' && typeof value.text === 'string') add(value.lang ?? DEFAULT_LANG, value.text, true);
   for (const [key, child] of Object.entries(value)) if (key !== 'segments') walk(child);
 })({ lessons: pack.lessons, assessments: pack.assessments, placement: pack.placement, tests: pack.tests });
 
@@ -52,9 +57,14 @@ for (const word of pack.vocab ?? []) {
   for (const example of word.examples ?? []) if (typeof example.text === 'string') add(DEFAULT_LANG, example.text);
 }
 
-const voiceFor = profileFor;
-for (const { lang } of wanted.values()) {
-  const config = voiceFor(lang);
+const authoredHeadwords = new Set(pack.vocab.map((word) => word.headword));
+// Provide device-independent playback for the common beginner words first.
+for (const word of vocabularyBank.words.filter((word) => word.levelCode === 'dictionary-basic' && !authoredHeadwords.has(word.headword)).slice(0, 250)) {
+  add(DEFAULT_LANG, word.headword, true);
+}
+
+for (const { lang, listening } of wanted.values()) {
+  const config = profileFor(lang, listening);
   if (!config) fail(`no voice configured for language ${lang}.`);
   if (config.engine==='say'&&!new RegExp(`^${config.voice}\\s`, 'mu').test(installed)) fail(`macOS voice "${config.voice}" (${lang}) is not installed. Add it in System Settings > Accessibility > Spoken Content > System voice > Manage Voices, then re-run.`);
 }
@@ -63,7 +73,7 @@ try{execFileSync(EDGE_TTS,['--version'],{stdio:'ignore',timeout:10000});}catch{f
 mkdirSync(OUT, { recursive: true });
 let profiles={};
 try{const cached=JSON.parse(readFileSync(PROFILE_FILE,'utf8'));if(cached.version===1&&cached.profiles&&typeof cached.profiles==='object'&&!Array.isArray(cached.profiles))profiles=cached.profiles;}catch{}
-const todo = [...wanted].filter(([key,{lang}]) => needsGeneration(existsSync(join(OUT, `${key}.m4a`)),profiles[key],voiceFor(lang)));
+const todo = [...wanted].filter(([key,{lang,listening}]) => needsGeneration(existsSync(join(OUT, `${key}.m4a`)),profiles[key],profileFor(lang,listening)));
 const saveProfiles=()=>{const staged=PROFILE_FILE+'.tmp';writeFileSync(staged,JSON.stringify({version:1,profiles}));renameSync(staged,PROFILE_FILE);};
 let made = 0;
 let failed = 0;
@@ -72,8 +82,8 @@ let koreanTail=Promise.resolve();
 
 async function worker() {
   while (next < todo.length) {
-    const [key, { lang, text }] = todo[next++];
-    const profile=voiceFor(lang),{voice,rate}=profile;
+    const [key, { lang, text, listening }] = todo[next++];
+    const profile=profileFor(lang,listening),{voice,rate}=profile;
     const target = join(OUT, `${key}.m4a`);
     try {
       const produce=()=>replaceSpeechFile(target,async(staged,work)=>{

@@ -201,6 +201,24 @@ describe('other pages', () => {
     expect(screen.getByText(/1 từ đã thêm vào sổ/u)).toBeTruthy();
   });
 
+  it('loads the supplemental word bank on demand, filters its level and saves a word for review', async () => {
+    const pack = makePack();
+    const catalog = makeCatalog(pack);
+    const word = { id: 'bank-1', headword: '공공장소', glosses: { vi: 'nơi công cộng' }, examples: [], fields: {},
+      levelCode: 'dictionary-intermediate', provenance: pack.stages[0]!.provenance };
+    const loader = async () => ({ words: [word], levels: { 'dictionary-intermediate': 'Trung cấp · từ điển' },
+      source: { title: 'Từ điển nguồn', url: 'https://example.com', license: 'CC BY-SA', licenseUrl: 'https://example.com/license' } });
+    const augmented = { ...catalog, entries: catalog.entries.map((entry) => ({ ...entry, loadVocabularyBank: loader })) };
+    const view = renderApp(`${base}/vocabulary`, { catalog: augmented });
+    expect(await screen.findByText('nơi công cộng')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Cấp độ'), { target: { value: 'dictionary-intermediate' } });
+    expect(screen.getByText('공공장소')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /thêm.*공공장소/iu }));
+    expect(view.store.loadProgress(scope).value.vocab['bank-1']?.state).toBe('reviewing');
+    clickLink(/Ôn tập thông minh/u);
+    expect(await screen.findByText(/1 từ.*đang ôn/iu)).toBeTruthy();
+  });
+
   it('Sổ từ vựng says plainly when the course has none', async () => {
     renderApp(`${base}/vocabulary`);
     expect(await screen.findByText('Khóa này chưa có từ vựng')).toBeTruthy();

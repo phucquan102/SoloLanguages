@@ -16,12 +16,6 @@ interface Run {
   readonly practice: boolean;
 }
 
-/** Can a voice for the course be played right now? Audio items are only built when it can. */
-export function useCanSpeak(): boolean {
-  const speech = useSpeech();
-  return speech.availability === 'ready' && speech.hasVoice();
-}
-
 /** A review session: builds the questions, runs them, shows the result and offers "Luyện lại câu sai". */
 export function ReviewRunner(props: {
   readonly mode: QuizMode; readonly targetIds: readonly string[]; readonly onExit: () => void; readonly exitLabel: string;
@@ -36,7 +30,11 @@ function ClientReviewRunner({ mode, targetIds, onExit, exitLabel }: {
   const data = useReviewData();
   const { server } = useCourse();
   const services = useServices();
-  const canSpeak = useCanSpeak();
+  const speech = useSpeech();
+  const canSpeak = targetIds.every((id) => {
+    const word = data.byId.get(id);
+    return word !== undefined && speech.canSpeak(word.text);
+  });
   const [seed] = useState(() => (services.seed ?? randomSeed)());
   const [built] = useState(() => buildQuiz({ pool: data.pool, targetIds, mode, seed, canSpeak }));
   const [run, setRun] = useState<Run | undefined>(() => (built.status === 'ok' ? { id: 0, items: built.items, practice: Boolean(server) } : undefined));

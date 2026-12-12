@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { isAiDraft, own, resolveText } from '@solo/core';
 import type { QuizWord } from '@solo/core';
 import type { Vocab } from '@solo/content-schema';
@@ -9,7 +9,7 @@ import { UI_LOCALE } from '../config.ts';
 import { PageHeading } from '../components/PageHeading.tsx';
 import { SpeakButton, SpeechNotice } from '../components/SpeakButton.tsx';
 import { t } from '../i18n/t.ts';
-import { matchesVocabulary } from '../review/vocabulary-search.ts';
+import { indexVocabulary, matchesIndexedVocabulary } from '../review/vocabulary-search.ts';
 import { useCourseWords } from '../review/words.ts';
 import { SpeechProvider } from '../speech/SpeechProvider.tsx';
 import { useCourse } from '../state.tsx';
@@ -32,7 +32,7 @@ export function VocabularyPage() {
 
 function VocabularyContent() {
   const { entry, progress, dispatch, sync, today } = useCourse();
-  const { vocab, byId } = useCourseWords();
+  const { vocab, byId, bank, bankStatus, retryBank } = useCourseWords();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [level, setLevel] = useState('');
@@ -40,29 +40,40 @@ function VocabularyContent() {
   const [limit, setLimit] = useState(PAGE);
   const [writing, setWriting] = useState<readonly QuizWord[]>();
   const stateOf = (id: string) => own(progress.vocab, id)?.state;
-  const learnedCount = vocab.filter((word) => stateOf(word.id) !== undefined).length;
-  const needle = query.trim().toLowerCase();
-  const stages = entry.index.stages;
-  const stageFor = (word: Vocab) => word.stageId ?? stages.find((stage) => stage.levelCode === word.levelCode)?.id;
-  const populatedStages = stages.filter((stage) => vocab.some((word) => stageFor(word) === stage.id));
-  const levels = new Map(populatedStages.map((stage) => [stage.id, resolveText(stage.labels, UI_LOCALE)]));
-  const levelWords = level ? vocab.filter((word) => stageFor(word) === level) : vocab;
-  const topics = [...new Set(levelWords.map(topicOf).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, UI_LOCALE));
+  const learnedCount = Object.keys(progress.vocab).filter((id) => byId.has(id)).length;
+  const needle = useDeferredValue(query).trim().normalize('NFC').toLowerCase();
+  const stageOptions = useMemo(() => new Map(entry.index.stages.map((stage) => [stage.levelCode, stage.id])), [entry]);
+  const levelOf = (word: Vocab) => word.stageId ?? (word.levelCode && (stageOptions.get(word.levelCode) ?? word.levelCode));
+  const categories = useMemo(() => vocab.map((word) => ({ word, levelId: word.stageId
+    ?? (word.levelCode && (stageOptions.get(word.levelCode) ?? word.levelCode)), topic: topicOf(word) })), [vocab, stageOptions]);
+  const levels = useMemo(() => {
+    const populated = new Set(categories.map(({ levelId }) => levelId));
+    return new Map([...entry.index.stages.map((stage) => [stage.id, resolveText(stage.labels, UI_LOCALE)] as const),
+      ...Object.entries(bank?.levels ?? {})].filter(([id]) => populated.has(id)));
+  }, [entry, categories, bank]);
+  const levelWords = useMemo(() => level ? categories.filter(({ levelId }) => levelId === level) : categories, [categories, level]);
+  const topics = useMemo(() => [...new Set(levelWords.map(({ topic: label }) => label).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, UI_LOCALE)), [levelWords]);
+  const searching = needle !== '';
+  const searchIndex = useMemo(() => searching ? new Map(vocab.map((word) => [word.id, indexVocabulary(word,
+    byId.get(word.id)?.meaning ?? '', word.stageId ? entry.readingAid?.(word.headword, UI_LOCALE)?.text : undefined)])) : undefined,
+  [searching, vocab, byId, entry]);
   const busy = Boolean(sync?.busy || sync?.error);
-  const found = levelWords.filter((word) => {
-    if (topic && topicOf(word) !== topic) return false;
-    const state = stateOf(word.id);
+  const found = useMemo(() => levelWords.filter(({ word, topic: label }) => {
+    if (topic && label !== topic) return false;
+    const state = own(progress.vocab, word.id)?.state;
     if (filter === 'saved' && state === undefined) return false;
     if (filter === 'active' && state !== 'reviewing') return false;
     if (filter === 'paused' && state !== 'paused') return false;
-    return !needle || matchesVocabulary(word, byId.get(word.id)?.meaning ?? '', needle, entry.readingAid?.(word.headword, UI_LOCALE)?.text);
-  });
+    return !searchIndex || matchesIndexedVocabulary(searchIndex.get(word.id)!, needle);
+  }).map(({ word }) => word), [levelWords, filter, topic, searchIndex, needle, progress.vocab]);
   const visible = found.slice(0, limit);
 
   return (
     <div>
       <PageHeading title={t('vocab.title')} subtitle={t('vocab.subtitle')} />
+      {bankStatus === 'loading' ? <p className="muted" role="status">{t('vocab.loadingBank')}</p> : null}
+      {bankStatus === 'error' ? <p className="muted" role="status">{t('vocab.bankUnavailable')} <button className="btn btn-link" type="button" onClick={retryBank}>{t('vocab.retryBank')}</button></p> : null}
       {vocab.length === 0 ? (
         <section className="card empty"><h3>{t('vocab.empty')}</h3><p>{t('vocab.emptyBody')}</p></section>
       ) : (
@@ -79,12 +90,12 @@ function VocabularyContent() {
             </div>
           </div>
           <div className="vocab-filters">
-            {populatedStages.length > 0 ? (
+            {levels.size > 0 ? (
               <label>{t('vocab.level')}
                 <select className="text-input" value={level} onChange={(event) => {
                   const next = event.target.value;
                   setLevel(next);
-                  if (next && topic && !vocab.some((word) => stageFor(word) === next && topicOf(word) === topic)) setTopic('');
+                  if (next && topic && !categories.some(({ levelId, topic: label }) => levelId === next && label === topic)) setTopic('');
                   setLimit(PAGE);
                 }}>
                   <option value="">{t('vocab.allLevels')}</option>
@@ -112,7 +123,9 @@ function VocabularyContent() {
           {found.length === 0 ? <p className="muted">{t('vocab.none')}</p> : (
             <ul className="vocab-grid">
               {visible.map((word) => <WordCard key={word.id} word={word} lang={entry.bcp47} readingAid={entry.readingAid} state={stateOf(word.id)} quizWord={byId.get(word.id)!}
-                levelLabel={levels.get(stageFor(word) ?? '')}
+                levelLabel={levels.get(levelOf(word) ?? '')}
+                dictionaryLink={bank?.source.entriesUrl && word.provenance.source.file === bank.source.url
+                  ? bank.source.entriesUrl + encodeURIComponent(String(word.provenance.source.item)) : undefined}
                 busy={busy}
                 onAdd={() => dispatch({ type: 'vocab-added', vocabId: word.id, at: today })}
                 onToggle={(next) => dispatch({ type: 'vocab-state', vocabId: word.id, state: next })} />)}
@@ -122,13 +135,15 @@ function VocabularyContent() {
           {found.length > limit ? <button type="button" className="btn btn-ghost" onClick={() => setLimit(limit + PAGE)}>{t('vocab.more')}</button> : null}
         </>
       )}
+      {bank ? <p className="muted">{t('vocab.bankSource')} <a href={bank.source.url}>{bank.source.title}</a> · <a href={bank.source.licenseUrl}>{bank.source.license}</a></p> : null}
     </div>
   );
 }
 
-function WordCard({ word, lang, readingAid, state, quizWord, levelLabel, onAdd, onToggle, busy }: {
+function WordCard({ word, lang, readingAid, state, quizWord, levelLabel, dictionaryLink, onAdd, onToggle, busy }: {
   readonly word: Vocab; readonly lang: string; readonly state: 'reviewing' | 'paused' | undefined;
   readonly quizWord: QuizWord; readonly levelLabel?: string | undefined;
+  readonly dictionaryLink?: string | undefined;
   readonly onAdd: () => void;
   readonly onToggle: (next: 'reviewing' | 'paused') => void;
   readonly busy: boolean;
@@ -158,6 +173,7 @@ function WordCard({ word, lang, readingAid, state, quizWord, levelLabel, onAdd, 
       </div>
       <SpeakButton text={word.headword} />
       <WritingButton word={quizWord} />
+      {dictionaryLink ? <div><a className="btn btn-link" href={dictionaryLink} target="_blank" rel="noreferrer">{t('vocab.openDictionary')}</a></div> : null}
       {word.examples.map((example, index) => (
         <div className="example" key={index}>
           <b lang={lang}>{example.text}</b><br />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Lesson, Question } from '@solo/content-schema';
 import { explanationVisible, getLocalStorage, isAiDraft, resolveText } from '@solo/core';
@@ -52,6 +52,9 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
   const session=run.session;
   const [saveFailed,setSaveFailed]=useState(loaded?.status==='unavailable');
   const reported = useRef(false);
+  const articleRef = useRef<HTMLElement>(null);
+  const practiceRef = useRef<HTMLElement>(null);
+  const moveToNewStep = useRef(false);
   const question = lesson.questions[session.index];
   const stepIndex = session.phase === 'learn' ? 0 : session.phase === 'practice' ? 1 : 2;
   const persist=useCallback((next:LessonRun)=>{if(draftStore)setSaveFailed(!draftStore.save(next));},[draftStore]);
@@ -59,9 +62,18 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
     const next=advanceLessonRun(live.current,event,lesson,grader);
     if(!next)return;
     if(recovery==='invalid')setRecovery('missing');
+    moveToNewStep.current = next.session.phase !== live.current.session.phase || next.session.index !== live.current.session.index;
     live.current=next;setRun(next);
     if(next.session.phase!=='done')persist(next);
   };
+
+  useLayoutEffect(() => {
+    if (!moveToNewStep.current) return;
+    moveToNewStep.current = false;
+    const target = practiceRef.current ?? articleRef.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'start' });
+  }, [session.phase, session.index]);
 
   useEffect(()=>{
     if(!draftStore)return;
@@ -96,7 +108,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
   };
 
   return (
-    <article className="lesson card-lg">
+    <article className="lesson card-lg" ref={articleRef} tabIndex={-1}>
       <h1>{title}{isAiDraft(lesson) ? <DraftBadge /> : null}</h1>
       {draftStore&&session.phase!=='done'?<>
         {saveFailed?<Notice tone="warn">{t('lesson.draftUnavailable')}</Notice>:<p className="muted" role="status">{t(recovery==='ok'?'lesson.restored':'lesson.autosave')}</p>}
@@ -128,7 +140,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
       ) : null}
 
       {session.phase === 'practice' && question ? (
-        <section aria-label={t('lesson.practice')}>
+        <section className="lesson-practice" ref={practiceRef} tabIndex={-1} aria-label={t('lesson.practice')}>
           {hasAudio ? <SpeechNotice /> : null}
           <p className="progress-line">{t('lesson.question', { n: session.index + 1, total: session.total })}</p>
           <QuestionView

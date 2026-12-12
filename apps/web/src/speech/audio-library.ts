@@ -1,29 +1,26 @@
 import { audioKey } from '@solo/core';
 
-/**
- * Pre-generated speech files (`languages/<code>/audio/<audioKey>.m4a`, made by the language's `audio` script).
- * An empty or missing folder gives an empty map and the app falls back to browser speech. Tests start empty so a
- * locally generated folder never changes them; they install their own map with `setAudioLibrary`.
- */
-const bundled: Readonly<Record<string, string>> = import.meta.env.MODE === 'test'
-  ? {}
-  : import.meta.glob<string>('../../../../languages/*/audio/*.m4a', { query: '?url', import: 'default', eager: true });
+declare const __SOLO_SPEECH_KEYS__: string;
+declare const __SOLO_SPEECH_PREFIX__: string;
+const encoded = typeof __SOLO_SPEECH_KEYS__ === 'string' ? __SOLO_SPEECH_KEYS__ : '';
+const prefix = typeof __SOLO_SPEECH_PREFIX__ === 'string' ? __SOLO_SPEECH_PREFIX__ : '';
+const bundled = new Set(encoded.match(/[0-9a-f]{16}/gu));
+let overrides: Map<string, string> | undefined;
 
-const byKey = (files: Readonly<Record<string, string>>): Map<string, string> => {
-  const map = new Map<string, string>();
+/** Replaces the library for isolated tests. Keys are file paths or bare `<audioKey>.m4a` names. */
+export function setAudioLibrary(files: Readonly<Record<string, string>> | undefined): void {
+  overrides = files === undefined ? undefined : new Map();
+  if (!files || !overrides) return;
   for (const [path, url] of Object.entries(files)) {
     const key = /([0-9a-f]{16})\.m4a$/u.exec(path)?.[1];
-    if (key) map.set(key, url);
+    if (key) overrides.set(key, url);
   }
-  return map;
-};
-
-let library = byKey(bundled);
-
-/** Replaces the library (tests). Keys are file paths or bare keys ending in `<audioKey>.m4a`. */
-export function setAudioLibrary(files: Readonly<Record<string, string>> | undefined): void {
-  library = files === undefined ? byKey(bundled) : byKey(files);
 }
 
-export const audioUrl = (lang: string, text: string): string | undefined => library.get(audioKey(lang, text));
-export const hasAnyAudio = (): boolean => library.size > 0;
+export function audioUrl(lang: string, text: string): string | undefined {
+  const key = audioKey(lang, text);
+  if (overrides) return overrides.get(key);
+  return bundled.has(key) ? `${prefix}${key}.m4a` : undefined;
+}
+
+export const hasAnyAudio = (): boolean => (overrides?.size ?? bundled.size) > 0;

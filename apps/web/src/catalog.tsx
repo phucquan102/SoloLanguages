@@ -8,7 +8,8 @@ import { UI_LOCALE } from './config.ts';
 import {quickPlacement} from '@solo/core';
 import type {QuickPlacement} from '@solo/core';
 import { t } from './i18n/t.ts';
-import { createAppRegistry, graders } from './modules.ts';
+import { createAppRegistry, graders, vocabularyBanks } from './modules.ts';
+import type { VocabularyBank } from '@solo/course-catalog';
 
 export interface CatalogEntry {
   readonly placement?:QuickPlacement|undefined;
@@ -26,6 +27,7 @@ export interface CatalogEntry {
   readonly speech: SpeechConfig | undefined;
   readonly readingAid?: TextTools['readingAid'];
   readonly lessonCount: number;
+  readonly loadVocabularyBank?: (() => Promise<VocabularyBank | undefined>) | undefined;
   /** Some lesson of the course is an AI draft. */
   readonly draft: boolean;
 }
@@ -57,6 +59,7 @@ export function buildEntries(mod: LanguageModule, pack: ContentPack, messages: M
     const index = buildCourseIndex(pack, course.code);
     const placement=quickPlacement(index,mod.placement);
     if(mod.placement?.course===course.code&&mod.placement.checkpoints&&!placement)throw new Error('Invalid placement plan');
+    const loadBank = vocabularyBanks[manifest.code];
     entries.push({
       language: manifest.code,
       course: course.code,
@@ -72,6 +75,7 @@ export function buildEntries(mod: LanguageModule, pack: ContentPack, messages: M
       speech: mod.speech,
       readingAid: mod.textTools.readingAid,
       lessonCount: index.lessons.size,
+      ...(loadBank ? { loadVocabularyBank: () => loadBank(course.code) } : {}),
       draft: [...index.lessons.values()].some(isAiDraft),
     });
   }
@@ -82,21 +86,25 @@ export async function loadCatalog(registry: LanguageRegistry, graderMap: Readonl
   const entries: CatalogEntry[] = [];
   const upcoming: CatalogUpcoming[] = [];
   const issues: string[] = [];
-  for (const mod of registry.list()) {
+  const results = await Promise.all(registry.list().map(async (mod) => {
     const code = mod.manifest.code;
     try {
-      const content = await registry.getContent(code);
+      const [content, msgs] = await Promise.all([registry.getContent(code), registry.getMessages(code, UI_LOCALE)]);
       if (!content.ok) throw new Error(content.issue.message);
       const pack = asContentPack(content.value);
       if (!pack) throw new Error('content pack has an unexpected shape');
-      const msgs = await registry.getMessages(code, UI_LOCALE);
       const messages = msgs.ok && msgs.value ? msgs.value : {};
       const built = buildEntries(mod, pack, messages, graderMap[code]);
-      entries.push(...built);
-      if (built.length === 0) upcoming.push({ language: code, languageName: displayName(mod), glyph: mod.manifest.glyph });
+      return { built, next: { language: code, languageName: displayName(mod), glyph: mod.manifest.glyph } };
     } catch (error) {
-      issues.push(t('picker.error', { code, message: error instanceof Error ? error.message : String(error) }));
+      return { issue: t('picker.error', { code, message: error instanceof Error ? error.message : String(error) }) };
     }
+  }));
+  for (const result of results) {
+    if (result.built) {
+      entries.push(...result.built);
+      if (result.built.length === 0) upcoming.push(result.next);
+    } else issues.push(result.issue);
   }
   return { entries, upcoming, issues };
 }

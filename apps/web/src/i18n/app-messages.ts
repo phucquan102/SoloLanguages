@@ -442,6 +442,11 @@ export const appMessages = {
   'roadmap.phase.test-failed': 'Cần củng cố',
   'roadmap.phase.complete': 'Đã xong',
 
+  'vocab.loadingBank': 'Đang tải kho từ điển…',
+  'vocab.retryBank': 'Tải lại',
+  'vocab.bankUnavailable': 'Chưa tải được kho từ điển.',
+  'vocab.openDictionary': 'Xem từ điển gốc',
+  'vocab.bankSource': 'Nguồn kho từ bổ sung',
   'vocab.title': 'Sổ từ vựng',
   'vocab.subtitle': 'Chọn chủ đề hoặc cấp độ để học, nghe và luyện viết từng từ.',
   'vocab.search': 'Tìm từ, nghĩa hoặc gợi đọc',

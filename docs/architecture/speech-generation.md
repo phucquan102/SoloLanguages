@@ -1,6 +1,6 @@
 # Tạo giọng giảng tiếng Hàn
 
-Cập nhật 2026-12-11. Chủ dự án đã nghe mẫu và chọn **Hoài My Neural** cho lời giảng Việt: `vi-VN-HoaiMyNeural`, tốc độ `-5%`, cao độ `-2Hz`, âm lượng `-5%`. Ví dụ tiếng Hàn giữ Yuna, 150 từ/phút. Đây là lựa chọn giọng đã được nghe thử, không phải xác nhận phát âm toàn bộ khóa.
+Cập nhật 2026-12-11. Chủ dự án đã nghe mẫu và chọn **Hoài My Neural** cho lời giảng Việt: `vi-VN-HoaiMyNeural`, tốc độ `-5%`, cao độ `-2Hz`, âm lượng `-5%`. Ví dụ tiếng Hàn dùng Yuna, 150 từ/phút. Bài nghe có đoạn phát riêng và 250 mục từ sơ cấp ưu tiên dùng `ko-KR-SunHiNeural` ở tốc độ `-8%`. Sổ từ điển còn có liên kết đến mục gốc để nghe và đối chiếu phát âm.
 
 ## Chạy trên máy Mac
 
@@ -22,7 +22,7 @@ Script dùng [edge-tts](https://github.com/rany2/edge-tts), không cần khóa A
 - `.speech-profiles.json` ghi chữ ký engine/voice/rate/pitch/volume theo từng file, checkpoint sau mỗi 10 file. Cùng nội dung nhưng đổi giọng vẫn được tạo lại. File Yuna từ generator cũ được giữ, lời Việt cũ phải tạo lại. Không sửa tay sidecar để giả hoàn thành.
 - Mỗi file được tạo và chuyển mã trong thư mục tạm cạnh đích; chỉ đổi tên thay file sau khi có kết quả khác rỗng. Lỗi mạng/encoder giữ audio cũ. Exit khác 0 nếu có file lỗi. Chạy lại chỉ bổ sung phần thiếu/khác profile.
 - Audio và sidecar không vào Git. `deploy:prepare` chỉ đóng gói `.m4a`, so byte để nhận ra thay giọng, kể cả cùng tên. Publish archive đúng SHA256 trước khi push nhánh deploy; xem [deploy Render](../deploy-render-free.md).
-- Vite thêm hash theo byte vào URL asset nên giọng mới có URL mới; trình duyệt không bị giữ vĩnh viễn giọng cũ bởi immutable cache. Không đổi khóa bài/đáp án/tiến độ để đổi giọng.
+- Vite tạo đường dẫn `/audio/<phiên-bản>/<khóa>.m4a` theo nội dung của bộ file. App tải file khi người học bấm nghe và trình duyệt có thể lưu bộ audio theo phiên bản. Không đổi khóa bài/đáp án/tiến độ để đổi giọng.
 
 ## Lời giảng
 
