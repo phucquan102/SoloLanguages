@@ -3,6 +3,7 @@ import type { AdminOverview } from '@solo/api-contract/admin';
 import type { AdminRepository } from '@solo/db';
 import { Hono } from 'hono';
 import { ApiError } from '../errors.ts';
+import { canAccessAdmin } from '../sessions.ts';
 import type { Env } from '../env.ts';
 import type { ApiEnv } from '../types.ts';
 
@@ -17,7 +18,6 @@ const dayMs = 86_400_000;
 
 export function adminRoutes({ env, now, repository }: AdminServices) {
   const app = new Hono<ApiEnv>();
-  const administrators = new Set(env.ADMIN_ACCOUNT_IDS);
   const studyDate = new Intl.DateTimeFormat('en-CA', {
     timeZone: env.STUDY_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   });
@@ -25,7 +25,7 @@ export function adminRoutes({ env, now, repository }: AdminServices) {
   app.use('*', async (c, next) => {
     const account = c.get('account');
     if (!account) throw new ApiError(401, 'unauthenticated', 'Sign in to continue');
-    if (!administrators.has(account.id)) throw new ApiError(403, 'admin_forbidden', 'Administrator access required');
+    if (!canAccessAdmin(account.id, env)) throw new ApiError(403, 'admin_forbidden', 'Administrator access required');
     await next();
   });
   app.get('/overview', async (c) => {

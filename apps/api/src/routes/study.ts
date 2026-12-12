@@ -29,7 +29,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
 
   app.get('/me', async (c) => {
     const account = c.get('account');
-    return c.json({ user: publicAccount(account), profile: await repository.readProfile(account.id) });
+    return c.json({ user: publicAccount(account, env), profile: await repository.readProfile(account.id) });
   });
   app.patch('/me/profile', async (c) => {
     const input = await body(c, profileUpdate);

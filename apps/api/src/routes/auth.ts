@@ -11,7 +11,7 @@ import type { ApiEnv, Services } from '../types.ts';
 export { cookieName, tokenHash } from '../sessions.ts';
 
 export function authRoutes(services: Services) {
-  const { repository, now } = services;
+  const { env, repository, now } = services;
   const app = new Hono<ApiEnv>();
   const session = sessionAccess(services);
   app.route('/', googleAuthRoutes(services));
@@ -23,7 +23,7 @@ export function authRoutes(services: Services) {
     const account = await repository.createAccount(input.email, await hashPassword(input.password), normalizeDisplayName(input.displayName));
     if (!account) throw new ApiError(409, 'account_unavailable', 'Unable to register this email');
     await session.start(c, account.id);
-    return c.json({ user: publicAccount(account), profile: await repository.readProfile(account.id) }, 201);
+    return c.json({ user: publicAccount(account, env), profile: await repository.readProfile(account.id) }, 201);
   });
   app.post('/login', async (c) => {
     const input = await body(c, credentials);
@@ -33,7 +33,7 @@ export function authRoutes(services: Services) {
     const valid = await verifyPassword(input.password, account?.passwordHash ?? undefined);
     if (!account?.passwordHash || !valid) throw new ApiError(401, 'invalid_credentials', 'Email or password is incorrect');
     await session.start(c, account.id);
-    return c.json({ user: publicAccount(account), profile: await repository.readProfile(account.id) });
+    return c.json({ user: publicAccount(account, env), profile: await repository.readProfile(account.id) });
   });
   app.post('/logout', async (c) => {
     await session.clear(c);

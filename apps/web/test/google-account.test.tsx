@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AccountGate } from '../src/account/AccountGate.tsx';
 import { ApiClient } from '../src/api/client.ts';
@@ -33,5 +33,20 @@ describe('Google account entry point', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('đăng nhập bằng mật khẩu');
     expect(screen.queryByRole('link', { name: 'Đăng nhập với Google' })).toBeNull();
     expect(window.location.search).toBe('');
+  });
+});
+
+describe('Admin sign-in entry point', () => {
+  it('opens the admin sign-in and keeps Google on the admin route', async () => {
+    render(<AccountGate client={loggedOutClient(true)}>{() => null}</AccountGate>);
+    const entry = await screen.findByRole('link', { name: 'Đăng nhập quản trị' });
+    expect(entry.getAttribute('href')).toBe('/admin');
+    fireEvent.click(entry);
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập quản trị' })).toBeTruthy();
+    const google = await screen.findByRole('link', { name: 'Đăng nhập với Google' }) as HTMLAnchorElement;
+    expect(new URL(google.href).searchParams.get('returnTo')).toBe('/admin');
+    expect(screen.queryByRole('button', { name: /Tạo tài khoản/u })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Về trang đăng nhập học viên' }));
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
   });
 });

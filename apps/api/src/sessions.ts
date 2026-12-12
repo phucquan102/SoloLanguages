@@ -2,14 +2,24 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { Account } from '@solo/db';
+import type { AuthResponse } from '@solo/api-contract';
+import type { Env } from './env.ts';
 import type { ApiEnv, Services } from './types.ts';
 
 export const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 export const cookieName = (production: boolean): string => production ? '__Host-solo-session' : 'solo-session';
 const maxAge = 30 * 24 * 60 * 60;
 
-export function publicAccount(account: Account) {
-  return { id: account.id, email: account.email, ...(account.googleSubject ? { googleLinked: true } : {}) };
+export function canAccessAdmin(accountId: string, env: Pick<Env, 'ADMIN_ACCOUNT_IDS'>): boolean {
+  return env.ADMIN_ACCOUNT_IDS.includes(accountId);
+}
+
+export function publicAccount(account: Account, env: Pick<Env, 'ADMIN_ACCOUNT_IDS'>): AuthResponse['user'] {
+  return {
+    id: account.id, email: account.email,
+    ...(account.googleSubject ? { googleLinked: true } : {}),
+    ...(canAccessAdmin(account.id, env) ? { isAdmin: true } : {}),
+  };
 }
 
 export function sessionAccess({ env, repository, now }: Services) {

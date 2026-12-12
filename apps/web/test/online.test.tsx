@@ -17,7 +17,7 @@ const apiBase = `/v1/courses/${LANG}/${COURSE}`;
 const password = 'test-password-123456';
 beforeEach(() => sessionStorage.removeItem('solo:data-mode'));
 
-async function setup() {
+async function setup({ asAdmin = false } = {}) {
   const initialPack = makePack();
   const pack = { ...initialPack, lessons: initialPack.lessons.map((lesson) => ({ ...lesson, vocabIds: ['v1'] })), vocab: [{ id: 'v1', headword: '가', glosses: { vi: 'từ thử' }, fields: {}, examples: [], provenance: initialPack.stages[0]!.provenance }] };
   const module = makeModule();
@@ -25,7 +25,7 @@ async function setup() {
   const user = await repository.createAccount('learner@example.com', await hashPassword(password), 'Minh');
   await repository.updateProfile(user!.id, 1, { version: 1, displayName: 'Minh', onboarded: true, course: { language: LANG, course: COURSE } });
   const now = new Date('2026-11-27T01:00:00Z');
-  const backend = createApp({ env: parseEnv({ DATABASE_URL: 'postgres://test@localhost/test', NODE_ENV: 'test' }), repository, now: () => now, ping: async () => {}, courses: [{ language: LANG, course: COURSE, module, pack, index: buildCourseIndex(pack, COURSE), grader: createGrader({ textTools: module.textTools }) }] });
+  const backend = createApp({ env: parseEnv({ DATABASE_URL: 'postgres://test@localhost/test', NODE_ENV: 'test', ADMIN_ACCOUNT_IDS: asAdmin ? user!.id : undefined }), repository, now: () => now, ping: async () => {}, courses: [{ language: LANG, course: COURSE, module, pack, index: buildCourseIndex(pack, COURSE), grader: createGrader({ textTools: module.textTools }) }] });
   let cookie = '';
   let hold = false;
   let release: (() => void) | undefined;
@@ -63,6 +63,18 @@ async function finishFirstLesson() {
   await screen.findByText('Nội dung một');
   click('Bắt đầu luyện'); answerChoice('b'); click('Xem kết quả');
 }
+
+describe('admin navigation for signed-in users', () => {
+  it.each([true, false])('shows the Settings shortcut only for an authorized account (%s)', async (asAdmin) => {
+    const app = await setup({ asAdmin });
+    window.history.pushState(null, '', `${base}/settings`);
+    render(<AccountGate client={app.client}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    await screen.findByRole('heading', { name: 'Cài đặt' });
+    const shortcut = screen.queryByRole('link', { name: 'Mở trang quản trị' });
+    expect(shortcut?.getAttribute('href') ?? null).toBe(asAdmin ? '/admin' : null);
+    expect(app.initial.user.isAdmin).toBe(asAdmin ? true : undefined);
+  });
+});
 
 describe('server-backed learner experience', () => {
   it('persists handwriting activity from the vocabulary dialog without changing XP or SRS', async () => {

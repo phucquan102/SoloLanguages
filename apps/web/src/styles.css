@@ -370,6 +370,7 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 .google-login { margin-top: 1rem; }
 .account-local { border-top: 1px solid var(--border); padding-top: 22px; }
 .account-local p { margin: 12px 0 0; }
+.account-local > .btn-link { margin-top: 12px; }
 .writing-dialog { width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow: auto; border: 1px solid var(--border); border-radius: 18px; background: white; color: var(--ink); padding: 24px; box-shadow: 0 24px 80px #211c3a33; font-size: 1rem; }
 .writing-dialog::backdrop { background: #211c3a80; }
 .writing-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }

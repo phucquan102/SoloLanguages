@@ -4,12 +4,14 @@ import type { AuthResponse } from '@solo/api-contract';
 import { checkDisplayName, createMemoryStorage, createProgressStore } from '@solo/core';
 import { ApiClient, RequestError } from '../api/client.ts';
 import { t } from '../i18n/t.ts';
+import { Link, parseRoute, paths, usePath } from '../router.tsx';
 import { defaultServices } from '../state.tsx';
 import type { Services } from '../state.tsx';
 
 interface AccountApi {
   mode: 'local' | 'server'; email?: string; busy: boolean;
   openLogin?: () => void;
+  isAdmin?: true;
   googleLinked?: true; googleLink?: () => string; googleMessage?: string;
   logout?: () => Promise<void>;
 }
@@ -47,6 +49,7 @@ export function requestMessage(error: unknown): string {
 
 export function AccountGate({ children, client: supplied }: { children: (services: Services) => ReactNode; client?: ApiClient }) {
   const [client] = useState(() => supplied ?? new ApiClient(import.meta.env.VITE_API_URL || '/api'));
+  const adminLogin = parseRoute(usePath()).name === 'admin';
   const [view, setView] = useState<'loading' | 'auth' | 'local' | 'server'>(() => selectedLocal() ? 'local' : 'loading');
   const [session, setSession] = useState<AuthResponse>();
   const [error, setError] = useState('');
@@ -88,15 +91,17 @@ export function AccountGate({ children, client: supplied }: { children: (service
   if (view === 'local') return <AccountContext.Provider value={{ mode: 'local', busy, openLogin }}>{children(localServices)}</AccountContext.Provider>;
   if (view === 'server' && serverServices && session) return <AccountContext.Provider value={{
     mode: 'server', email: session.user.email, busy, logout,
+    ...(session.user.isAdmin ? { isAdmin: true } : {}),
     ...(session.user.googleLinked ? { googleLinked: true } : googleAvailable ? { googleLink: () => client.googleUrl('link', returnTo()) } : {}),
     ...(googleMessage ? { googleMessage } : {}),
   }}>{children(serverServices)}</AccountContext.Provider>;
-  return <AuthForm error={error || googleMessage} client={client}
-    {...(googleAvailable ? { googleUrl: client.googleUrl('login', returnTo()) } : {})} onLocal={() => { rememberLocal(true); setView('local'); }} onSignedIn={(response) => { rememberLocal(false); setSession(response); setView('server'); setError(''); }} />;
+  return <AuthForm key={adminLogin ? 'admin' : 'learner'} adminLogin={adminLogin} error={error || googleMessage} client={client}
+    {...(googleAvailable ? { googleUrl: client.googleUrl('login', adminLogin ? paths.admin() : returnTo()) } : {})}
+    onLocal={() => { rememberLocal(true); setView('local'); }} onSignedIn={(response) => { rememberLocal(false); setSession(response); setView('server'); setError(''); }} />;
 }
 
-function AuthForm({ error: initialError, client, googleUrl, onLocal, onSignedIn }: {
-  error: string; client: ApiClient; googleUrl?: string; onLocal: () => void; onSignedIn: (response: AuthResponse) => void;
+function AuthForm({ adminLogin, error: initialError, client, googleUrl, onLocal, onSignedIn }: {
+  adminLogin: boolean; error: string; client: ApiClient; googleUrl?: string; onLocal: () => void; onSignedIn: (response: AuthResponse) => void;
 }) {
   const [register, setRegister] = useState(false);
   const [email, setEmail] = useState('');
@@ -117,8 +122,8 @@ function AuthForm({ error: initialError, client, googleUrl, onLocal, onSignedIn 
     <main className="account-page">
       <div className="account-intro"><div className="logo" aria-hidden="true">S</div><p className="eyebrow">SoloLanguages</p><h1>{t('account.title')}</h1><p>{t('account.body')}</p></div>
       <section className="card account-card" aria-labelledby="account-title">
-        <h2 id="account-title">{t(register ? 'account.register' : 'account.login')}</h2>
-        <p className="muted">{t('account.cloudNote')}</p>
+        <h2 id="account-title">{t(adminLogin ? 'account.adminLogin' : register ? 'account.register' : 'account.login')}</h2>
+        <p className="muted">{t(adminLogin ? 'account.adminNote' : 'account.cloudNote')}</p>
         <form onSubmit={(event) => void submit(event)}>
           <fieldset disabled={busy}>
             {register ? <><label htmlFor="account-name">{t('settings.name')}</label><input id="account-name" autoComplete="nickname" required value={name} onChange={(e) => setName(e.target.value)} /></> : null}
@@ -132,8 +137,14 @@ function AuthForm({ error: initialError, client, googleUrl, onLocal, onSignedIn 
         {googleUrl ? <div className="google-login">
           <a className="btn btn-ghost full" href={googleUrl} onClick={() => rememberLocal(false)}>{t('account.googleLogin')}</a>
         </div> : null}
-        <button className="btn btn-link" type="button" disabled={busy} onClick={() => { setRegister(!register); setPassword(''); setError(''); }}>{t(register ? 'account.haveAccount' : 'account.newAccount')}</button>
-        <div className="account-local"><button type="button" className="btn btn-ghost" disabled={busy} onClick={onLocal}>{t('account.local')}</button><p className="muted">{t('account.localNote')}</p></div>
+        {adminLogin ? <Link className="btn btn-link" to={paths.home()}>{t('account.backToLearnerLogin')}</Link> : <>
+          <button className="btn btn-link" type="button" disabled={busy} onClick={() => { setRegister(!register); setPassword(''); setError(''); }}>{t(register ? 'account.haveAccount' : 'account.newAccount')}</button>
+          <div className="account-local">
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={onLocal}>{t('account.local')}</button>
+            <p className="muted">{t('account.localNote')}</p>
+            <Link className="btn btn-link" to={paths.admin()}>{t('account.adminLogin')}</Link>
+          </div>
+        </>}
       </section>
     </main>
   );

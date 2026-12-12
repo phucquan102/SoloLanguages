@@ -29,6 +29,14 @@ async function fixture({ enabled = true } = {}) {
 }
 
 describe('read-only administration endpoint', () => {
+  it('only advertises admin navigation to the account authorized by the server', async () => {
+    const { app, administrator } = await fixture();
+    const admin = await app.request('/v1/me', session(adminToken));
+    const learner = await app.request('/v1/me', session(learnerToken));
+    expect(await admin.json()).toMatchObject({ user: { id: administrator.id, isAdmin: true } });
+    expect(await learner.json()).not.toHaveProperty('user.isAdmin');
+  });
+
   it('requires a valid session and checks the server account before retrieving any data', async () => {
     const { app, snapshot, administrator } = await fixture();
     expect((await app.request(endpoint)).status).toBe(401);
