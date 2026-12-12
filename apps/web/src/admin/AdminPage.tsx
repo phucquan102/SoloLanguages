@@ -125,7 +125,10 @@ export default function AdminPage() {
         <Notice tone="warn">{t('admin.signIn')}</Notice>
         {openLogin ? <button type="button" className="btn btn-primary admin-retry" onClick={openLogin}>{t('account.login')}</button> : null}
       </> : state.status === 'loading' ? <p className="muted" role="status">{t('common.loading')}</p>
-        : state.status === 'denied' ? <Notice tone="warn">{t('admin.denied')}</Notice>
+        : state.status === 'denied' ? <Notice tone="warn">
+          <div>{t('admin.denied')}</div>
+          <div>{t('admin.accountId')} <code>{remote.initial.user.id}</code></div>
+        </Notice>
         : state.status === 'error' ? <>
           <Notice tone="error">{t('admin.unavailable')}</Notice>
           <button className="btn btn-ghost admin-retry" type="button" onClick={refresh}>{t('admin.retry')}</button>

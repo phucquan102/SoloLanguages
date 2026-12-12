@@ -66,6 +66,9 @@ describe('Google authorization flow', () => {
     const cancelled = await callback(flow, undefined, { error: 'access_denied', code: '' });
     expect(cancelled.headers.get('location')).toBe(origin + '/?googleAuth=cancelled');
     expect(exchangeGoogleCode).not.toHaveBeenCalled();
+    const malformed = await begin('login', '//[');
+    const cancelledMalformed = await callback(malformed, undefined, { error: 'access_denied' });
+    expect(cancelledMalformed.headers.get('location')).toBe(origin + '/?googleAuth=cancelled');
   });
 
   it('creates one Google account, resumes it by stable subject and preserves the requested app route', async () => {

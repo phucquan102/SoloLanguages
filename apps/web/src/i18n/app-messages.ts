@@ -763,6 +763,7 @@ export const appMessages = {
   'admin.refresh': 'Tải lại',
   'admin.retry': 'Thử lại',
   'admin.signIn': 'Đăng nhập trực tuyến để vào trang quản trị.',
+  'admin.accountId': 'Mã tài khoản của bạn',
   'admin.denied': 'Tài khoản này chưa có quyền quản trị.',
   'admin.unavailable': 'Chưa tải được dữ liệu quản trị. Bạn có thể thử lại.',
 } as const;

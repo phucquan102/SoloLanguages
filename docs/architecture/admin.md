@@ -8,7 +8,7 @@ Trang `/admin` dùng phiên tài khoản hiện tại và tải riêng phần qu
 
 ## Cấp và thu hồi quyền
 
-1. Đăng nhập bằng tài khoản sẽ dùng để quản trị và lấy `user.id` từ yêu cầu `GET /api/v1/me` của chính phiên đó. Với môi trường chạy API trực tiếp, dùng `GET /v1/me`.
+1. Đăng nhập bằng tài khoản sẽ dùng để quản trị và mở `/admin`. Trang báo thiếu quyền hiển thị mã của chính tài khoản đang đăng nhập. API cũng cung cấp giá trị này ở trường `user.id` của `GET /api/v1/me` hoặc `GET /v1/me` khi chạy API trực tiếp.
 2. Đặt biến môi trường máy chủ `ADMIN_ACCOUNT_IDS` thành UUID tài khoản đã kiểm tra. Nếu có nhiều quản trị viên, ngăn cách các UUID bằng dấu phẩy.
 3. Khởi động lại dịch vụ để áp dụng. Tới `/admin` bằng tài khoản đã được cấp quyền.
 4. Để thu hồi, bỏ UUID khỏi cấu hình và khởi động lại dịch vụ. Cấu hình trống khóa dữ liệu quản trị cho mọi tài khoản.

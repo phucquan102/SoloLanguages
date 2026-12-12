@@ -30,7 +30,7 @@ describe('Google account entry point', () => {
   it('shows account-linking instructions without keeping provider status in the address bar', async () => {
     window.history.replaceState(null, '', '/?googleAuth=link_required');
     render(<AccountGate client={loggedOutClient(false)}>{() => null}</AccountGate>);
-    expect(await screen.findByRole('alert')).toHaveTextContent('đăng nhập bằng mật khẩu');
+    expect((await screen.findByRole('alert')).textContent).toContain('đăng nhập bằng mật khẩu');
     expect(screen.queryByRole('link', { name: 'Đăng nhập với Google' })).toBeNull();
     expect(window.location.search).toBe('');
   });

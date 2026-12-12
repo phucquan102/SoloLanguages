@@ -18,8 +18,10 @@ const flow = z.object({
 
 function returnPath(value: string | undefined, origin: string): string {
   if (!value?.startsWith('/') || value.length > 1024) return '/';
-  const url = new URL(value, origin);
-  if (url.origin !== origin || !['/', '/courses', '/admin'].includes(url.pathname) && !url.pathname.startsWith('/learn/')) return '/';
+  const url = URL.parse(value, origin);
+  if (!url || url.origin !== origin) return '/';
+  const appRoute = ['/', '/courses', '/admin'].includes(url.pathname) || url.pathname.startsWith('/learn/');
+  if (!appRoute) return '/';
   url.searchParams.delete('googleAuth');
   return url.pathname + url.search + url.hash;
 }
