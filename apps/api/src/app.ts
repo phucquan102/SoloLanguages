@@ -10,12 +10,15 @@ import { secureHeaders } from 'hono/secure-headers';
 import { healthRoutes } from './routes/health.ts';
 import { authRoutes, cookieName, tokenHash } from './routes/auth.ts';
 import { studyRoutes } from './routes/study.ts';
+import { adminRoutes } from './routes/admin.ts';
+import type { AdminRepository } from '@solo/db';
 import { ApiError } from './errors.ts';
 import type { ApiEnv, Services } from './types.ts';
 
 export interface AppDeps extends Services {
   ping(): Promise<void>;
   readyTimeoutMs?: number;
+  admin?: AdminRepository;
   /** Transport peer address. Forwarded headers are never trusted here. */
   clientAddress?: (c: Context) => string;
 }
@@ -66,6 +69,7 @@ export function createApp(deps: AppDeps) {
     c.set('account', account);
     await next();
   });
+  app.route('/v1/admin', adminRoutes({ env, now, repository: deps.admin }));
   app.route('/v1', studyRoutes(deps));
   app.notFound((c) => c.json(fail(c, 'not_found', 'Not found'), 404));
   app.onError((error, c) => {

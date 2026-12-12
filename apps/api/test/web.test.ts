@@ -49,7 +49,7 @@ describe('same-origin web and API', () => {
   });
 
   it('serves the app on its public routes and keeps the shell revalidatable', async () => {
-    for (const path of ['/', '/courses', '/learn/ko/topik1', '/learn/ko/topik1/review', '/learn/ko/topik/placement', '/learn/ko/topik1/day/ko%3Aday%3A1', '/learn/ko/topik1/quest/ko%3Aquest%3A1', '/learn/ko/topik1/test/ko%3Atest%3A1']) {
+    for (const path of ['/', '/courses', '/admin', '/admin/', '/learn/ko/topik1', '/learn/ko/topik1/review', '/learn/ko/topik/placement', '/learn/ko/topik1/day/ko%3Aday%3A1', '/learn/ko/topik1/quest/ko%3Aquest%3A1', '/learn/ko/topik1/test/ko%3Atest%3A1']) {
       const response = await app.request(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('content-type')).toMatch(/^text\/html/u);
@@ -91,7 +91,7 @@ describe('same-origin web and API', () => {
   });
 
   it('returns 404 for missing assets, unrecognized routes and nonpublic files', async () => {
-    for (const path of ['/assets/missing.js', '/assets', '/audio/ko/missing.m4a', '/courses/other', '/learn/ko/topik1/unknown', '/learn/ko/topik1/missing.js', '/.env', '/assets/.env', '/assets/outside.txt', '/assets/%2e%2e%2f.env', '/assets/%2e%2e%5c.env']) {
+    for (const path of ['/assets/missing.js', '/assets', '/audio/ko/missing.m4a', '/courses/other', '/admin/other', '/learn/ko/topik1/unknown', '/learn/ko/topik1/missing.js', '/.env', '/assets/.env', '/assets/outside.txt', '/assets/%2e%2e%2f.env', '/assets/%2e%2e%5c.env']) {
       const response = await app.request(path);
       expect(response.status, path).toBe(404);
       expect(await response.text()).toBe('404 Not Found');

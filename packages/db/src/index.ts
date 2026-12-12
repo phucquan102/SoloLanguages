@@ -5,6 +5,8 @@ import * as schema from './schema.ts';
 export * from './schema.ts';
 export { schema };
 export { createRepository } from './postgres-repository.ts';
+export { createAdminRepository } from './admin-repository.ts';
+export type { AdminRepository } from './admin-repository.ts';
 export type { Account, LearningState, ProfileState, Repository } from './repository.ts';
 
 export function createDb(url: string) {

@@ -34,6 +34,12 @@ describe('environment validation', () => {
       DATABASE_URL, ...keys, GOOGLE_REDIRECT_URI: loopback, NODE_ENV: 'production', CORS_ORIGIN: 'https://solo.example',
     })).toThrow('Production requires an HTTPS Google callback');
   });
+  it('limits the admin bootstrap to explicit account UUIDs', () => {
+    expect(parseEnv({ DATABASE_URL }).ADMIN_ACCOUNT_IDS).toEqual([]);
+    const id = 'da27e8d7-f2c6-4eea-8c5d-dff9c2728fe5';
+    expect(parseEnv({ DATABASE_URL, ADMIN_ACCOUNT_IDS: ` ${id.toUpperCase()},${id} ` }).ADMIN_ACCOUNT_IDS).toEqual([id]);
+    expect(() => parseEnv({ DATABASE_URL, ADMIN_ACCOUNT_IDS: 'owner@example.com' })).toThrow('ADMIN_ACCOUNT_IDS');
+  });
   it('never prints rejected credentials in configuration errors', () => {
     try { parseEnv({ DATABASE_URL: 'invalid://user:top-secret@host/db' }); } catch (error) {
       expect(String(error)).not.toContain('top-secret');

@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { createDb, createRepository } from '@solo/db';
+import { createAdminRepository, createDb, createRepository } from '@solo/db';
 import { loadStudyCourses } from '@solo/course-catalog';
 import { isIP } from 'node:net';
 import { createApp } from './app.ts';
@@ -11,7 +11,7 @@ const env = parseEnv();
 const { db, sql, close } = createDb(env.DATABASE_URL);
 const courses = await loadStudyCourses();
 const api = createApp({
-  env, repository: createRepository(db, close), courses, now: () => new Date(),
+  env, repository: createRepository(db, close), admin: createAdminRepository(db), courses, now: () => new Date(),
   // Allow a cold hosted database connection to finish before marking the web service unready.
   ...(env.WEB_ROOT ? { readyTimeoutMs: 8000 } : {}),
   clientAddress: (c) => {

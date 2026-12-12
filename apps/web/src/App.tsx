@@ -7,10 +7,12 @@ import { CoursePicker } from './pages/CoursePicker.tsx';
 import { CourseLoadBoundary } from './components/CourseLoadBoundary.tsx';
 import { Onboarding } from './pages/Onboarding.tsx';
 import { Link, navigate, parseRoute, paths, usePath } from './router.tsx';
+import type { Route } from './router.tsx';
 import { AppStateProvider, defaultServices, useProfile } from './state.tsx';
 import type { Services } from './state.tsx';
 import { AccountGate } from './account/AccountGate.tsx';
 
+const AdminPage = lazy(() => import('./admin/AdminPage.tsx'));
 const CourseShell = lazy(() => import('./pages/CourseShell.tsx').then((module) => ({ default: module.CourseShell })));
 
 export interface AppProps {
@@ -34,10 +36,9 @@ function Home() {
   return <PlainShell><p className="muted">{t('common.loading')}</p></PlainShell>;
 }
 
-function Routes() {
+function Routes({ route }: { readonly route: Exclude<Route, { readonly name: 'admin' }> }) {
   const { profile } = useProfile();
-  const route = parseRoute(usePath());
-  // The first visit (and a restart from Cài đặt) shows onboarding before anything else.
+  // The first visit (and a restart from Cài đặt) shows onboarding on learning routes.
   if (!profile.onboarded) return <Onboarding />;
   switch (route.name) {
     case 'home':
@@ -53,11 +54,12 @@ function Routes() {
 
 function SessionApp({ load = loadAppCatalog, services }: AppProps) {
   const [resolved] = useState<Services>(() => services ?? defaultServices());
+  const route = parseRoute(usePath());
   return (
     <AppStateProvider services={resolved}>
-      <CatalogProvider load={load}>
-        <Routes />
-      </CatalogProvider>
+      {route.name === 'admin'
+        ? <CourseLoadBoundary><Suspense fallback={<PlainShell><p className="muted" role="status">{t('common.loading')}</p></PlainShell>}><AdminPage /></Suspense></CourseLoadBoundary>
+        : <CatalogProvider load={load}><Routes route={route} /></CatalogProvider>}
     </AppStateProvider>
   );
 }

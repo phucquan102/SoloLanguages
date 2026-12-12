@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { progressReducer, recordStudy } from '@solo/core';
-import { createDb, createRepository, sessions, userProgress, users } from '../src/index.ts';
+import { createAdminRepository, createDb, createRepository, sessions, userProgress, users } from '../src/index.ts';
 
 // Explicit opt-in: never run migrations or fixtures against the application DATABASE_URL.
 const url = process.env.TEST_DATABASE_URL;
@@ -105,6 +105,35 @@ describe.skipIf(!url)('PostgreSQL account and learning persistence', () => {
     const loaded=await repository.readLearning(userId,examScope);
     expect(loaded.progress).toEqual(saved!.progress);
     expect(loaded.progress.tests.exam).toMatchObject({lastExamScore:{points:80,maxPoints:200,requiredPoints:80},bestExamScore:{points:80,maxPoints:200,requiredPoints:80},passed:true});
+  });
+  it('paginates an admin snapshot and counts learners within the inclusive activity window', async () => {
+    const first = (await repository.createAccount(`admin-recent-${randomUUID()}@example.com`, 'private-hash', 'Recent learner'))!;
+    const second = (await repository.createAccount(`admin-older-${randomUUID()}@example.com`, 'private-hash', 'Older learner'))!;
+    try {
+      await db.update(users).set({ createdAt: new Date('2099-06-07T00:00:00Z') }).where(eq(users.id, first.id));
+      await db.update(users).set({ createdAt: new Date('2099-06-06T00:00:00Z') }).where(eq(users.id, second.id));
+      const progressChange = (date: string) => (previous: Awaited<ReturnType<typeof repository.readLearning>>) =>
+        ({ ...previous, streak: recordStudy(previous.streak, date) });
+      await repository.updateLearning(first.id, scope, 0, progressChange('2099-06-01'));
+      await repository.updateLearning(first.id, { language: 'ko', course: 'starter' }, 0, progressChange('2099-06-01'));
+      await repository.updateLearning(second.id, scope, 0, progressChange('2099-06-08'));
+
+      const admin = createAdminRepository(db);
+      const query = { sinceDate: '2099-06-01', throughDate: '2099-06-07', limit: 1 };
+      const [firstPage, secondPage] = await Promise.all([
+        admin.snapshot({ ...query, offset: 0 }), admin.snapshot({ ...query, offset: 1 }),
+      ]);
+      expect(firstPage.accounts).toBeGreaterThanOrEqual(2);
+      expect(firstPage.learnersWithProgress).toBeGreaterThanOrEqual(2);
+      expect(firstPage.activeLearners).toBe(1);
+      expect(firstPage.users).toEqual([{
+        id: first.id, email: first.email, displayName: 'Recent learner', createdAt: new Date('2099-06-07T00:00:00Z'),
+        lastStudyOn: '2099-06-01', coursesWithProgress: 2,
+      }]);
+      expect(secondPage.users[0]).toMatchObject({ id: second.id, lastStudyOn: '2099-06-08', coursesWithProgress: 1 });
+    } finally {
+      await db.delete(users).where(inArray(users.id, [first.id, second.id]));
+    }
   });
   it('cascades account deletion to learning state and sessions', async () => {
     const account = await repository.createAccount(`cascade-${randomUUID()}@example.com`, 'hash', 'Temporary');

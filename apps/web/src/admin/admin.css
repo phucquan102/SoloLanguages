@@ -1,0 +1,125 @@
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 24px;
+}
+
+.admin-metrics dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.admin-metrics dd {
+  margin: 5px 0 0;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-users {
+  padding: 0;
+}
+
+.admin-users .card-head,
+.admin-empty,
+.admin-pagination {
+  margin: 0;
+  padding: 18px 22px;
+}
+
+.admin-user-range {
+  margin: 0;
+  font-size: .875rem;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-table-wrap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .875rem;
+  text-align: left;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.admin-table tr > :first-child {
+  padding-left: 22px;
+  max-width: 17rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-table tr > :last-child {
+  padding-right: 22px;
+  text-align: right;
+}
+
+.admin-table thead {
+  background: var(--bg);
+}
+
+.admin-table tbody th {
+  width: 42%;
+  font-weight: 650;
+}
+
+.admin-table small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.admin-table time {
+  white-space: nowrap;
+}
+
+.admin-pagination,
+.admin-pagination > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-pagination {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+}
+
+.admin-retry {
+  margin-top: 12px;
+}
+
+@media (max-width: 560px) {
+  .admin-metrics {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .admin-metrics .card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .admin-metrics dd {
+    margin: 0;
+  }
+  .admin-table {
+    min-width: 30rem;
+  }
+}

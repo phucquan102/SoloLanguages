@@ -49,6 +49,7 @@ const isSection = (value: string): value is Section => (SECTIONS as readonly str
 export type Route =
   | { readonly name: 'home' }
   | { readonly name: 'picker' }
+  | { readonly name: 'admin' }
   | { readonly name: 'today'; readonly language: string; readonly course: string; readonly dayId?: string }
   | { readonly name: 'section'; readonly language: string; readonly course: string; readonly section: Section }
   | { readonly name: 'quest'; readonly language: string; readonly course: string; readonly questId: string }
@@ -63,12 +64,13 @@ const decode = (segment: string): string | undefined => {
   }
 };
 
-/** `/`, `/courses` and `/learn/:lang/:course[/day/:id | /quest/:id | /test/:id | /<section>]`. */
+/** `/`, `/courses`, `/admin` and `/learn/:lang/:course[/day/:id | /quest/:id | /test/:id | /<section>]`. */
 export function parseRoute(path: string): Route {
   const parts = path.split('/').filter(Boolean).map(decode);
   if (parts.some((part) => part === undefined)) return { name: 'not-found' };
   const [root, language, course, kind, id, ...extra] = parts as string[];
   if (root === undefined) return { name: 'home' };
+  if (root === 'admin') return language === undefined ? { name: 'admin' } : { name: 'not-found' };
   if (root === 'courses') return language === undefined ? { name: 'picker' } : { name: 'not-found' };
   if (root !== 'learn' || !language || !course || extra.length > 0) return { name: 'not-found' };
   if (kind === undefined) return { name: 'today', language, course };
@@ -84,6 +86,7 @@ const base = (language: string, course: string): string => `/learn/${encodeURICo
 export const paths = {
   home: (): string => '/',
   picker: (): string => '/courses',
+  admin: (): string => '/admin',
   course: base,
   section: (language: string, course: string, section: Section): string => `${base(language, course)}/${section}`,
   day: (language: string, course: string, dayId: string): string => `${base(language, course)}/day/${encodeURIComponent(dayId)}`,

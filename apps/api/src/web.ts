@@ -15,7 +15,8 @@ const hashedAsset = /^\/assets\/.*-[\w-]{8}\.[a-z0-9]+$/iu;
 function isHistoryPath(path: string) {
   // Colons are encoded by the browser when it constructs day, quest and test URLs.
   const route = path.replace(/%3a/giu, ':');
-  return route === '/' || route === '/courses' || route === '/courses/' || courseRoute.test(route);
+  return route === '/' || route === '/courses' || route === '/courses/'
+    || route === '/admin' || route === '/admin/' || courseRoute.test(route);
 }
 
 function resolveWebRoot(webRoot: string) {
