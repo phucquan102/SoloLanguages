@@ -1,6 +1,6 @@
 # Tạo giọng giảng tiếng Hàn
 
-Cập nhật 2026-12-11. Chủ dự án đã nghe mẫu và chọn **Hoài My Neural** cho lời giảng Việt: `vi-VN-HoaiMyNeural`, tốc độ `-5%`, cao độ `-2Hz`, âm lượng `-5%`. Ví dụ tiếng Hàn dùng Yuna, 150 từ/phút. Bài nghe có đoạn phát riêng và 250 mục từ sơ cấp ưu tiên dùng `ko-KR-SunHiNeural` ở tốc độ `-8%`. Sổ từ điển còn có liên kết đến mục gốc để nghe và đối chiếu phát âm.
+Cập nhật 2026-12-11. Chủ dự án đã nghe mẫu và chọn **Hoài My Neural** cho lời giảng Việt: `vi-VN-HoaiMyNeural`, tốc độ `-5%`, cao độ `-2Hz`, âm lượng `-5%`. Ví dụ tiếng Hàn dùng Yuna, 150 từ/phút. Bài nghe có đoạn phát riêng và kho từ bổ sung dùng `ko-KR-SunHiNeural` ở tốc độ `-8%` khi tạo file mới. Sổ từ điển còn có liên kết đến mục gốc để nghe và đối chiếu phát âm.
 
 ## Chạy trên máy Mac
 
@@ -15,6 +15,19 @@ SOLO_EDGE_TTS="$PWD/.venv-audio/bin/edge-tts" npm run audio -w @solo/lang-ko
 `.venv-audio/` cần nằm ngoài Git. Có thể dùng venv ở thư mục khác và truyền đường dẫn tuyệt đối qua `SOLO_EDGE_TTS`. Mặc định hai yêu cầu cùng lúc; `SOLO_AUDIO_CONCURRENCY=1` giảm tải khi dịch vụ giới hạn kết nối. Tác vụ `say` luôn chạy tuần tự. Không chạy hai phiên generator cùng ghi một thư mục.
 
 Script dùng [edge-tts](https://github.com/rany2/edge-tts), không cần khóa API. [Danh mục Microsoft](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=tts) xác nhận Hoài My là giọng nữ Việt. Dịch vụ online có thể đổi hoặc giới hạn truy cập; nếu lỗi, sửa nguyên nhân rồi chạy lại. Render không gọi dịch vụ này lúc người học bấm nghe: audio đã tạo được đóng gói trước khi deploy.
+
+## Tạo giọng cho toàn bộ kho từ
+
+Trên máy Mac, cài cùng môi trường Python ở trên rồi chạy từ thư mục gốc.
+
+```sh
+SOLO_AUDIO_PYTHON="$PWD/.venv-audio/bin/python" npm run audio:dictionary -w @solo/lang-ko
+npm run audio:dictionary -w @solo/lang-ko -- --check
+```
+
+Script gửi các nhóm từ ngắn và dùng mốc thời gian do dịch vụ trả về để cắt tiếng từng từ. Các từ bị ghép trong cùng một mốc được thử lại với nhóm nhỏ hơn. File hợp lệ được tái sử dụng khi chạy tiếp. Script giữ chất lượng AAC mono 24 kHz ở 48 kbps và chỉ đưa file hoàn chỉnh vào thư mục audio. Chạy một phiên tạo audio tại một thời điểm.
+
+Ứng dụng phát file tĩnh từ Render, tải từng file người học bấm nghe và để trình duyệt lưu theo phiên bản audio. Các lần phát trên production không gọi dịch vụ tổng hợp giọng nói.
 
 ## Tạo lại và khôi phục
 

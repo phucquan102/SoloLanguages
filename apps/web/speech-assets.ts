@@ -47,7 +47,8 @@ export function speechAssets(): Plugin {
         version = hash.digest('hex').slice(0, 16);
       }
       prefix = `/audio/${version}/`;
-      return { define: { __SOLO_SPEECH_KEYS__: JSON.stringify(keys.join('')), __SOLO_SPEECH_PREFIX__: JSON.stringify(prefix) } };
+      const encoded = Buffer.from(keys.join(''), 'hex').toString('base64');
+      return { define: { __SOLO_SPEECH_KEYS__: JSON.stringify(encoded), __SOLO_SPEECH_PREFIX__: JSON.stringify(prefix) } };
     },
     configResolved(resolved) { config = resolved; },
     configureServer(server) {
