@@ -40,4 +40,6 @@ Mục tiêu biên soạn là 48 buổi và 96 bài. Mỗi chặng có ba buổi 
 
 ## Tiến độ biên soạn
 
-Chặng 1 đã được đưa vào khóa với 8 bài và 4 buổi. Các chặng 2–12 ở trạng thái kế hoạch. Buổi đầu cấp 3 nằm liền sau đề cuối cấp 2, dùng hệ thống mở bài và chọn điểm bắt đầu hiện có.
+Hai chặng đầu đã có 16 bài trong 8 buổi. Chặng 2 luyện câu hỏi gián tiếp, lời rủ, chỉ dẫn và lời nhờ. Bài kiểm tra dùng thông báo và đoạn nghe mới về đổi lịch, phân công và hồi đáp. Phần viết yêu cầu hành động và thời hạn trong cùng một câu, có đáp án tương đương đã soạn. Các chặng 3–12 ở trạng thái kế hoạch. Buổi đầu cấp 3 nằm liền sau đề cuối cấp 2, dùng hệ thống mở bài và chọn điểm bắt đầu hiện có.
+
+Mẫu chặng 2 được đối chiếu với mục [lời rủ gián tiếp -자고](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=83885), [lời dặn -(으)라고](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=86589) và [mẫu nhờ -아/어 달라고](https://krdict.korean.go.kr/kor/dicSearch/SearchView?ParaWordNo=25350) trong Từ điển tiếng Hàn cơ sở. Bài email áp dụng tiêu chí giữ mạch trước/sau của [hướng dẫn viết TOPIK II](https://exam.topik.go.kr/nasdata/webnas/raonkeditordata/uploadId/2024/02/20240227_175504804_07236.pdf).

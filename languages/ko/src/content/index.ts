@@ -10,7 +10,7 @@ import * as topik4 from './topik4/index.ts';
 import * as topik5 from './topik5/index.ts';
 import * as topik6 from './topik6/index.ts';
 
-// Authored: Hangul H1-H5 and TOPIK level 1 T1-T22. TOPIK grade 2 has 16 authored units; grade 3 starts with one intermediate unit, and grades 4–6 are placeholders.
+// Authored: Hangul H1-H5 and TOPIK level 1 T1-T22. TOPIK grade 2 has 16 authored units; grade 3 starts with two intermediate units, and grades 4–6 are placeholders.
 const parts = [hangul, topik1, topik2, topik3, topik4, topik5, topik6];
 
 const lessons = parts.flatMap((part) => part.lessons);

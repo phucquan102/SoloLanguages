@@ -1,4 +1,5 @@
 import { assemble } from '../unit-content.ts';
 import u1 from './u1.ts';
+import u2 from './u2.ts';
 
-export const { units, lessons, quests, assessments, days, tests } = assemble([u1]);
+export const { units, lessons, quests, assessments, days, tests } = assemble([u1, u2]);

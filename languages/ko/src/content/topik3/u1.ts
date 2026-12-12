@@ -1,16 +1,12 @@
-import { vocabIdsInText } from '../authoring-checks.ts';
-import { topik3VocabManifest } from '../manifest/topik3.ts';
 import { buildTopikUnit } from '../topik1/lesson-template.ts';
-import type { AssessmentSpec, ChoiceSpec, LessonSpec, TypedSpec } from '../topik1/lesson-template.ts';
+import type { ChoiceSpec, LessonSpec, TypedSpec } from '../topik1/lesson-template.ts';
 import { study } from '../topik2/capstone-kit.ts';
-import { levelTwoVocabulary, splitLecture } from '../topik2/lesson-kit.ts';
+import { choice, gradeThreeVocabulary, prepareGradeThreeAssessments, writing } from './lesson-kit.ts';
+import { splitLecture } from '../topik2/lesson-kit.ts';
 
 // Unit 'ko:unit:topik3-1' owns the lessons and practice below. The builder creates its days, quests, tests and assessments.
 const unitId = 'ko:unit:topik3-1';
 const prefix = 's3u1';
-
-const writing = (prompt: string, answer: string, explanation: string, passage?: string, alternatives?: readonly string[]): TypedSpec =>
-  [prompt, answer, explanation, undefined, passage, undefined, alternatives];
 
 const openingWriting = study('write-notice', 'Điền câu vào email thông báo', 'Complete a notice email', 'writing',
   'Đọc phần mở đầu và kết thư để xác định câu còn thiếu.',
@@ -121,13 +117,6 @@ const patterns = [
   'V-아/어 주시기 바랍니다 / N까지 회신을 부탁드립니다.',
 ];
 
-type Options = readonly [answer: string, ...distractors: [string, string, string]];
-type Decision = readonly [prompt: string, options: Options, why: string];
-
-function choice([prompt, [answer, ...wrong], why]: Decision, source?: string, fallback?: string): ChoiceSpec {
-  return [prompt, [answer, ...wrong], 0, why, fallback === undefined ? source : undefined,
-    fallback === undefined || source === undefined ? undefined : { speak: source, fallback: `Đọc thay nghe: ${fallback}` }];
-}
 const atMeeting = '동문 모임은 토요일 오후에 열립니다. 운영진은 어제 모임 장소를 학교로 정했다고 합니다. 참가비는 아직 정하지 않았습니다.';
 const atMeetingVi = 'Buổi họp cựu học viên diễn ra chiều thứ Bảy. Ban điều hành nói hôm qua đã chốt địa điểm ở trường. Phí tham gia vẫn chưa chốt.';
 const firstNotice = '동아리 안내입니다. 신청서는 일 층 접수처에 내십시오. 참가비는 다음 주에 안내할 예정입니다. 문의 사항은 담당자에게 이메일로 보내 주십시오.';
@@ -220,32 +209,8 @@ const checkpoint: readonly (ChoiceSpec | TypedSpec)[] = [
   choice(['Theo email về cựu học viên, điều nào chưa cần cung cấp?', ['Địa chỉ và số điện thoại', 'Tình hình gần đây và nội dung bản tin', 'Nơi sống gần đây và việc đang làm', 'Thông tin cần gửi cho người phụ trách'], 'Câu cuối cho phép bỏ địa chỉ và số điện thoại.'], updateNews),
 ];
 
-const assessments = [dayOne, dayTwo, dayThree, checkpoint].flatMap((items, day) => {
-  const isCheckpoint = day === 3;
-  if (items.length !== (isCheckpoint ? 20 : 10)) throw new Error('Unexpected grade 3 assessment length');
-  return items.map((question, position): AssessmentSpec => {
-    const category = position < 4 ? 'lesson-a' : position < (isCheckpoint ? 8 : 7) ? 'lesson-b' : 'review';
-    if (typeof question[2] !== 'number') return [day + 1, category, question];
-    const [prompt, authoredOptions, , explanation, passage, stimulus] = question as ChoiceSpec;
-    const [answer, ...options] = authoredOptions;
-    const correct = (position * 3 + day + Math.floor(position / 4)) % authoredOptions.length;
-    options.splice(correct, 0, answer);
-    const [first, second, third, ...rest] = options;
-    return [day + 1, category, [prompt, [first!, second!, third!, ...rest], correct, explanation, passage, stimulus]];
-  });
-});
+const assessments = prepareGradeThreeAssessments(1, [dayOne, dayTwo, dayThree, checkpoint]);
 
-const idsByNoun = new Map(topik3VocabManifest.map(row => [row.hangul, row.id]));
-const ownIds = new Set(idsByNoun.values());
-
-function vocabulary(text: string): string[] {
-  const quotedNouns = [...text.matchAll(/([가-힣]+?)(?:이라고|라고)(?![가-힣])/gu)];
-  const quotedIds = quotedNouns.flatMap(([, noun]) => {
-    const id = idsByNoun.get(noun ?? '');
-    return id ? [id] : [];
-  });
-  return [...new Set([...levelTwoVocabulary(text, 16), ...vocabIdsInText(text).filter(id => ownIds.has(id)), ...quotedIds])];
-}
 const content = buildTopikUnit({
   file: 'languages/ko/src/content/topik3/u1.ts',
   authoredAt: '2026-12-11T00:00:00.000Z',
@@ -258,7 +223,7 @@ const content = buildTopikUnit({
   ],
   specs: lessons,
   assessment: assessments,
-  vocabulary,
+  vocabulary: gradeThreeVocabulary(1),
   narrationChunks: splitLecture,
   grammar: lessons.map((lesson, i) => ({
     id: `ko:grammar:${prefix}-${lesson.slug}`, unitId, lessonSlug: `${prefix}-${lesson.slug}`,
