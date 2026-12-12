@@ -3,7 +3,8 @@ import { index, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'dri
 export const users = pgTable('users', {
   id: text().primaryKey(),
   email: text().notNull().unique(),
-  passwordHash: text().notNull(),
+  passwordHash: text(),
+  googleSubject: text().unique(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

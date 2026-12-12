@@ -13,12 +13,27 @@ export function memoryRepository(): Repository {
   const repository: Repository = {
     async createAccount(email, passwordHash, displayName) {
       if (accounts.has(email)) return undefined;
-      const account = { id: randomUUID(), email, passwordHash };
+      const account = { id: randomUUID(), email, passwordHash, googleSubject: null };
       accounts.set(email, account);
       profiles.set(account.id, { data: { version: 1, displayName, onboarded: false }, revision: 1 });
       return account;
     },
     async findAccount(email) { return accounts.get(email); },
+    async findGoogleAccount(subject) { return [...accounts.values()].find(account => account.googleSubject === subject); },
+    async createGoogleAccount(subject, email, displayName) {
+      if (accounts.has(email) || [...accounts.values()].some(account => account.googleSubject === subject)) return undefined;
+      const account = { id: randomUUID(), email, passwordHash: null, googleSubject: subject };
+      accounts.set(email, account);
+      profiles.set(account.id, { data: { version: 1, displayName, onboarded: false }, revision: 1 });
+      return account;
+    },
+    async linkGoogleAccount(id, email, subject) {
+      const account = accounts.get(email);
+      if (!account || account.id !== id || (account.googleSubject !== null && account.googleSubject !== subject)
+        || [...accounts.values()].some(row => row.id !== id && row.googleSubject === subject)) return false;
+      account.googleSubject = subject;
+      return true;
+    },
     async createSession(userId, tokenHash, expiresAt) { sessions.set(tokenHash, { userId, expiresAt }); },
     async findSession(tokenHash, now) {
       const session = sessions.get(tokenHash);

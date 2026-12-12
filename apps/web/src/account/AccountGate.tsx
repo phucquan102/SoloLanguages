@@ -10,10 +10,27 @@ import type { Services } from '../state.tsx';
 interface AccountApi {
   mode: 'local' | 'server'; email?: string; busy: boolean;
   openLogin?: () => void;
+  googleLinked?: true; googleLink?: () => string; googleMessage?: string;
   logout?: () => Promise<void>;
 }
 const AccountContext = createContext<AccountApi>({ mode: 'local', busy: false });
 export const useAccount = () => useContext(AccountContext);
+const googleMessages = {
+  cancelled: 'account.googleCancelled',
+  retry: 'account.googleRetry',
+  link_required: 'account.googleLinkRequired',
+  sign_in: 'account.googleSignInRequired',
+  email_mismatch: 'account.googleEmailMismatch',
+  already_used: 'account.googleInUse',
+  connected: 'account.googleConnected',
+} as const;
+
+function googleResult(): string {
+  const result = new URLSearchParams(window.location.search).get('googleAuth');
+  return result && Object.hasOwn(googleMessages, result) ? t(googleMessages[result as keyof typeof googleMessages]) : '';
+}
+
+const returnTo = () => window.location.pathname + window.location.search + window.location.hash;
 const selectedLocal = () => { try { return sessionStorage.getItem('solo:data-mode') === 'local'; } catch { return false; } };
 function rememberLocal(value: boolean) { try { if (value) sessionStorage.setItem('solo:data-mode', 'local'); else sessionStorage.removeItem('solo:data-mode'); } catch { /* selection remains in memory */ } }
 
@@ -33,8 +50,22 @@ export function AccountGate({ children, client: supplied }: { children: (service
   const [view, setView] = useState<'loading' | 'auth' | 'local' | 'server'>(() => selectedLocal() ? 'local' : 'loading');
   const [session, setSession] = useState<AuthResponse>();
   const [error, setError] = useState('');
+  const [googleMessage] = useState(googleResult);
+  const [googleAvailable, setGoogleAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('googleAuth')) {
+      url.searchParams.delete('googleAuth');
+      window.history.replaceState(window.history.state, '', url);
+    }
+    const controller = new AbortController();
+    void client.providers(controller.signal).then(providers => {
+      if (!controller.signal.aborted) setGoogleAvailable(providers.google === true);
+    }).catch(() => { /* Password login remains available when feature detection fails. */ });
+    return () => controller.abort();
+  }, [client]);
   useEffect(() => {
     if (view !== 'loading') return;
     const controller = new AbortController();
@@ -55,12 +86,17 @@ export function AccountGate({ children, client: supplied }: { children: (service
   };
   if (view === 'loading') return <main className="account-loading" role="status">{t('account.loading')}</main>;
   if (view === 'local') return <AccountContext.Provider value={{ mode: 'local', busy, openLogin }}>{children(localServices)}</AccountContext.Provider>;
-  if (view === 'server' && serverServices) return <AccountContext.Provider value={{ mode: 'server', email: session!.user.email, busy, logout }}>{children(serverServices)}</AccountContext.Provider>;
-  return <AuthForm error={error} client={client} onLocal={() => { rememberLocal(true); setView('local'); }} onSignedIn={(response) => { rememberLocal(false); setSession(response); setView('server'); setError(''); }} />;
+  if (view === 'server' && serverServices && session) return <AccountContext.Provider value={{
+    mode: 'server', email: session.user.email, busy, logout,
+    ...(session.user.googleLinked ? { googleLinked: true } : googleAvailable ? { googleLink: () => client.googleUrl('link', returnTo()) } : {}),
+    ...(googleMessage ? { googleMessage } : {}),
+  }}>{children(serverServices)}</AccountContext.Provider>;
+  return <AuthForm error={error || googleMessage} client={client}
+    {...(googleAvailable ? { googleUrl: client.googleUrl('login', returnTo()) } : {})} onLocal={() => { rememberLocal(true); setView('local'); }} onSignedIn={(response) => { rememberLocal(false); setSession(response); setView('server'); setError(''); }} />;
 }
 
-function AuthForm({ error: initialError, client, onLocal, onSignedIn }: {
-  error: string; client: ApiClient; onLocal: () => void; onSignedIn: (response: AuthResponse) => void;
+function AuthForm({ error: initialError, client, googleUrl, onLocal, onSignedIn }: {
+  error: string; client: ApiClient; googleUrl?: string; onLocal: () => void; onSignedIn: (response: AuthResponse) => void;
 }) {
   const [register, setRegister] = useState(false);
   const [email, setEmail] = useState('');
@@ -93,6 +129,9 @@ function AuthForm({ error: initialError, client, onLocal, onSignedIn }: {
             <button type="submit" className="btn btn-primary full">{t(busy ? 'account.submitting' : register ? 'account.register' : 'account.login')}</button>
           </fieldset>
         </form>
+        {googleUrl ? <div className="google-login">
+          <a className="btn btn-ghost full" href={googleUrl} onClick={() => rememberLocal(false)}>{t('account.googleLogin')}</a>
+        </div> : null}
         <button className="btn btn-link" type="button" disabled={busy} onClick={() => { setRegister(!register); setPassword(''); setError(''); }}>{t(register ? 'account.haveAccount' : 'account.newAccount')}</button>
         <div className="account-local"><button type="button" className="btn btn-ghost" disabled={busy} onClick={onLocal}>{t('account.local')}</button><p className="muted">{t('account.localNote')}</p></div>
       </section>

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, lt, sql as query } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or, sql as query } from 'drizzle-orm';
 import { emptyProgress, emptyStreak, sanitizeProfile, sanitizeProgress, sanitizeStreak } from '@solo/core';
 import type { ProgressScope } from '@solo/core';
 import type { Db } from './index.ts';
@@ -24,14 +24,34 @@ export function createRepository(db: Db, close: () => Promise<void>): Repository
       revision: progress?.rev ?? 0,
     };
   };
-  return {
-    close,
-    createAccount: (email, passwordHash, displayName) => db.transaction(async (tx) => {
-      const [account] = await tx.insert(users).values({ id: randomUUID(), email, passwordHash }).onConflictDoNothing({ target: users.email }).returning();
+  const createAccount = (email: string, passwordHash: string | null, displayName: string, googleSubject: string | null) =>
+    db.transaction(async (tx) => {
+      const [account] = await tx.insert(users).values({ id: randomUUID(), email, passwordHash, googleSubject }).onConflictDoNothing().returning();
       if (!account) return undefined;
       await tx.insert(userProfile).values({ userId: account.id, data: { version: 1, displayName, onboarded: false } });
       return account;
-    }),
+    });
+  return {
+    close,
+    createAccount: (email, passwordHash, displayName) => createAccount(email, passwordHash, displayName, null),
+    createGoogleAccount: (subject, email, displayName) => createAccount(email, null, displayName, subject),
+    async findGoogleAccount(subject) {
+      const [account] = await db.select().from(users).where(eq(users.googleSubject, subject));
+      return account;
+    },
+    async linkGoogleAccount(userId, email, subject) {
+      try {
+        const [linked] = await db.update(users).set({ googleSubject: subject }).where(and(
+          eq(users.id, userId), eq(users.email, email), or(isNull(users.googleSubject), eq(users.googleSubject, subject)),
+        )).returning({ id: users.id });
+        return Boolean(linked);
+      } catch (error) {
+        // The unique identity index is the final check when two links race.
+        const cause = error instanceof Error && error.cause ? error.cause : error;
+        if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '23505') return false;
+        throw error;
+      }
+    },
     async findAccount(email) {
       const [account] = await db.select().from(users).where(eq(users.email, email));
       return account;

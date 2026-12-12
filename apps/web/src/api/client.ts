@@ -38,6 +38,10 @@ export class ApiClient {
     if (response.status === 204) return undefined as T;
     try { return await response.json() as T; } catch { throw new RequestError(0, 'invalid_response'); }
   }
+  providers(signal?: AbortSignal) { return this.request<{ google: boolean }>('/v1/auth/providers', 'GET', undefined, signal); }
+  googleUrl(intent: 'login' | 'link', returnTo: string) {
+    return `${this.base}/v1/auth/google?${new URLSearchParams({ intent, returnTo })}`;
+  }
   me(signal?: AbortSignal) { return this.request<AuthResponse>('/v1/me', 'GET', undefined, signal); }
   login(email: string, password: string) { return this.request<AuthResponse>('/v1/auth/login', 'POST', { email, password }); }
   register(email: string, password: string, displayName: string) { return this.request<AuthResponse>('/v1/auth/register', 'POST', { email, password, displayName }); }

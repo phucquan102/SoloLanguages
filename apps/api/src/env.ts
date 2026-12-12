@@ -15,9 +15,28 @@ const envSchema = z.object({
       return ['http:', 'https:'].includes(url.protocol) && url.origin === value;
     } catch { return false; }
   }, 'CORS_ORIGIN must be an HTTP(S) origin without a trailing slash, credentials or path'),
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.url().refine((value) => {
+    try {
+      const url = new URL(value);
+      const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+      return (url.protocol === 'https:' || (url.protocol === 'http:' && loopback))
+        && !url.username && !url.password && !url.search && !url.hash
+        && ['/v1/auth/google/callback', '/api/v1/auth/google/callback'].includes(url.pathname);
+    } catch { return false; }
+  }, 'Use an HTTPS Google callback URL, or HTTP on loopback for development').optional(),
   STUDY_TIME_ZONE: z.string().default('Asia/Ho_Chi_Minh').refine((value) => {
     try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
   }, 'Invalid IANA time zone'),
+}).superRefine((value, ctx) => {
+  const enabled = value.GOOGLE_CLIENT_ID || value.GOOGLE_CLIENT_SECRET || value.GOOGLE_REDIRECT_URI;
+  if (enabled && !(value.GOOGLE_CLIENT_ID && value.GOOGLE_CLIENT_SECRET && value.GOOGLE_REDIRECT_URI)) {
+    ctx.addIssue({ code: 'custom', path: ['GOOGLE_CLIENT_ID'], message: 'Set all three Google OAuth variables together' });
+  }
+  if (value.NODE_ENV === 'production' && value.GOOGLE_REDIRECT_URI && !value.GOOGLE_REDIRECT_URI.startsWith('https://')) {
+    ctx.addIssue({ code: 'custom', path: ['GOOGLE_REDIRECT_URI'], message: 'Production requires an HTTPS Google callback' });
+  }
 }).refine((value) => value.NODE_ENV !== 'production' || value.CORS_ORIGIN.startsWith('https://'), 'Production requires an HTTPS CORS_ORIGIN');
 
 export type Env = z.infer<typeof envSchema>;
@@ -25,7 +44,12 @@ export type Env = z.infer<typeof envSchema>;
 /** Throws one readable error listing every invalid variable, so the process fails fast at boot. */
 export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const corsOrigin = source.CORS_ORIGIN ?? (source.RENDER === 'true' ? source.RENDER_EXTERNAL_URL : undefined);
-  const result = envSchema.safeParse({ ...source, CORS_ORIGIN: corsOrigin });
+  const result = envSchema.safeParse({
+    ...source, CORS_ORIGIN: corsOrigin,
+    GOOGLE_CLIENT_ID: source.GOOGLE_CLIENT_ID?.trim() || undefined,
+    GOOGLE_CLIENT_SECRET: source.GOOGLE_CLIENT_SECRET?.trim() || undefined,
+    GOOGLE_REDIRECT_URI: source.GOOGLE_REDIRECT_URI?.trim() || undefined,
+  });
   // Never include rejected input: DATABASE_URL can contain a password.
   if (!result.success) throw new Error(`Invalid environment: ${result.error.issues.map((issue) => `${issue.path.join('.') || 'configuration'}: ${issue.message}`).join('; ')}`);
   return result.data;

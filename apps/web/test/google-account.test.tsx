@@ -1,0 +1,37 @@
+import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AccountGate } from '../src/account/AccountGate.tsx';
+import { ApiClient } from '../src/api/client.ts';
+
+function loggedOutClient(enabled: boolean) {
+  return new ApiClient('/api', async (request) => {
+    const path = String(request);
+    if (path.endsWith('/v1/auth/providers')) return Response.json({ google: enabled });
+    return Response.json({ error: { code: 'unauthenticated' } }, { status: 401 });
+  });
+}
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
+});
+
+describe('Google account entry point', () => {
+  it('offers Google only when enabled and preserves an app destination', async () => {
+    window.history.replaceState(null, '', '/learn/ko/topik/day/day5');
+    render(<AccountGate client={loggedOutClient(true)}>{() => null}</AccountGate>);
+    const link = await screen.findByRole('link', { name: 'Đăng nhập với Google' }) as HTMLAnchorElement;
+    const url = new URL(link.href);
+    expect(url.pathname).toBe('/api/v1/auth/google');
+    expect(url.searchParams.get('returnTo')).toBe('/learn/ko/topik/day/day5');
+    expect(url.searchParams.get('intent')).toBe('login');
+    expect(screen.getByLabelText('Mật khẩu')).toBeTruthy();
+  });
+
+  it('shows account-linking instructions without keeping provider status in the address bar', async () => {
+    window.history.replaceState(null, '', '/?googleAuth=link_required');
+    render(<AccountGate client={loggedOutClient(false)}>{() => null}</AccountGate>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('đăng nhập bằng mật khẩu');
+    expect(screen.queryByRole('link', { name: 'Đăng nhập với Google' })).toBeNull();
+    expect(window.location.search).toBe('');
+  });
+});

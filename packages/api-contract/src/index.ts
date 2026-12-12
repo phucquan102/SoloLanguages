@@ -46,7 +46,7 @@ export const progressReset = z.strictObject({ revision });
 export type Submission = z.infer<typeof submission>;
 export type ProfileUpdate = z.infer<typeof profileUpdate>;
 
-export interface AuthResponse { user: { id: string; email: string }; profile: { data: Profile; revision: number } }
+export interface AuthResponse { user: { id: string; email: string; googleLinked?: true }; profile: { data: Profile; revision: number } }
 export interface LearningResponse { progress: Progress; streak: Streak; revision: number; today: string; schedule: CourseState; stats: CourseStats }
 export interface LessonResponse extends LearningResponse { completed: boolean; answers: readonly (GradeOutcome & { questionId: string })[] }
 export interface TestResponse extends LearningResponse { score: TestScore; answers: readonly (GradeOutcome & { questionId: string })[] }

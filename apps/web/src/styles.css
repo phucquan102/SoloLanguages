@@ -367,6 +367,7 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 .account-card input { width: 100%; min-height: 48px; border: 1px solid var(--border); border-radius: 8px; background: white; padding: 10px 12px; font-size: 1rem; }
 .account-card .muted { font-size: .875rem; }
 .account-card > .btn-link { margin: 18px 0; }
+.google-login { margin-top: 1rem; }
 .account-local { border-top: 1px solid var(--border); padding-top: 22px; }
 .account-local p { margin: 12px 0 0; }
 .writing-dialog { width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow: auto; border: 1px solid var(--border); border-radius: 18px; background: white; color: var(--ink); padding: 24px; box-shadow: 0 24px 80px #211c3a33; font-size: 1rem; }

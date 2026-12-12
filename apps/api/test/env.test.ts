@@ -23,6 +23,17 @@ describe('environment validation', () => {
     expect(parseEnv({ DATABASE_URL, WEB_ROOT: 'apps/web/dist' }).WEB_ROOT).toBe('apps/web/dist');
     expect(() => parseEnv({ DATABASE_URL, WEB_ROOT: ' ' })).toThrow('WEB_ROOT');
   });
+  it('treats Google OAuth as optional and rejects partial configuration or insecure callbacks', () => {
+    const keys = { GOOGLE_CLIENT_ID: 'local-id', GOOGLE_CLIENT_SECRET: 'secret-for-test' };
+    expect(parseEnv({ DATABASE_URL }).GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(() => parseEnv({ DATABASE_URL, ...keys })).toThrow('Set all three Google OAuth variables together');
+    expect(() => parseEnv({ DATABASE_URL, ...keys, GOOGLE_REDIRECT_URI: 'not-a-url' })).toThrow('GOOGLE_REDIRECT_URI');
+    const loopback = 'http://127.0.0.1:8787/v1/auth/google/callback';
+    expect(parseEnv({ DATABASE_URL, ...keys, GOOGLE_REDIRECT_URI: loopback }).GOOGLE_REDIRECT_URI).toBe(loopback);
+    expect(() => parseEnv({
+      DATABASE_URL, ...keys, GOOGLE_REDIRECT_URI: loopback, NODE_ENV: 'production', CORS_ORIGIN: 'https://solo.example',
+    })).toThrow('Production requires an HTTPS Google callback');
+  });
   it('never prints rejected credentials in configuration errors', () => {
     try { parseEnv({ DATABASE_URL: 'invalid://user:top-secret@host/db' }); } catch (error) {
       expect(String(error)).not.toContain('top-secret');

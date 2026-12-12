@@ -3,7 +3,8 @@ import type { Profile, Progress, Streak, ProgressScope } from '@solo/core';
 export interface Account {
   id: string;
   email: string;
-  passwordHash: string;
+  passwordHash: string | null;
+  googleSubject: string | null;
 }
 export interface ProfileState { data: Profile; revision: number }
 export interface LearningState { progress: Progress; streak: Streak; revision: number }
@@ -12,6 +13,9 @@ export interface LearningState { progress: Progress; streak: Streak; revision: n
 export interface Repository {
   createAccount(email: string, passwordHash: string, displayName: string): Promise<Account | undefined>;
   findAccount(email: string): Promise<Account | undefined>;
+  findGoogleAccount(subject: string): Promise<Account | undefined>;
+  createGoogleAccount(subject: string, email: string, displayName: string): Promise<Account | undefined>;
+  linkGoogleAccount(userId: string, email: string, subject: string): Promise<boolean>;
   createSession(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
   findSession(tokenHash: string, now: Date): Promise<Account | undefined>;
   deleteSession(tokenHash: string): Promise<void>;

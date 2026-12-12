@@ -207,6 +207,14 @@ export function SettingsPage() {
           {account.logout ? <button type="button" className="btn btn-ghost" disabled={account.busy || busy || sync?.busy} onClick={() => { setAccountError(''); void account.logout!().catch((error: unknown) => setAccountError(requestMessage(error))); }}>{t('account.logout')}</button>
             : <button type="button" className="btn btn-primary" onClick={account.openLogin}>{t('account.login')}</button>}
         </div> : null}
+        {account.googleLinked || account.googleLink || account.googleMessage ? <div className="setting-row">
+          <div className="setting-text">
+            <b>{t('account.google')}</b>
+            {account.googleLinked ? <p>{t('account.googleConnected')}</p> : <p>{t('account.googleLinkHint')}</p>}
+            {account.googleMessage && account.googleMessage !== t('account.googleConnected') ? <p role="status">{account.googleMessage}</p> : null}
+          </div>
+          {account.googleLink ? <a className="btn btn-ghost" href={account.googleLink()}>{t('account.googleConnect')}</a> : null}
+        </div> : null}
         <form className="setting-row" onSubmit={saveName} noValidate>
           <div className="setting-text">
             <label htmlFor="settings-name"><b>{t('settings.name')}</b></label>

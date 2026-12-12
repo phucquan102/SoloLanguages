@@ -12,11 +12,12 @@
   "dependencies": {
     "@hono/node-server": "2.1.8",
     "@solo/api-contract": "0.1.0",
+    "@solo/content-schema": "0.1.0",
+    "@solo/core": "0.1.0",
+    "@solo/course-catalog": "0.1.0",
     "@solo/db": "0.1.0",
     "hono": "4.13.18",
-    "zod": "4.6.7",
-    "@solo/core": "0.1.0",
-    "@solo/content-schema": "0.1.0",
-    "@solo/course-catalog": "0.1.0"
+    "jose": "6.3.1",
+    "zod": "4.6.7"
   }
 }

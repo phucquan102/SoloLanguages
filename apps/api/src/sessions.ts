@@ -1,0 +1,43 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import type { Account } from '@solo/db';
+import type { ApiEnv, Services } from './types.ts';
+
+export const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
+export const cookieName = (production: boolean): string => production ? '__Host-solo-session' : 'solo-session';
+const maxAge = 30 * 24 * 60 * 60;
+
+export function publicAccount(account: Account) {
+  return { id: account.id, email: account.email, ...(account.googleSubject ? { googleLinked: true } : {}) };
+}
+
+export function sessionAccess({ env, repository, now }: Services) {
+  const production = env.NODE_ENV === 'production';
+  const name = cookieName(production);
+  const options = { path: '/', httpOnly: true, secure: production, sameSite: 'Lax' as const };
+  const hash = (context: Context<ApiEnv>) => {
+    const token = getCookie(context, name);
+    return token && /^[a-zA-Z0-9_-]{43}$/u.test(token) ? tokenHash(token) : undefined;
+  };
+
+  return {
+    hash,
+    async account(context: Context<ApiEnv>) {
+      const id = hash(context);
+      return id ? repository.findSession(id, now()) : undefined;
+    },
+    async start(context: Context<ApiEnv>, userId: string) {
+      const previous = hash(context);
+      if (previous) await repository.deleteSession(previous);
+      const token = randomBytes(32).toString('base64url');
+      await repository.createSession(userId, tokenHash(token), new Date(now().getTime() + maxAge * 1000));
+      setCookie(context, name, token, { ...options, maxAge });
+    },
+    async clear(context: Context<ApiEnv>) {
+      const id = hash(context);
+      if (id) await repository.deleteSession(id);
+      deleteCookie(context, name, options);
+    },
+  };
+}

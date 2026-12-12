@@ -1,3 +1,4 @@
+import { publicAccount } from '../sessions.ts';
 import { Hono } from 'hono';
 import { courseParams, errorDismissal, profileUpdate, progressReset, reviewSubmission, submission, vocabularyAddition, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
 import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, own, profileReducer, progressReducer, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
@@ -27,8 +28,8 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
   const conflict = () => new ApiError(409, 'revision_conflict', 'State changed on another device; reload before submitting again');
 
   app.get('/me', async (c) => {
-    const { id, email } = c.get('account');
-    return c.json({ user: { id, email }, profile: await repository.readProfile(id) });
+    const account = c.get('account');
+    return c.json({ user: publicAccount(account), profile: await repository.readProfile(account.id) });
   });
   app.patch('/me/profile', async (c) => {
     const input = await body(c, profileUpdate);

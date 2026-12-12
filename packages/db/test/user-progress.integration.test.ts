@@ -27,6 +27,27 @@ describe.skipIf(!url)('PostgreSQL account and learning persistence', () => {
     expect(await repository.createAccount(email, 'another', 'Duplicate')).toBeUndefined();
     expect((await repository.findAccount(email))?.id).toBe(userId);
   });
+  it('keeps Google identities unique and links to an existing account without replacing its password', async () => {
+    const subject = randomUUID();
+    const otherEmail = `google-${randomUUID()}@example.com`;
+    const raced = await Promise.all([
+      repository.createGoogleAccount(subject, otherEmail, 'Google Learner'),
+      repository.createGoogleAccount(subject, otherEmail, 'Google Learner'),
+    ]);
+    expect(raced.filter(Boolean)).toHaveLength(1);
+    const google = (await repository.findGoogleAccount(subject))!;
+    try {
+      expect(google).toMatchObject({ email: otherEmail, passwordHash: null });
+      expect(await repository.linkGoogleAccount(userId, email, subject)).toBe(false);
+      expect(await repository.createGoogleAccount(randomUUID(), email, 'Duplicate')).toBeUndefined();
+      const linkedSubject = randomUUID();
+      expect(await repository.linkGoogleAccount(userId, email, linkedSubject)).toBe(true);
+      expect(await repository.findGoogleAccount(linkedSubject)).toMatchObject({ id: userId, passwordHash: 'test-hash' });
+      expect(await repository.linkGoogleAccount(userId, email, randomUUID())).toBe(false);
+    } finally {
+      await db.delete(users).where(eq(users.id, google.id));
+    }
+  });
   it('persists and revokes hashed sessions and rejects expired sessions', async () => {
     const tokenHash = randomUUID();
     await repository.createSession(userId, tokenHash, new Date('2030-01-01'));

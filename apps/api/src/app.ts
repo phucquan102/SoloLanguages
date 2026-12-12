@@ -51,7 +51,8 @@ export function createApp(deps: AppDeps) {
     days: course.index.days, lessonCount: course.index.lessons.size,
   })) }));
   app.use('/v1/auth/*', async (c, next) => {
-    if (c.req.method === 'POST' && c.req.path !== '/v1/auth/logout') {
+    const oauthCallback = c.req.method === 'GET' && c.req.path === '/v1/auth/google/callback';
+    if (oauthCallback || (c.req.method === 'POST' && c.req.path !== '/v1/auth/logout')) {
       const retry = await repository.consumeAuthAttempt(tokenHash(`peer:${deps.clientAddress?.(c) ?? 'unknown'}`), now());
       if (retry) { c.header('Retry-After', String(retry)); throw new ApiError(429, 'rate_limited', 'Too many attempts; try again later'); }
     }
