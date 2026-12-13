@@ -1,19 +1,31 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useCatalog } from '../catalog.tsx';
 import { ReadingSupport } from '../components/ReadingSupport.tsx';
 import { AppShell } from '../components/AppShell.tsx';
 import { Notice } from '../components/Notice.tsx';
 import { PlainShell } from '../components/PlainShell.tsx';
 import { t } from '../i18n/t.ts';
-import { Link, paths } from '../router.tsx';
+import { Link, courseContentFor, paths } from '../router.tsx';
 import type { Route } from '../router.tsx';
 import { CourseProvider, useCourse, useProfile } from '../state.tsx';
-import { QuestPage } from './QuestPage.tsx';
-import { SectionPage } from './SectionPages.tsx';
-import { TestPage } from './TestPage.tsx';
-import { TodayPage } from './TodayPage.tsx';
 
 type CourseRoute = Extract<Route, { language: string }>;
+
+const screens = {
+  today: () => import('./TodayPage.tsx'),
+  section: () => import('./SectionPages.tsx'),
+  quest: () => import('./QuestPage.tsx'),
+  test: () => import('./TestPage.tsx'),
+};
+const TodayPage = lazy(() => screens.today().then((mod) => ({ default: mod.TodayPage })));
+const SectionPage = lazy(() => screens.section().then((mod) => ({ default: mod.SectionPage })));
+const QuestPage = lazy(() => screens.quest().then((mod) => ({ default: mod.QuestPage })));
+const TestPage = lazy(() => screens.test().then((mod) => ({ default: mod.TestPage })));
+
+export function preloadCourseRoute(route: CourseRoute): Promise<unknown> {
+  return route.name === 'section' ? screens.section().then((mod) => mod.preloadSection(route.section)) : screens[route.name]();
+}
+
 
 function StorageNotices() {
   const { storage, sync } = useCourse();
@@ -46,15 +58,22 @@ export function CourseShell({ route }: { readonly route: CourseRoute }) {
   if (state.status === 'error') return <PlainShell><Notice tone="error">{state.message}</Notice></PlainShell>;
   const entry = state.catalog.entries.find((item) => item.language === route.language && item.course === route.course);
   if (!entry) return <PlainShell><Notice tone="warn">{t('common.notFound')}</Notice><Link className="btn btn-ghost" to={paths.picker()}>{t('common.home')}</Link></PlainShell>;
+  const content = courseContentFor(route);
+  const pendingDetails = entry.outlineQuestionIds && (content === 'full'
+    || (typeof content === 'object' && (entry.detail?.kind !== content.kind || entry.detail.id !== content.id)));
   return (
     <CourseProvider key={`${entry.language}/${entry.course}`} entry={entry}>
       <RememberCourse language={entry.language} course={entry.course} />
       <ReadingSupport.Provider value={entry.readingAid}><AppShell entry={entry} route={route}>
         <StorageNotices />
-        {route.name === 'today' ? <TodayPage dayId={route.dayId} /> : null}
-        {route.name === 'section' ? <SectionPage section={route.section} /> : null}
-        {route.name === 'quest' ? <QuestPage key={route.questId} questId={route.questId} /> : null}
-        {route.name === 'test' ? <TestPage key={route.testId} testId={route.testId} /> : null}
+        <Suspense fallback={<p className="muted" role="status">{t('common.loading')}</p>}>
+          {pendingDetails ? <p className="muted" role="status">{t('common.loading')}</p> : <>
+            {route.name === 'today' ? <TodayPage dayId={route.dayId} /> : null}
+            {route.name === 'section' ? <SectionPage section={route.section} /> : null}
+            {route.name === 'quest' ? <QuestPage key={route.questId} questId={route.questId} /> : null}
+            {route.name === 'test' ? <TestPage key={route.testId} testId={route.testId} /> : null}
+          </>}
+        </Suspense>
       </AppShell></ReadingSupport.Provider>
     </CourseProvider>
   );

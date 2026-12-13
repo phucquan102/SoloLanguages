@@ -1,4 +1,4 @@
-import type { AuthResponse, LearningResponse, LessonResponse, ProfileUpdate, ReviewResponse, Submission, TestResponse } from '@solo/api-contract';
+import type { AuthResponse, LearningSnapshot, LessonResponse, ProfileUpdate, ReviewResponse, Submission, TestResponse } from '@solo/api-contract';
 import type { Profile, ProgressScope } from '@solo/core';
 
 export class RequestError extends Error {
@@ -10,6 +10,7 @@ export type Answers = Submission['answers'];
 export type ProfileSnapshot = { data: Profile; revision: number };
 const segment = encodeURIComponent;
 const coursePath = (scope: ProgressScope) => `/v1/courses/${segment(scope.language)}/${segment(scope.course)}`;
+const snapshotPath = (scope: ProgressScope, action: string) => `${coursePath(scope)}/${action}?view=compact`;
 
 export class ApiClient {
   readonly base: string;
@@ -47,25 +48,25 @@ export class ApiClient {
   register(email: string, password: string, displayName: string) { return this.request<AuthResponse>('/v1/auth/register', 'POST', { email, password, displayName }); }
   logout() { return this.request<void>('/v1/auth/logout', 'POST'); }
   profile(input: ProfileUpdate) { return this.request<ProfileSnapshot>('/v1/me/profile', 'PATCH', input); }
-  progress(scope: ProgressScope, signal?: AbortSignal) { return this.request<LearningResponse>(`${coursePath(scope)}/progress`, 'GET', undefined, signal); }
-  placement(scope:ProgressScope,revision:number,testId:string,answers:Answers,usedTranscript:boolean){return this.request<LearningResponse>(`${coursePath(scope)}/placement`,'POST',{revision,testId,answers,usedTranscript});}
-  startingPoint(scope:ProgressScope,revision:number,dayId:string,source:'manual'|'assessment'){return this.request<LearningResponse>(`${coursePath(scope)}/starting-point`,'PATCH',{revision,dayId,source});}
+  progress(scope: ProgressScope, signal?: AbortSignal) { return this.request<LearningSnapshot>(snapshotPath(scope, 'progress'), 'GET', undefined, signal); }
+  placement(scope:ProgressScope,revision:number,testId:string,answers:Answers,usedTranscript:boolean){return this.request<LearningSnapshot>(snapshotPath(scope, 'placement'),'POST',{revision,testId,answers,usedTranscript});}
+  startingPoint(scope:ProgressScope,revision:number,dayId:string,source:'manual'|'assessment'){return this.request<LearningSnapshot>(snapshotPath(scope, 'starting-point'),'PATCH',{revision,dayId,source});}
   lesson(scope: ProgressScope, questId: string, lessonId: string, revision: number, answers: Answers) {
-    return this.request<LessonResponse>(`${coursePath(scope)}/quests/${segment(questId)}/lessons/${segment(lessonId)}/submit`, 'POST', { revision, answers });
+    return this.request<LessonResponse<LearningSnapshot>>(snapshotPath(scope, `quests/${segment(questId)}/lessons/${segment(lessonId)}/submit`), 'POST', { revision, answers });
   }
   test(scope: ProgressScope, testId: string, revision: number, answers: Answers) {
-    return this.request<TestResponse>(`${coursePath(scope)}/tests/${segment(testId)}/submit`, 'POST', { revision, answers });
+    return this.request<TestResponse<LearningSnapshot>>(snapshotPath(scope, `tests/${segment(testId)}/submit`), 'POST', { revision, answers });
   }
   review(scope: ProgressScope, revision: number, vocabId: string, input: string) {
-    return this.request<ReviewResponse>(`${coursePath(scope)}/reviews`, 'POST', { revision, vocabId, input });
+    return this.request<ReviewResponse<LearningSnapshot>>(snapshotPath(scope, 'reviews'), 'POST', { revision, vocabId, input });
   }
   vocabulary(scope: ProgressScope, revision: number, vocabId: string, state: 'reviewing' | 'paused') {
-    return this.request<LearningResponse>(`${coursePath(scope)}/vocabulary`, 'PATCH', { revision, vocabId, state });
+    return this.request<LearningSnapshot>(snapshotPath(scope, 'vocabulary'), 'PATCH', { revision, vocabId, state });
   }
   addVocabulary(scope: ProgressScope, revision: number, vocabId: string) {
-    return this.request<LearningResponse>(`${coursePath(scope)}/vocabulary`, 'POST', { revision, vocabId });
+    return this.request<LearningSnapshot>(snapshotPath(scope, 'vocabulary'), 'POST', { revision, vocabId });
   }
-  dismiss(scope: ProgressScope, revision: number, key: string) { return this.request<LearningResponse>(`${coursePath(scope)}/errors`, 'PATCH', { revision, key }); }
-  reset(scope: ProgressScope, revision: number) { return this.request<LearningResponse>(`${coursePath(scope)}/reset`, 'POST', { revision }); }
-  writing(scope: ProgressScope, revision: number, vocabId: string) { return this.request<LearningResponse>(`${coursePath(scope)}/writing`, 'POST', { revision, vocabId }); }
+  dismiss(scope: ProgressScope, revision: number, key: string) { return this.request<LearningSnapshot>(snapshotPath(scope, 'errors'), 'PATCH', { revision, key }); }
+  reset(scope: ProgressScope, revision: number) { return this.request<LearningSnapshot>(snapshotPath(scope, 'reset'), 'POST', { revision }); }
+  writing(scope: ProgressScope, revision: number, vocabId: string) { return this.request<LearningSnapshot>(snapshotPath(scope, 'writing'), 'POST', { revision, vocabId }); }
 }

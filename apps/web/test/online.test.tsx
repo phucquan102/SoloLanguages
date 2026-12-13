@@ -32,13 +32,14 @@ async function setup({ asAdmin = false } = {}) {
   let loseResponse = false;
   const bodies: { path: string; data: unknown }[] = [];
   const fetcher: typeof fetch = async (input, init) => {
-    const path = String(input).replace(/^\/api/u, '');
+    const url = new URL(String(input).replace(/^\/api/u, ''), 'http://api.test');
+    const path = url.pathname;
     const headers = new Headers(init?.headers);
     headers.set('Origin', 'http://127.0.0.1:5173');
     if (cookie) headers.set('Cookie', cookie);
     if (path.endsWith('/submit') && hold) await new Promise<void>((resolve) => { release = resolve; });
     if (init?.body) bodies.push({ path, data: JSON.parse(String(init.body)) });
-    const response = await backend.request(`http://api.test${path}`, { ...init, headers });
+    const response = await backend.request(url, { ...init, headers });
     if (response.headers.get('set-cookie')) cookie = response.headers.get('set-cookie')!.split(';')[0]!;
     if (path.endsWith('/submit') && loseResponse) { loseResponse = false; throw new TypeError('lost response after server commit'); }
     return response;

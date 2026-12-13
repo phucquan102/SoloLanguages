@@ -53,7 +53,7 @@ function Hero({ entry, state }: { readonly entry: CatalogEntry; readonly state: 
         <h2>{course.complete ? <>{t('dash.heroDone1')}<br />{t('dash.heroDone2')}</> : fresh ? <>{t('dash.hero1')}<br />{t('dash.hero2')}</> : <>{t('dash.heroKeep1')}<br />{t('dash.heroKeep2')}</>}</h2>
         <p>{fresh ? <>{t('dash.heroBody1')}<br />{t('dash.heroBody2')}</> : t('dash.heroBodyKeep')}</p>
         <div className="hero-actions">
-          <Link className="primary" to={ctaTo}>{ctaLabel ?? t('dash.viewRoadmap')} <span aria-hidden="true">→</span></Link>
+          <Link className="primary" to={ctaTo} prefetch>{ctaLabel ?? t('dash.viewRoadmap')} <span aria-hidden="true">→</span></Link>
           <span className="hero-time"><span aria-hidden="true">◷ </span>{t('dash.heroMeta', { minutes, n: state.mainQuests.length })}</span>
         </div>
       </div>
@@ -191,7 +191,7 @@ function ReviewCard() {
   const known = (id: string): boolean => byId.has(id);
   const learned = learnedWords(progress, known).length;
   const due = dueCount(progress, today, known);
-  const wrong = new Set(collectErrors(progress, (item) => (item.kind === 'question' ? entry.index.questions.has(item.ref) : known(item.ref))).map((item) => `${item.kind}:${item.ref}`));
+  const wrong = new Set(collectErrors(progress, (item) => (item.kind === 'question' ? (entry.outlineQuestionIds ?? entry.index.questions).has(item.ref) : known(item.ref))).map((item) => `${item.kind}:${item.ref}`));
   return (
     <section className="card" aria-labelledby="review-title">
       <div className="card-head"><h2 id="review-title">{t('nav.review')}</h2><span className="muted-icon" aria-hidden="true">↻</span></div>

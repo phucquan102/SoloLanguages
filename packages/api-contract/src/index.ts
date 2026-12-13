@@ -47,7 +47,8 @@ export type Submission = z.infer<typeof submission>;
 export type ProfileUpdate = z.infer<typeof profileUpdate>;
 
 export interface AuthResponse { user: { id: string; email: string; googleLinked?: true; isAdmin?: true }; profile: { data: Profile; revision: number } }
-export interface LearningResponse { progress: Progress; streak: Streak; revision: number; today: string; schedule: CourseState; stats: CourseStats }
-export interface LessonResponse extends LearningResponse { completed: boolean; answers: readonly (GradeOutcome & { questionId: string })[] }
-export interface TestResponse extends LearningResponse { score: TestScore; answers: readonly (GradeOutcome & { questionId: string })[] }
-export interface ReviewResponse extends LearningResponse { answer: GradeOutcome }
+export interface LearningSnapshot { progress: Progress; streak: Streak; revision: number; today: string }
+export interface LearningResponse extends LearningSnapshot { schedule: CourseState; stats: CourseStats }
+export type LessonResponse<State extends LearningSnapshot = LearningResponse> = State & { completed: boolean; answers: readonly (GradeOutcome & { questionId: string })[] };
+export type TestResponse<State extends LearningSnapshot = LearningResponse> = State & { score: TestScore; answers: readonly (GradeOutcome & { questionId: string })[] };
+export type ReviewResponse<State extends LearningSnapshot = LearningResponse> = State & { answer: GradeOutcome };

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync, brotliDecompressSync, gzipSync, gunzipSync } from 'node:zlib';
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
@@ -33,7 +34,10 @@ describe('same-origin web and API', () => {
     await mkdir(join(dist, 'audio', '1234567890abcdef'));
     await Promise.all([
       writeFile(join(dist, 'index.html'), shell),
+      writeFile(join(dist, 'index.html.br'), brotliCompressSync(shell)),
+      writeFile(join(dist, 'index.html.gz'), gzipSync(shell)),
       writeFile(join(dist, 'assets', 'index-A1b2_c-3.js'), 'export {};'),
+      writeFile(join(dist, 'assets', 'index-A1b2_c-3.js.br'), brotliCompressSync('export {};')),
       writeFile(join(dist, 'assets', 'index-G6c3-d9_.css'), 'body { color: black; }'),
       writeFile(join(dist, 'assets', 'example-C1a2_p-3.m4a'), 'sound'),
       writeFile(join(dist, 'audio', 'ko', 'example.m4a'), 'sound'),
@@ -43,6 +47,7 @@ describe('same-origin web and API', () => {
       writeFile(join(fixture, 'outside.txt'), 'outside dist'),
     ]);
     await symlink(join(fixture, 'outside.txt'), join(dist, 'assets', 'outside.txt'));
+    await symlink(join(fixture, 'outside.txt'), join(dist, 'assets', 'index-G6c3-d9_.css.br'));
     app = createWebApp(createApi(), dist);
   });
 
@@ -95,6 +100,54 @@ describe('same-origin web and API', () => {
     expect(versioned.status).toBe(206);
     expect(versioned.headers.get('cache-control')).toContain('immutable');
     expect(await versioned.text()).toBe('oun');
+    const tag = versioned.headers.get('etag')!;
+    const sameAudio = await app.request('/audio/1234567890abcdef/1234567890abcdef.m4a', { headers: { Range: 'bytes=1-3', 'If-Range': tag } });
+    expect(sameAudio.status).toBe(206);
+    expect(await sameAudio.text()).toBe('oun');
+    const changedAudio = await app.request('/audio/1234567890abcdef/1234567890abcdef.m4a', { headers: { Range: 'bytes=1-3', 'If-Range': '"older"' } });
+    expect(changedAudio.status).toBe(200);
+    expect(await changedAudio.text()).toBe('sound');
+  });
+
+  it('negotiates lossless encodings and revalidates the matching shell version', async () => {
+    const br = await app.request('/', { headers: { 'Accept-Encoding': 'gzip, br' } });
+    expect(br.headers.get('content-encoding')).toBe('br');
+    expect(br.headers.get('vary')).toBe('Accept-Encoding');
+    expect(br.headers.get('cdn-cache-control')).toBe('no-store');
+    expect(brotliDecompressSync(Buffer.from(await br.arrayBuffer())).toString()).toBe(shell);
+    const tag = br.headers.get('etag')!;
+    const unchanged = await app.request('/learn/ko/topik', { headers: { 'Accept-Encoding': 'br', 'If-None-Match': `"other", ${tag}` } });
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.headers.get('etag')).toBe(tag);
+    expect(unchanged.headers.get('vary')).toBe('Accept-Encoding');
+    expect(unchanged.body).toBeNull();
+
+    const gzip = await app.request('/', { headers: { 'Accept-Encoding': 'br;q=0.2, gzip;q=0.8', 'If-None-Match': tag } });
+    expect(gzip.status).toBe(200);
+    expect(gzip.headers.get('content-encoding')).toBe('gzip');
+    expect(gunzipSync(Buffer.from(await gzip.arrayBuffer())).toString()).toBe(shell);
+    const plain = await app.request('/', { headers: { 'Accept-Encoding': 'br;q=0, gzip;q=0' } });
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    expect(plain.headers.get('vary')).toBe('Accept-Encoding');
+    expect(await plain.text()).toBe(shell);
+    const impossible = await app.request('/', { headers: { 'Accept-Encoding': 'identity;q=0, br;q=0, gzip;q=0' } });
+    expect(impossible.status).toBe(406);
+    const scriptHead = await app.request('/assets/index-A1b2_c-3.js', { method: 'HEAD', headers: { 'Accept-Encoding': 'br' } });
+    expect(scriptHead.headers.get('content-type')).toMatch(/javascript/u);
+    expect(scriptHead.headers.get('content-encoding')).toBe('br');
+    expect(scriptHead.body).toBeNull();
+    const css = await app.request('/assets/index-G6c3-d9_.css', { headers: { 'Accept-Encoding': 'br' } });
+    expect(css.headers.get('content-encoding')).toBeNull();
+    expect(await css.text()).toBe('body { color: black; }');
+    expect((await app.request('/assets/index-A1b2_c-3.js.br')).status).toBe(404);
+
+    const newer = join(fixture, 'new-dist');
+    await mkdir(newer);
+    await writeFile(join(newer, 'index.html'), shell + '<!-- next deploy -->');
+    const updated = await createWebApp(createApi(), newer).request('/', { headers: { 'If-None-Match': plain.headers.get('etag')! } });
+    expect(updated.status).toBe(200);
+    expect(updated.headers.get('etag')).not.toBe(plain.headers.get('etag'));
+    expect(await updated.text()).toContain('next deploy');
   });
 
   it('returns 404 for missing assets, unrecognized routes and nonpublic files', async () => {
@@ -171,7 +224,20 @@ describe('same-origin web and API', () => {
       const headers = { Cookie: cookie.split(';')[0]! };
       const me = await fetch(`${base}/api/v1/me`, { headers });
       expect(me.status).toBe(200);
+      expect(me.headers.get('cache-control')).toBe('no-store');
+      expect(me.headers.get('etag')).toBeNull();
       expect(await me.json()).toMatchObject({ user: { email: registration.email } });
+      const second = await fetch(`${base}/api/v1/auth/register`, {
+        method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...registration, email: 'another@example.com', displayName: 'An' }),
+      });
+      expect(second.status).toBe(201);
+      const otherCookie = second.headers.get('set-cookie')!.split(';')[0]!;
+      const other = await fetch(`${base}/api/v1/me`, { headers: { Cookie: otherCookie, 'If-None-Match': '*', 'Accept-Encoding': 'br' } });
+      expect(other.status).toBe(200);
+      expect(other.headers.get('cache-control')).toBe('no-store');
+      expect(other.headers.get('etag')).toBeNull();
+      expect(await other.json()).toMatchObject({ user: { email: 'another@example.com' } });
       const missing = await fetch(`${base}/api/v1/missing`, { headers });
       expect(missing.status).toBe(404);
       expect(await missing.json()).toMatchObject({ error: { code: 'not_found' } });

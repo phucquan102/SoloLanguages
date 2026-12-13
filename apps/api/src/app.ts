@@ -38,9 +38,13 @@ export function createApp(deps: AppDeps) {
     console.log(JSON.stringify({ requestId: c.get('requestId'), method: c.req.method, status: c.res.status, durationMs: Math.round(performance.now() - start) }));
   });
   app.use(secureHeaders());
+  app.use(async (c, next) => {
+    // Every API response is origin-only, including session failures and CORS preflights.
+    c.header('Cache-Control', 'no-store');
+    await next();
+  });
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true, allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'], allowHeaders: ['Content-Type'], exposeHeaders: ['X-Request-Id', 'Retry-After'] }));
   app.use('/v1/*', async (c, next) => {
-    c.header('Cache-Control', 'no-store');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.req.header('Origin') !== env.CORS_ORIGIN) {
       throw new ApiError(403, 'origin_forbidden', 'Request origin is not allowed');
     }

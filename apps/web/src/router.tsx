@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from 'react';
 
 const EVENT = 'solo:navigate';
@@ -30,16 +30,28 @@ export function useNavigate(): typeof navigate {
 interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   readonly to: string;
   readonly children: ReactNode;
+  readonly prefetch?: boolean;
 }
 
-export function Link({ to, children, onClick, ...rest }: LinkProps) {
+export const RoutePrefetch = createContext<((to: string) => void) | undefined>(undefined);
+
+export function Link({ to, children, onClick, onFocus, onPointerEnter, prefetch, ...rest }: LinkProps) {
+  const preload = useContext(RoutePrefetch);
   const handle = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     navigate(to);
   };
-  return <a href={to} onClick={handle} {...rest}>{children}</a>;
+  return <a href={to} onClick={handle}
+    onFocus={(event) => {
+      onFocus?.(event);
+      if (prefetch && event.currentTarget.matches(':focus-visible')) preload?.(to);
+    }}
+    onPointerEnter={(event) => {
+      onPointerEnter?.(event);
+      if (prefetch && event.pointerType === 'mouse') preload?.(to);
+    }} {...rest}>{children}</a>;
 }
 
 export const SECTIONS = ['placement', 'roadmap', 'skills', 'vocabulary', 'review', 'listening', 'errors', 'tests', 'progress', 'settings'] as const;
@@ -55,6 +67,19 @@ export type Route =
   | { readonly name: 'quest'; readonly language: string; readonly course: string; readonly questId: string }
   | { readonly name: 'test'; readonly language: string; readonly course: string; readonly testId: string }
   | { readonly name: 'not-found' };
+
+export interface CourseDetail {
+  readonly kind: 'quest' | 'test';
+  readonly id: string;
+}
+export type CourseContent = 'outline' | 'full' | CourseDetail;
+
+export function courseContentFor(route: Route): CourseContent {
+  if (route.name === 'quest') return { kind: 'quest', id: route.questId };
+  if (route.name === 'test') return { kind: 'test', id: route.testId };
+  if (route.name === 'section' && route.section === 'errors') return 'full';
+  return 'outline';
+}
 
 const decode = (segment: string): string | undefined => {
   try {

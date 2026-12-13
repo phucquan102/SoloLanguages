@@ -140,6 +140,25 @@ describe('server-owned learning state', () => {
     expect((await request(`${base}/tests/test1/submit`, 'POST', { revision: 0, answers: input('a-test1') })).status).toBe(403);
     expect((await complete('three', 0)).status).toBe(403);
   });
+  it('keeps compact progress private and returns the same authoritative lesson result', async () => {
+    const submit = `${base}/quests/quest-one/lessons/one/submit?view=compact`;
+    const written = await request(submit, 'POST', { revision: 0, answers: input('q-one') });
+    expect(written.headers.get('cache-control')).toBe('no-store');
+    const compact = await written.json() as LessonResponse;
+    const { schedule, stats, ...snapshot } = await (await request(`${base}/progress`)).json() as LearningResponse;
+    expect(schedule.days[0]!.mainQuests[0]!.status).toBe('done');
+    expect(stats.earnedXp).toBe(10);
+    expect(compact).toEqual({ ...snapshot, completed: true, answers: [expect.objectContaining({ questionId: 'q-one', correct: true })] });
+    expect(await (await request(`${base}/progress?view=compact`)).json()).toEqual(snapshot);
+    expect((await request(submit, 'POST', { revision: 0, answers: input('q-one') })).status).toBe(409);
+
+    const other = await repository.createAccount('another@example.com', 'test-hash', 'An');
+    const otherToken = 'd'.repeat(43);
+    await repository.createSession(other!.id, tokenHash(otherToken), new Date(now.getTime() + 60_000));
+    const otherProgress = await request(`${base}/progress?view=compact`, 'GET', undefined, { cookie: `solo-session=${otherToken}` });
+    expect(otherProgress.headers.get('cache-control')).toBe('no-store');
+    expect(await otherProgress.json()).toMatchObject({ revision: 0, progress: { xp: 0 } });
+  });
   it('rejects forged XP, missing/duplicate/unknown answers and wrong revisions', async () => {
     const path = `${base}/quests/quest-one/lessons/one/submit`;
     for (const answers of [[], [...input('q-one'), ...input('q-one')], input('q-other')]) {

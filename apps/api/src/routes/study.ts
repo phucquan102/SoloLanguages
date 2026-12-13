@@ -1,5 +1,6 @@
 import { publicAccount } from '../sessions.ts';
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { courseParams, errorDismissal, profileUpdate, progressReset, reviewSubmission, submission, vocabularyAddition, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
 import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, own, profileReducer, progressReducer, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
 import type { StudyCourse } from '@solo/course-catalog';
@@ -21,9 +22,13 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
     return course;
   };
   const currentDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: env.STUDY_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now());
-  const describeState = (course: StudyCourse, state: LearningState) => {
+  const describeState = (c: Context<ApiEnv>, course: StudyCourse, state: LearningState) => {
+    const snapshot = { ...state, today: currentDate() };
+    // Older clients keep the expanded representation. The web app rebuilds it from
+    // its versioned course index, while every mutation still uses the server index.
+    if (c.req.query('view') === 'compact') return snapshot;
     const schedule = computeCourseState(course.index, state.progress);
-    return { ...state, today: currentDate(), schedule, stats: computeCourseStats(course.index, state.progress, schedule) };
+    return { ...snapshot, schedule, stats: computeCourseStats(course.index, state.progress, schedule) };
   };
   const conflict = () => new ApiError(409, 'revision_conflict', 'State changed on another device; reload before submitting again');
 
@@ -58,7 +63,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
 
   app.get('/courses/:language/:course/progress', async (c) => {
     const course = courseOf(c.req.param());
-    return c.json(describeState(course, await repository.readLearning(c.get('account').id, course)));
+    return c.json(describeState(c, course, await repository.readLearning(c.get('account').id, course)));
   });
   app.post('/courses/:language/:course/placement',async c=>{
     const course=courseOf(c.req.param()),input=await body(c,placementSubmission);
@@ -69,7 +74,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
     if(!result.complete)throw new ApiError(422,'incomplete_placement','Complete the placement screen first');
     const saved={testId:result.testId,recommendedDayId:result.recommendedDayId,bands:result.bands,usedTranscript:input.usedTranscript??false};
     const state=await repository.updateLearning(c.get('account').id,course,input.revision,previous=>({...previous,progress:progressReducer(previous.progress,{type:'placement-evaluated',result:saved,at:currentDate()})}));
-    if(!state)throw conflict();return c.json(describeState(course,state));
+    if(!state)throw conflict();return c.json(describeState(c,course,state));
   });
   app.patch('/courses/:language/:course/starting-point',async c=>{
     const course=courseOf(c.req.param()),input=await body(c,startingPointUpdate);
@@ -78,7 +83,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       if(input.source==='assessment'&&previous.progress.placement?.recommendedDayId!==input.dayId)throw new ApiError(422,'invalid_starting_point','Choose a saved recommendation or select manually');
       return {...previous,progress:progressReducer(previous.progress,{type:'starting-point-set',dayId:input.dayId,source:input.source,at:currentDate()})};
     });
-    if(!state)throw conflict();return c.json(describeState(course,state));
+    if(!state)throw conflict();return c.json(describeState(c,course,state));
   });
   app.get('/courses/:language/:course/quests/:questId', async (c) => {
     const course = courseOf(c.req.param());
@@ -115,7 +120,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       return result.state;
     });
     if (!state) throw conflict();
-    return c.json({ answers: result!.answers, completed: result!.completed, ...describeState(course, state) });
+    return c.json({ answers: result!.answers, completed: result!.completed, ...describeState(c, course, state) });
   });
   app.post('/courses/:language/:course/tests/:testId/submit', async (c) => {
     const course = courseOf(c.req.param());
@@ -126,7 +131,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       return result.state;
     });
     if (!state) throw conflict();
-    return c.json({ answers: result!.answers, score: result!.score, ...describeState(course, state) });
+    return c.json({ answers: result!.answers, score: result!.score, ...describeState(c, course, state) });
   });
   app.post('/courses/:language/:course/vocabulary', async (c) => {
     const course = courseOf(c.req.param());
@@ -140,7 +145,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       progress: progressReducer(previous.progress, { type: 'vocab-added', vocabId: word.id, at: currentDate() }),
     }));
     if (!state) throw conflict();
-    return c.json(describeState(course, state));
+    return c.json(describeState(c, course, state));
   });
   app.patch('/courses/:language/:course/vocabulary', async (c) => {
     const course = courseOf(c.req.param());
@@ -150,7 +155,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       return { ...previous, progress: progressReducer(previous.progress, { type: 'vocab-state', vocabId: input.vocabId, state: input.state }) };
     });
     if (!state) throw conflict();
-    return c.json(describeState(course, state));
+    return c.json(describeState(c, course, state));
   });
   app.post('/courses/:language/:course/reviews', async (c) => {
     const course = courseOf(c.req.param());
@@ -161,7 +166,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       return result.state;
     });
     if (!state) throw conflict();
-    return c.json({ answer: result!.answer, ...describeState(course, state) });
+    return c.json({ answer: result!.answer, ...describeState(c, course, state) });
   });
   app.post('/courses/:language/:course/writing', async (c) => {
     const course = courseOf(c.req.param());
@@ -171,7 +176,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       return { ...previous, progress: progressReducer(previous.progress, { type: 'writing-practised', vocabId: input.vocabId, at: currentDate() }) };
     });
     if (!state) throw conflict();
-    return c.json(describeState(course, state));
+    return c.json(describeState(c, course, state));
   });
   app.patch('/courses/:language/:course/errors', async (c) => {
     const course = courseOf(c.req.param());
@@ -180,7 +185,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       progress: progressReducer(previous.progress, { type: 'error-dismiss', key: input.key }),
     }));
     if (!state) throw conflict();
-    return c.json(describeState(course, state));
+    return c.json(describeState(c, course, state));
   });
   app.post('/courses/:language/:course/reset', async (c) => {
     const course = courseOf(c.req.param());
@@ -189,7 +194,7 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       progress: progressReducer(previous.progress, { type: 'reset' }),
     }));
     if (!state) throw conflict();
-    return c.json(describeState(course, state));
+    return c.json(describeState(c, course, state));
   });
   return app;
 }

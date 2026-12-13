@@ -1,19 +1,32 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { CatalogProvider, loadAppCatalog, useCatalog } from './catalog.tsx';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { CatalogProvider, loadAppCatalog, preloadVocabulary, useCatalog } from './catalog.tsx';
 import type { Catalog } from './catalog.tsx';
 import { PlainShell } from './components/PlainShell.tsx';
 import { t } from './i18n/t.ts';
 import { CoursePicker } from './pages/CoursePicker.tsx';
 import { CourseLoadBoundary } from './components/CourseLoadBoundary.tsx';
 import { Onboarding } from './pages/Onboarding.tsx';
-import { Link, navigate, parseRoute, paths, usePath } from './router.tsx';
+import { Link, navigate, courseContentFor, parseRoute, paths, RoutePrefetch, usePath } from './router.tsx';
 import type { Route } from './router.tsx';
 import { AppStateProvider, defaultServices, useProfile } from './state.tsx';
 import type { Services } from './state.tsx';
 import { AccountGate } from './account/AccountGate.tsx';
 
 const AdminPage = lazy(() => import('./admin/AdminPage.tsx'));
-const CourseShell = lazy(() => import('./pages/CourseShell.tsx').then((module) => ({ default: module.CourseShell })));
+const importCourse = () => import('./pages/CourseShell.tsx');
+const CourseShell = lazy(() => importCourse().then((module) => ({ default: module.CourseShell })));
+
+function preloadCourse(route: Extract<Route, { language: string }>) {
+  void loadAppCatalog(route.language, courseContentFor(route)).catch(() => {});
+  void importCourse().then((course) => course.preloadCourseRoute(route)).catch(() => {});
+}
+
+function prefetchLesson(to: string) {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (connection?.saveData || connection?.effectiveType?.endsWith('2g')) return;
+  const route = parseRoute(to);
+  if (route.name === 'quest' || route.name === 'test') preloadCourse(route);
+}
 
 export interface AppProps {
   /** Defaults to the first-party modules discovered through the language registry. */
@@ -52,19 +65,40 @@ function Routes({ route }: { readonly route: Exclude<Route, { readonly name: 'ad
   }
 }
 
-function SessionApp({ load = loadAppCatalog, services }: AppProps) {
+function StudyRoutes({ route, load }: { readonly route: Exclude<Route, { readonly name: 'admin' }>; readonly load?: AppProps['load'] }) {
+  const { profile } = useProfile();
+  const language = profile.onboarded ? ('language' in route ? route.language : route.name === 'home' ? profile.course?.language : undefined) : undefined;
+  const mode = useMemo(() => profile.onboarded ? courseContentFor(route) : 'outline', [profile.onboarded, route]);
+  const fetchCatalog = useMemo(() => load ?? (() => loadAppCatalog(language, mode)), [load, language, mode]);
+  return <RoutePrefetch.Provider value={load ? undefined : prefetchLesson}>
+    <CatalogProvider load={fetchCatalog} language={language}><Routes route={route} /></CatalogProvider>
+  </RoutePrefetch.Provider>;
+}
+
+function SessionApp({ load, services }: AppProps) {
   const [resolved] = useState<Services>(() => services ?? defaultServices());
-  const route = parseRoute(usePath());
+  const path = usePath();
+  const route = useMemo(() => parseRoute(path), [path]);
   return (
     <AppStateProvider services={resolved}>
       {route.name === 'admin'
         ? <CourseLoadBoundary><Suspense fallback={<PlainShell><p className="muted" role="status">{t('common.loading')}</p></PlainShell>}><AdminPage /></Suspense></CourseLoadBoundary>
-        : <CatalogProvider load={load}><Routes route={route} /></CatalogProvider>}
+        : <StudyRoutes route={route} load={load} />}
     </AppStateProvider>
   );
 }
 
 export function App(props: AppProps) {
+  useEffect(() => {
+    if (props.load || props.services) return;
+    const route = parseRoute(window.location.pathname);
+    if (!('language' in route)) return;
+    // A direct reload can download public, cacheable course data while the API checks the account.
+    preloadCourse(route);
+    if (route.name === 'section' && ['vocabulary', 'review', 'listening', 'errors'].includes(route.section)) {
+      void preloadVocabulary(route.language, route.course)?.catch(() => {});
+    }
+  }, [props.load, props.services]);
   if (props.services) return <SessionApp {...props} />;
   return <AccountGate>{(services) => <SessionApp key={services.remote?.initial.user.id ?? 'device'} {...props} services={services} />}</AccountGate>;
 }

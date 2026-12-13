@@ -7,7 +7,7 @@ import type {
   CourseState, CourseStats, LoadStatus, Profile, ProfileAction, Progress, ProgressAction, ProgressScope, ProgressStore, Streak,
 } from '@solo/core';
 import type { CatalogEntry } from './catalog.tsx';
-import type { AuthResponse, LearningResponse, LessonResponse, ReviewResponse, TestResponse } from '@solo/api-contract';
+import type { AuthResponse, LearningSnapshot, LessonResponse, ReviewResponse, TestResponse } from '@solo/api-contract';
 import { profileUpdate } from '@solo/api-contract';
 import { ApiClient, RequestError } from './api/client.ts';
 import type { Answers } from './api/client.ts';
@@ -117,11 +117,11 @@ export interface CourseApi {
   readonly today: string;
   readonly sync?: { readonly busy: boolean; readonly error: string; readonly reload: () => void };
   readonly server?: {
-    placement(testId:string,answers:Answers,usedTranscript:boolean):Promise<LearningResponse>;
-    lesson(questId: string, lessonId: string, answers: Answers): Promise<LessonResponse>;
-    test(testId: string, answers: Answers): Promise<TestResponse>;
-    review(vocabId: string, input: string): Promise<ReviewResponse>;
-    writing(vocabId: string): Promise<LearningResponse>;
+    placement(testId:string,answers:Answers,usedTranscript:boolean):Promise<LearningSnapshot>;
+    lesson(questId: string, lessonId: string, answers: Answers): Promise<LessonResponse<LearningSnapshot>>;
+    test(testId: string, answers: Answers): Promise<TestResponse<LearningSnapshot>>;
+    review(vocabId: string, input: string): Promise<ReviewResponse<LearningSnapshot>>;
+    writing(vocabId: string): Promise<LearningSnapshot>;
   };
 }
 
@@ -206,8 +206,8 @@ function OnlineAppStateProvider({ services, children }: { readonly services: Ser
 function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntry; readonly children: ReactNode }) {
   const { remote } = useServices();
   const streak = useStreak();
-  const [snapshot, setSnapshot] = useState<LearningResponse>();
-  const latest = useRef<LearningResponse>(undefined);
+  const [snapshot, setSnapshot] = useState<LearningSnapshot>();
+  const latest = useRef<LearningSnapshot>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -229,7 +229,7 @@ function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntr
     });
     return () => { alive.current = false; controller.abort(); };
   }, [remote, scope, attempt, streak.replace]);
-  const perform = useCallback(async <T extends LearningResponse,>(send: (revision: number) => Promise<T>): Promise<T> => {
+  const perform = useCallback(async <T extends LearningSnapshot,>(send: (revision: number) => Promise<T>): Promise<T> => {
     if (locked.current || needsReload.current || !latest.current) throw new Error('Reload required or request in progress');
     locked.current = true; setBusy(true); setError('');
     try {
@@ -256,9 +256,15 @@ function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntr
     };
     void perform(send).then(() => onSaved?.()).catch(() => {});
   }, [perform, remote, scope]);
-  if (!snapshot) return <main className="content"><p role={error ? 'alert' : 'status'}>{error || t('sync.loading')}</p>{error ? <button type="button" className="btn btn-primary" onClick={reload}>{t('sync.reload')}</button> : null}</main>;
+  const progress = snapshot?.progress;
+  const derived = useMemo(() => {
+    if (!progress) return undefined;
+    const course = computeCourseState(entry.index, progress);
+    return { course, stats: computeCourseStats(entry.index, progress, course) };
+  }, [entry.index, progress]);
+  if (!snapshot || !derived) return <main className="content"><p role={error ? 'alert' : 'status'}>{error || t('sync.loading')}</p>{error ? <button type="button" className="btn btn-primary" onClick={reload}>{t('sync.reload')}</button> : null}</main>;
   const api: CourseApi = {
-    entry, progress: snapshot.progress, dispatch, course: snapshot.schedule, stats: snapshot.stats, today: snapshot.today,
+    entry, progress: snapshot.progress, dispatch, ...derived, today: snapshot.today,
     storage: { loadStatus: 'ok', saveFailed: false }, sync: { busy, error, reload },
     server: {
       placement:(testId,answers,usedTranscript)=>perform(revision=>remote!.client.placement(scope,revision,testId,answers,usedTranscript)),

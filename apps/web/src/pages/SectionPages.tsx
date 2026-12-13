@@ -1,6 +1,5 @@
-import {PlacementPage} from './PlacementPage.tsx';
 import { GoalEditor } from '../components/GoalEditor.tsx';
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { isAiDraft, normalizeDisplayName, percentOf, resolveText, checkDisplayName, NAME_MAX, NAME_MIN } from '@solo/core';
 import type { DayState } from '@solo/core';
 import type { FormEvent } from 'react';
@@ -13,12 +12,27 @@ import { t, tDynamic } from '../i18n/t.ts';
 import { Link, paths } from '../router.tsx';
 import type { Section } from '../router.tsx';
 import { useCourse, useProfile } from '../state.tsx';
-import { ErrorsPage } from './ErrorsPage.tsx';
-import { ReviewPage } from './ReviewPage.tsx';
-import { VocabularyPage } from './VocabularyPage.tsx';
 import { requestMessage, useAccount } from '../account/AccountGate.tsx';
 
-export { ErrorsPage, ReviewPage, VocabularyPage };
+const importPlacement = () => import('./PlacementPage.tsx');
+const importVocabulary = () => import('./VocabularyPage.tsx');
+const importReview = () => import('./ReviewPage.tsx');
+const importErrors = () => import('./ErrorsPage.tsx');
+const PlacementPage = lazy(() => importPlacement().then((mod) => ({ default: mod.PlacementPage })));
+const VocabularyPage = lazy(() => importVocabulary().then((mod) => ({ default: mod.VocabularyPage })));
+const ReviewPage = lazy(() => importReview().then((mod) => ({ default: mod.ReviewPage })));
+const ErrorsPage = lazy(() => importErrors().then((mod) => ({ default: mod.ErrorsPage })));
+
+export function preloadSection(section: Section): Promise<unknown> | undefined {
+  switch (section) {
+    case 'placement': return importPlacement();
+    case 'vocabulary': return importVocabulary();
+    case 'review':
+    case 'listening': return importReview();
+    case 'errors': return importErrors();
+    default: return undefined;
+  }
+}
 
 const phaseKey = (state: DayState): string => `roadmap.phase.${state.phase}`;
 

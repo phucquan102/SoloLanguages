@@ -93,3 +93,18 @@ docker build -f Dockerfile.web -t solo-web .
 Workflow `Render image` kiểm tra đúng Dockerfile trên Linux khi nhánh deploy đổi các file liên quan. Cần publish audio release trước khi push manifest mới; bản build cố ý dừng khi release chưa sẵn sàng.
 
 Không dùng DATABASE_URL chứa tiến độ học thật cho integration/smoke test. `.env` local không vào Docker/Git; dùng env riêng ở Render. Không bật keepalive ping hoặc tạo bản trả phí tự động.
+
+## Cache khi phát hành
+
+| Tài nguyên | Chính sách |
+| --- | --- |
+| HTML của ứng dụng | `no-cache` và ETag từ nội dung. Reload gửi ETag để nhận `304` khi phiên bản còn khớp. CDN luôn phải hỏi máy chủ về HTML. |
+| JS, CSS, dữ liệu chương trình, từ vựng và tài nguyên có tên theo nội dung | `public, max-age=31536000, immutable`. Build tạo URL mới khi nội dung thay đổi. |
+| Audio theo phiên bản | Cache dài hạn theo URL, hỗ trợ Range và If-Range. Build đọc hàm băm nội dung để đổi phiên bản khi file thay đổi. |
+| API, lỗi API và tài nguyên bị thiếu | `no-store`. Tiến độ, điểm, hồ sơ, đăng nhập và admin luôn đi qua API của tài khoản hiện tại. |
+
+API tiến độ hỗ trợ `?view=compact` cho frontend hiện tại. Lịch và thống kê được dựng từ snapshot riêng của người học và chỉ mục khóa học công khai. Phản hồi cũ vẫn hỗ trợ phiên đang mở. Các lần nộp bài tiếp tục chấm và kiểm tra revision ở máy chủ.
+
+Build tạo Brotli và gzip cho tệp văn bản khi có lợi. Máy chủ chọn bản theo `Accept-Encoding` và giữ bản gốc cho trình duyệt cần nó. Hình nhúng đi cùng tệp bài chứa hình, audio giữ nguyên byte và font hiện tại dùng font hệ thống. Tệp ảnh/font có tên theo nội dung cũng dùng cache dài hạn nếu được thêm sau này.
+
+Render Free giới hạn edge caching cho Web Services. Chính sách tài nguyên công khai sẵn sàng dùng với CDN khi chọn một cấu hình hỗ trợ. IndexedDB hiện chỉ đáng cân nhắc nếu có yêu cầu tải bài để học offline. HTTP cache đã tái sử dụng nội dung công khai theo từng URL và tự thu hồi theo dung lượng trình duyệt. [Tài liệu Render Edge Caching](https://render.com/docs/web-service-caching)

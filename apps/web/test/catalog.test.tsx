@@ -1,10 +1,12 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { buildCourseIndex, computeCourseState, emptyProgress } from '@solo/core';
+import { courseOutline, courseParts } from '../outline-assets.ts';
 import type { ContentPack } from '@solo/content-schema';
 import type { LanguageRegistry } from '@solo/language-sdk';
 import { loadAppCatalog, loadCatalog } from '../src/catalog.tsx';
 import { createAppRegistry } from '../src/modules.ts';
-import { parseRoute, paths } from '../src/router.tsx';
+import { courseContentFor, Link, parseRoute, paths, RoutePrefetch } from '../src/router.tsx';
 import { makeCatalog, makeModule, makePack, renderApp, LANG, COURSE } from './fixtures.tsx';
 
 describe('catalog from the language registry', () => {
@@ -72,6 +74,52 @@ describe('language step data: nothing is hard-coded per language', () => {
   });
 });
 
+describe('compact course reloads', () => {
+  it('keeps the real placement plan and grading questions in the same public outline', async () => {
+    const language = 'ko';
+    const { registry } = await createAppRegistry();
+    const { entries: [complete] } = await loadCatalog(registry, undefined, { language });
+    const module = registry.list().find((item) => item.manifest.code === language)!;
+    const { entries: [compact] } = await loadCatalog(registry, undefined, {
+      language, readOutline: async () => courseOutline(complete!.pack, module),
+    });
+    expect(complete!.placement?.checkpoints.length).toBeGreaterThan(0);
+    expect(compact!.placement).toEqual(complete!.placement);
+    for (const point of complete!.placement!.checkpoints) {
+      for (const id of point.questionIds) expect(compact!.index.questions.get(id)).toEqual(complete!.index.questions.get(id));
+    }
+    expect(courseContentFor(parseRoute(paths.section(language, complete!.course, 'placement')))).toBe('outline');
+  });
+
+  it('keeps scheduling and question identity without loading lesson bodies for the overview', async () => {
+    const pack = makePack();
+    const mod = makeModule();
+    const outline = courseOutline(pack, mod);
+    const full = buildCourseIndex(pack, COURSE);
+    const compact = buildCourseIndex(outline.pack, COURSE);
+    expect(computeCourseState(compact, emptyProgress())).toEqual(computeCourseState(full, emptyProgress()));
+    expect(outline.questionIds.toSorted()).toEqual([...full.questions.keys()].toSorted());
+    expect(outline.pack.lessons.every(({ blocks, questions }) => blocks.length === 0 && questions.length === 0)).toBe(true);
+    const getContent = vi.fn(async () => ({ ok: true, value: pack }));
+    const registry = { list: () => [mod], getContent, getMessages: async () => ({ ok: true, value: {} }) } as unknown as LanguageRegistry;
+    const catalog = await loadCatalog(registry, {}, { language: LANG, readOutline: async () => outline });
+    expect(catalog.entries[0]!.lessonCount).toBe(full.lessons.size);
+    expect(getContent).not.toHaveBeenCalled();
+    expect(courseContentFor(parseRoute(paths.section(LANG, COURSE, 'vocabulary')))).toBe('outline');
+    expect(courseContentFor(parseRoute(paths.quest(LANG, COURSE, 'm1')))).toEqual({ kind: 'quest', id: 'm1' });
+    expect(courseContentFor(parseRoute(paths.test(LANG, COURSE, 't1')))).toEqual({ kind: 'test', id: 't1' });
+    const parts = courseParts(pack);
+    for (const quest of pack.quests) {
+      const part = parts.find(({ keys }) => keys.includes(`quest:${quest.id}`))!.part;
+      for (const id of quest.lessonIds) expect(part.lessons.find((item) => item.id === id)).toEqual(full.lessons.get(id));
+    }
+    for (const test of pack.tests ?? []) {
+      const part = parts.find(({ keys }) => keys.includes(`test:${test.id}`))!.part;
+      for (const id of test.questionIds) expect(part.questions.find((item) => item.id === id)).toEqual(full.questions.get(id));
+    }
+  });
+});
+
 describe('course picker', () => {
   it('lists courses with lessons and links to /learn/:lang/:course', async () => {
     renderApp('/courses');
@@ -102,6 +150,22 @@ describe('course picker', () => {
 });
 
 describe('routes', () => {
+  it('only starts speculative work for an opted-in learning link after intent', () => {
+    const preload = vi.fn();
+    const requested = paths.quest(LANG, COURSE, 'm1');
+    render(<RoutePrefetch.Provider value={preload}>
+      <Link to={requested} prefetch>Tiếp tục</Link>
+      <Link to={paths.picker()}>Về khóa học</Link>
+    </RoutePrefetch.Provider>);
+    expect(preload).not.toHaveBeenCalled();
+    fireEvent.focusIn(screen.getByRole('link', { name: 'Về khóa học' }));
+    expect(preload).not.toHaveBeenCalled();
+    const link = screen.getByRole('link', { name: 'Tiếp tục' });
+    const focusCheck = vi.spyOn(link, 'matches').mockReturnValue(true);
+    fireEvent.focusIn(link);
+    expect(preload).toHaveBeenCalledExactlyOnceWith(requested);
+    focusCheck.mockRestore();
+  });
   it('parses and builds paths, including ids with colons', () => {
     expect(parseRoute('/')).toEqual({ name: 'home' });
     expect(parseRoute('/courses')).toEqual({ name: 'picker' });

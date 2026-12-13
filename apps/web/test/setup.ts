@@ -2,7 +2,14 @@ import { afterEach, beforeEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 // Load the real route dependency graph before DOM query timeouts begin. The app still renders it via lazy/Suspense.
-await import('../src/pages/CourseShell.tsx');
+const { preloadCourseRoute } = await import('../src/pages/CourseShell.tsx');
+const scope = { language: 'xx', course: 'test' };
+await Promise.all([
+  preloadCourseRoute({ ...scope, name: 'today' }),
+  preloadCourseRoute({ ...scope, name: 'quest', questId: 'test' }),
+  preloadCourseRoute({ ...scope, name: 'test', testId: 'test' }),
+  ...(['placement', 'vocabulary', 'review', 'errors'] as const).map((section) => preloadCourseRoute({ ...scope, name: 'section', section })),
+]);
 
 beforeEach(() => {
   window.scrollTo = () => {};

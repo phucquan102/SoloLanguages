@@ -1,10 +1,14 @@
-import { lstatSync, realpathSync } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { createReadStream, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { lstat, realpath } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { Readable } from 'node:stream';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { mount } from 'hono/mount';
 import { secureHeaders } from 'hono/secure-headers';
+import { parseAccept } from 'hono/utils/accept';
+import { getMimeType } from 'hono/utils/mime';
 import type { createApp } from './app.ts';
 
 // Keep these history paths aligned with the browser router.
@@ -13,6 +17,12 @@ const publicAsset = /^\/(?:assets|audio)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.[a-z0
 const hashedAsset = /^\/assets\/.*-[\w-]{8}\.[a-z0-9]+$/iu;
 
 const versionedSpeech = /^\/audio\/[a-f0-9]{16}\/[a-f0-9]{16}\.m4a$/u;
+const immutable = 'public, max-age=31536000, immutable';
+const compressible = /\.(?:html|css|js|json|svg|txt|xml)$/u;
+const encodings = [{ name: 'br', suffix: '.br' }, { name: 'gzip', suffix: '.gz' }] as const;
+
+const weak = (tag: string) => tag.replace(/^W\//u, '');
+const fileInfo = (file: string) => lstat(file).catch(() => undefined);
 
 function isHistoryPath(path: string) {
   // Colons are encoded by the browser when it constructs day, quest and test URLs.
@@ -39,27 +49,73 @@ export function createWebApp(api: ReturnType<typeof createApp>, webRoot: string)
   app.all('/health/*', mount(api.fetch, { replaceRequest: false }));
 
   app.use(secureHeaders());
-  const index = serveStatic({ root, path: 'index.html' });
-  const asset = serveStatic({ root });
+  app.notFound((c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.text('404 Not Found', 404);
+  });
+  const indexFile = join(root, 'index.html');
+  const indexTag = createHash('sha256').update(readFileSync(indexFile)).digest('base64url');
+  const range = serveStatic({ root, rewriteRequestPath: (path) => isHistoryPath(path) ? '/index.html' : path });
 
   app.get('*', async (c, next) => {
     const path = c.req.path;
-    if (isHistoryPath(path)) {
-      c.header('Cache-Control', 'no-cache');
-      return index(c, next);
-    }
-    if (!publicAsset.test(path)) return c.notFound();
+    const shell = isHistoryPath(path);
+    if (!shell && (!publicAsset.test(path) || /\.(?:br|gz)$/iu.test(path))) return c.notFound();
 
-    // Serve regular files from the build. A symlink could point outside it.
-    const file = join(root, path);
-    const existing = await realpath(file).catch(() => undefined);
-    if (existing !== file || !(await stat(file).catch(() => undefined))?.isFile()) return c.notFound();
-    const response = await asset(c, next);
-    if (response) {
-      if (file.endsWith('.m4a')) response.headers.set('Content-Type', 'audio/mp4');
-      response.headers.set('Cache-Control', (hashedAsset.test(path) || versionedSpeech.test(path)) ? 'public, max-age=31536000, immutable' : 'no-cache');
+    const file = shell ? indexFile : join(root, path);
+    const [existing, original] = await Promise.all([realpath(file).catch(() => undefined), fileInfo(file)]);
+    if (existing !== file || !original?.isFile()) return c.notFound();
+
+    const versioned = hashedAsset.test(path) || versionedSpeech.test(path);
+    const tag = shell ? indexTag : versioned ? path : `${original.size}-${original.mtimeMs}`;
+    const validator = versioned ? `"${tag}"` : `W/"${tag}"`;
+    const ifRange = c.req.header('If-Range');
+    const acceptsRange = !shell && c.req.method === 'GET' && c.req.header('Range')
+      && (!ifRange || (ifRange === validator && versioned) || ifRange === original.mtime.toUTCString());
+    let selected = { file, size: original.size, encoding: undefined as string | undefined };
+    if (compressible.test(file)) {
+      c.header('Vary', 'Accept-Encoding', { append: true });
+      const accepted = parseAccept(c.req.header('Accept-Encoding')?.toLowerCase() ?? '');
+      const weight = (name: string) => accepted.find(({ type }) => type === name)?.q;
+      const wildcard = weight('*');
+      const identity = weight('identity') ?? (wildcard === 0 ? 0 : undefined);
+      const quality = (name: string) => weight(name) ?? wildcard ?? 0;
+      if (!acceptsRange || identity === 0) {
+        const ranked = [...encodings].sort((first, second) => quality(second.name) - quality(first.name));
+        for (const { name, suffix } of ranked) {
+          if (quality(name) === 0 || quality(name) < (identity ?? 0)) continue;
+          const candidate = file + suffix;
+          const info = await fileInfo(candidate);
+          if (!info?.isFile()) continue;
+          selected = { file: candidate, size: info.size, encoding: name };
+          break;
+        }
+        if (!selected.encoding && identity === 0) {
+          c.header('Cache-Control', 'no-store');
+          return c.body(null, 406);
+        }
+      }
     }
-    return response;
+    const etag = selected.encoding ? `W/"${tag}-${selected.encoding}"` : validator;
+    c.header('ETag', etag);
+    c.header('Cache-Control', versioned ? immutable : 'no-cache');
+    if (!versioned) c.header('CDN-Cache-Control', 'no-store');
+    const requested = c.req.header('If-None-Match');
+    if (requested?.split(',').some((value) => value.trim() === '*' || weak(value.trim()) === weak(etag))) return c.body(null, 304);
+
+    const type = extname(file) === '.m4a' ? 'audio/mp4' : getMimeType(file) ?? 'application/octet-stream';
+    if (acceptsRange && !selected.encoding) {
+      const response = await range(c, next);
+      if (response) response.headers.set('Content-Type', type);
+      return response;
+    }
+    c.header('Content-Type', type);
+    if (selected.encoding) c.header('Content-Encoding', selected.encoding);
+    else c.header('Accept-Ranges', 'bytes');
+    c.header('Content-Length', String(selected.size));
+    c.header('Last-Modified', original.mtime.toUTCString());
+    if (c.req.method === 'HEAD') return c.body(null, 200);
+    return c.body(Readable.toWeb(createReadStream(selected.file)) as ReadableStream<Uint8Array>);
   });
   return app;
 }
