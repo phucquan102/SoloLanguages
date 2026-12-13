@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
+import { accountContextHeader } from '@solo/api-contract/account-context';
 import { credentials, registration } from '@solo/api-contract';
 import { checkDisplayName, normalizeDisplayName } from '@solo/core';
 import { ApiError } from '../errors.ts';
 import { body } from '../http.ts';
 import { hashPassword, verifyPassword } from '../password.ts';
-import { publicAccount, sessionAccess, tokenHash } from '../sessions.ts';
+import { publicAccount, requireAccountContext, sessionAccess, tokenHash } from '../sessions.ts';
 import { googleAuthRoutes } from './google-auth.ts';
 import type { ApiEnv, Services } from '../types.ts';
 
@@ -36,6 +37,9 @@ export function authRoutes(services: Services) {
     return c.json({ user: publicAccount(account, env), profile: await repository.readProfile(account.id) });
   });
   app.post('/logout', async (c) => {
+    const account = await session.account(c);
+    if (!account) throw new ApiError(401, 'unauthenticated', 'Sign in to continue');
+    requireAccountContext(c.req.header(accountContextHeader), account);
     await session.clear(c);
     return c.body(null, 204);
   });

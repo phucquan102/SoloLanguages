@@ -45,49 +45,55 @@ function PhaseBadge({ state }: { readonly state: DayState }) {
 /** Lộ trình học: stages → units → days, with the real status of every day. */
 export function RoadmapPage() {
   const { entry, stats } = useCourse();
+  const scheduled = stats.stages.filter((summary) => summary.days.length > 0);
+  const upcoming = stats.stages.filter((summary) => summary.days.length === 0);
   return (
     <div>
-      <PageHeading title={t('roadmap.title')} subtitle={t('roadmap.subtitle', { stages: stats.stages.length, days: stats.totalDays })} />
+      <PageHeading title={t('roadmap.title')} subtitle={t('roadmap.subtitle', { stages: scheduled.length, days: stats.totalDays })} />
       <div className="notice-card">{t('roadmap.note')}</div>
       <div className="stage-list">
-        {stats.stages.map((summary, index) => (
+        {scheduled.map((summary, index) => (
           <section className={`card phase stage-${summary.status}`} key={summary.stage.id} aria-labelledby={`stage-${index}`}>
             <div className="card-head">
               <span className="phase-number">{t('roadmap.stage', { n: String(index + 1).padStart(2, '0') })}</span>
-              <span className={`tag tag-${summary.status}`}>{t(`roadmap.status.${summary.status}` as 'roadmap.status.done')}</span>
+              <span className={`tag tag-${summary.status}`}>{summary.stage.availability === 'preview' ? t('roadmap.preview') : t(`roadmap.status.${summary.status}` as 'roadmap.status.done')}</span>
             </div>
-            <h3 id={`stage-${index}`}>{stageLabel(summary.stage)}{summary.stage.levelCode && summary.stage.levelCode !== stageLabel(summary.stage) ? <span className="level-code">{summary.stage.levelCode}</span> : null}</h3>
+            <h3 id={`stage-${index}`}>{stageLabel(summary.stage)}</h3>
             <p className="phase-meta">{t('roadmap.stageMeta', { done: summary.completedDays, total: summary.days.length })}</p>
             <div className="bar" role="progressbar" aria-label={stageLabel(summary.stage)} aria-valuemin={0} aria-valuemax={summary.days.length} aria-valuenow={summary.completedDays}>
               <i style={{ width: `${percentOf(summary.completedDays, summary.days.length)}%` }} />
             </div>
-            {summary.days.length === 0 ? <p className="muted">{t('roadmap.noDays')}</p> : (
-              <details className="stage-details" open={summary.status === 'current'}>
-                <summary>{t('roadmap.showDays', { n: summary.days.length })}</summary>
-                {summary.units.map((unit) => {
-                  const record = entry.index.units.get(unit.unitId);
-                  return (
-                    <div className="unit" key={unit.unitId}>
-                      <h4>{unitTitle(record, unit.unitId)}{isAiDraft(record) ? <DraftBadge /> : null}</h4>
-                      {record && record.canDo.length > 0 ? <ul className="can-do">{record.canDo.map((item, i) => <li key={i}>{resolveText(item, UI_LOCALE)}</li>)}</ul> : null}
-                      <ul className="day-rows">
-                        {unit.days.map((state) => (
-                          <li key={state.day.id} className={`day-row day-${state.phase}`}>
-                            {state.unlocked
-                              ? <Link to={paths.day(entry.language, entry.course, state.day.id)}>{t('today.day', { n: state.day.day })}</Link>
-                              : <span>{t('today.day', { n: state.day.day })}</span>}
-                            <PhaseBadge state={state} />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
-              </details>
-            )}
+            <details className="stage-details" open={summary.status === 'current'}>
+              <summary>{t('roadmap.showDays', { n: summary.days.length })}</summary>
+              {summary.units.map((unit) => {
+                const record = entry.index.units.get(unit.unitId);
+                return (
+                  <div className="unit" key={unit.unitId}>
+                    <h4>{unitTitle(record, unit.unitId)}{isAiDraft(record) ? <DraftBadge /> : null}</h4>
+                    {record && record.canDo.length > 0 ? <ul className="can-do">{record.canDo.map((item, i) => <li key={i}>{resolveText(item, UI_LOCALE)}</li>)}</ul> : null}
+                    <ul className="day-rows">
+                      {unit.days.map((state) => (
+                        <li key={state.day.id} className={`day-row day-${state.phase}`}>
+                          {state.unlocked
+                            ? <Link to={paths.day(entry.language, entry.course, state.day.id)}>{t('today.day', { n: state.day.day })}</Link>
+                            : <span>{t('today.day', { n: state.day.day })}</span>}
+                          <PhaseBadge state={state} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </details>
           </section>
         ))}
       </div>
+      {upcoming.length > 0 ? (
+        <section className="card roadmap-upcoming" aria-labelledby="roadmap-upcoming-title">
+          <h2 id="roadmap-upcoming-title">{t('roadmap.upcoming')}</h2>
+          <ul>{upcoming.map(({ stage }) => <li key={stage.id} className="tag">{stageLabel(stage)}</li>)}</ul>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -251,7 +257,7 @@ export function SettingsPage() {
           <div className="setting-text">
             <b>{t('settings.goal')}</b>
             <p>{t('settings.goalBody')}</p>
-            <GoalEditor idPrefix="settings" />
+            <GoalEditor />
           </div>
         </div>
         <div className="setting-row">

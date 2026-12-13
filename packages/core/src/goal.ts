@@ -2,6 +2,12 @@ import type { CourseIndex } from './content.ts';
 import type { CourseState, DayState } from './day.ts';
 import { DAILY_TEST_MINUTES } from './rules.ts';
 
+/** Scheduled goals in curriculum order. Older courses without release metadata use their schedule. */
+export function goalStages(index: CourseIndex) {
+  const scheduled = new Set(index.days.map((day) => day.stageId));
+  return index.stages.filter((stage) => scheduled.has(stage.id) && (stage.availability === undefined || stage.availability === 'complete'));
+}
+
 export interface GoalProgress {
   readonly targetStageId: string;
   /** Authored days from the first stage up to and including the target stage. */

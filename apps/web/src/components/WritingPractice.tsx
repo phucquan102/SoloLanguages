@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Portal } from '@headlessui/react';
+import { Select, SearchableSelect } from './Select.tsx';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { QuizWord } from '@solo/core';
 import { own } from '@solo/core';
@@ -119,10 +121,17 @@ export function WritingPractice({ words, initialId, onClose }: { readonly words:
     else dispatch({ type: 'writing-practised', vocabId: word.id, at: today }, confirmed);
   };
   if (!word || !cells.length) return null;
+  const WordPicker = words.length > 8 ? SearchableSelect : Select;
   return (
     <dialog ref={dialog} className="writing-dialog" aria-labelledby={`writing-title${uid}`} aria-describedby={`writing-note${uid}`} onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <div className="writing-head"><div><p className="eyebrow">{t('writing.open')}</p><h2 id={`writing-title${uid}`}>{t('writing.title')}</h2></div><button type="button" className="btn btn-ghost" onClick={onClose} aria-label={t('writing.close')}>✕</button></div>
-      {words.length > 1 ? <div className="writing-select"><label htmlFor={`writing-word${uid}`}>{t('writing.select')}</label><select id={`writing-word${uid}`} className="text-input" value={word.id} disabled={saving} onChange={(event) => resetWord(event.target.value)}>{words.map((item, index) => <option key={item.id} value={item.id}>{supportsHangul(item.text) ? `${index + 1}. ${item.meaning}` : `${item.text} · ${item.meaning}`}</option>)}</select></div> : null}
+      {words.length > 1 ? <div className="writing-select"><Portal.Group target={dialog}>
+        <WordPicker label={t('writing.select')} value={word.id} disabled={saving} onChange={resetWord}
+          items={words.map((item, index) => ({
+            value: item.id, label: supportsHangul(item.text) ? `${index + 1}. ${item.meaning}` : `${item.text} · ${item.meaning}`,
+            searchText: item.text,
+          }))} />
+      </Portal.Group></div> : null}
       <div className="writing-word">{!guided || guidedDone ? <strong lang={entry.bcp47}>{word.text}</strong> : null}<span>{word.meaning}</span><SpeakButton text={word.text} /></div>
       {guided ? <>
         <p>{t('writing.guidedIntro')}</p>

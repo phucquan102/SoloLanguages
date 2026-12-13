@@ -2,13 +2,20 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { Account } from '@solo/db';
+import { accountContextChanged, accountContextRequired } from '@solo/api-contract/account-context';
 import type { AuthResponse } from '@solo/api-contract';
+import { ApiError } from './errors.ts';
 import type { Env } from './env.ts';
 import type { ApiEnv, Services } from './types.ts';
 
 export const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 export const cookieName = (production: boolean): string => production ? '__Host-solo-session' : 'solo-session';
 const maxAge = 30 * 24 * 60 * 60;
+
+export function requireAccountContext(expected: string | undefined, account: Account) {
+  if (!expected) throw new ApiError(409, accountContextRequired, 'Reload to confirm your account');
+  if (expected !== account.id) throw new ApiError(409, accountContextChanged, 'The current account has changed');
+}
 
 export function canAccessAdmin(accountId: string, env: Pick<Env, 'ADMIN_ACCOUNT_IDS'>): boolean {
   return env.ADMIN_ACCOUNT_IDS.includes(accountId);

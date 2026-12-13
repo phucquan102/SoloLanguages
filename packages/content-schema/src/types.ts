@@ -46,6 +46,7 @@ export interface Stage extends ContentRecord {
   readonly frameworkCode?: string;
   readonly levelCode: string | null;
   readonly labels: LocalizedText;
+  readonly availability?: 'complete' | 'preview' | 'upcoming';
 }
 
 export interface VocabExample {

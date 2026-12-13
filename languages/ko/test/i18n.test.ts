@@ -7,13 +7,14 @@ const messages: Messages = await language.i18n!['vi']!();
 const keys = Object.keys(messages);
 
 describe('Vietnamese module messages', () => {
-  it('have a label for every declared skill, course, framework and level, and nothing else', () => {
+  it('have the declared labels and dashboard greeting', () => {
     const declared = [
       ...language.skills.map((skill) => `skill.${skill.id}`),
       ...language.courses.map((course) => `course.${course.code}`),
       ...language.levelFrameworks.flatMap((framework) => [
         `framework.${framework.code}`, ...framework.levels.map((level) => `level.${framework.code}.${level.code}`),
       ]),
+      'feature.dashboard.greeting',
     ];
     expect([...keys].sort()).toEqual([...declared].sort());
   });
@@ -43,6 +44,7 @@ describe('Vietnamese module messages', () => {
       'skill.ko:pronunciation': 'Phát âm',
       'course.topik': 'Khóa TOPIK',
       'framework.topik': 'TOPIK',
+      'feature.dashboard.greeting': '안녕하세요',
       'level.topik.1': 'TOPIK 1',
       'level.topik.2': 'TOPIK 2',
       'level.topik.3': 'TOPIK 3',

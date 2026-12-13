@@ -13,6 +13,7 @@ import type { createApp } from './app.ts';
 
 // Keep these history paths aligned with the browser router.
 const courseRoute = /^\/learn\/[a-z]{2,3}\/[a-z0-9][a-z0-9:_-]*(?:\/(?:placement|roadmap|skills|vocabulary|review|listening|errors|tests|progress|settings|feedback)|\/(?:day|quest|test)\/[a-z0-9][a-z0-9:_-]*)?\/?$/iu;
+const publicPages = new Map([['/', 'landing.html'], ['/terms', 'terms.html'], ['/privacy', 'privacy.html']]);
 const publicAsset = /^\/(?:assets|audio)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.[a-z0-9]+$/iu;
 const hashedAsset = /^\/assets\/.*-[\w-]{8}\.[a-z0-9]+$/iu;
 
@@ -27,7 +28,7 @@ const fileInfo = (file: string) => lstat(file).catch(() => undefined);
 function isHistoryPath(path: string) {
   // Colons are encoded by the browser when it constructs day, quest and test URLs.
   const route = path.replace(/%3a/giu, ':');
-  return route === '/' || route === '/courses' || route === '/courses/'
+  return route === '/' || route === '/app' || route === '/app/' || route === '/courses' || route === '/courses/'
     || route === '/admin' || route === '/admin/' || courseRoute.test(route);
 }
 
@@ -53,24 +54,28 @@ export function createWebApp(api: ReturnType<typeof createApp>, webRoot: string)
     c.header('Cache-Control', 'no-store');
     return c.text('404 Not Found', 404);
   });
-  const indexFile = join(root, 'index.html');
-  const indexTag = createHash('sha256').update(readFileSync(indexFile)).digest('base64url');
-  const range = serveStatic({ root, rewriteRequestPath: (path) => isHistoryPath(path) ? '/index.html' : path });
+  const pageTags = new Map(['index.html', ...publicPages.values()].flatMap((name) => {
+    const path = join(root, name);
+    return lstatSync(path, { throwIfNoEntry: false })?.isFile()
+      ? [[name, createHash('sha256').update(readFileSync(path)).digest('base64url')] as const] : [];
+  }));
+  const range = serveStatic({ root });
 
   app.get('*', async (c, next) => {
     const path = c.req.path;
-    const shell = isHistoryPath(path);
-    if (!shell && (!publicAsset.test(path) || /\.(?:br|gz)$/iu.test(path))) return c.notFound();
+    const publicPage = publicPages.get(path.replace(/(?<=.)\/$/u, ''));
+    const page = publicPage && pageTags.has(publicPage) ? publicPage : isHistoryPath(path) ? 'index.html' : undefined;
+    if (!page && (!publicAsset.test(path) || /\.(?:br|gz)$/iu.test(path))) return c.notFound();
 
-    const file = shell ? indexFile : join(root, path);
+    const file = join(root, page ?? path);
     const [existing, original] = await Promise.all([realpath(file).catch(() => undefined), fileInfo(file)]);
     if (existing !== file || !original?.isFile()) return c.notFound();
 
     const versioned = hashedAsset.test(path) || versionedSpeech.test(path);
-    const tag = shell ? indexTag : versioned ? path : `${original.size}-${original.mtimeMs}`;
+    const tag = page ? pageTags.get(page)! : versioned ? path : `${original.size}-${original.mtimeMs}`;
     const validator = versioned ? `"${tag}"` : `W/"${tag}"`;
     const ifRange = c.req.header('If-Range');
-    const acceptsRange = !shell && c.req.method === 'GET' && c.req.header('Range')
+    const acceptsRange = !page && c.req.method === 'GET' && c.req.header('Range')
       && (!ifRange || (ifRange === validator && versioned) || ifRange === original.mtime.toUTCString());
     let selected = { file, size: original.size, encoding: undefined as string | undefined };
     if (compressible.test(file)) {

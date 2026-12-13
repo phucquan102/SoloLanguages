@@ -1,0 +1,107 @@
+.sl-select { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.sl-select > label { display: block; margin: 0; color: var(--ink); font-size: 13px; font-weight: 620; }
+.sl-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 1px solid #dcd6e8;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+}
+.sl-select-trigger:not(:disabled):hover { border-color: #b9afcc; }
+.sl-select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px #694bc02e;
+}
+.sl-select-trigger[aria-expanded="true"] { border-color: #aa96d0; }
+.sl-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-select-chevron { flex: none; color: #726680; }
+.sl-select-chevron .app-nav-icon { width: 16px; height: 16px; transform: rotate(90deg); transition: transform 150ms; }
+.sl-select-trigger[aria-expanded="true"] .app-nav-icon { transform: rotate(-90deg); }
+
+.sl-select-panel {
+  --anchor-max-height: min(308px, calc(100dvh - 20px));
+  z-index: 65;
+  box-sizing: border-box;
+  width: var(--button-width);
+  max-width: calc(100vw - 20px);
+  max-block-size: var(--anchor-max-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid #e1dce9;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 26px #2d1f4721, 0 2px 6px #2d1f470c;
+  font-size: 14px;
+  transition: opacity 150ms ease, translate 150ms ease;
+}
+.sl-select-panel:focus { outline: none; }
+.sl-select-panel[data-closed] { opacity: 0; translate: 0 -4px; }
+.sl-select-panel[data-anchor^="top"][data-closed] { translate: 0 4px; }
+.sl-select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 1px 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+.sl-select-option-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sl-select-option[data-focus] { background: #f6f3fc; }
+.sl-select-option[data-selected] { background: #eee8fa; color: var(--primary-dark); }
+.sl-select-option[data-focus][data-selected] { background: #e8dff8; }
+.sl-select-option[data-disabled] { cursor: default; opacity: .52; }
+.sl-select-check { display: grid; place-items: center; flex: none; width: 16px; opacity: 0; }
+.sl-select-check .app-nav-icon { width: 16px; height: 16px; }
+.sl-select-option[data-selected] .sl-select-check { opacity: 1; }
+.sl-select-group { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
+.sl-select-group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.sl-select-group-label { padding: 6px 10px 3px; color: var(--muted); font-size: 12px; font-weight: 650; }
+
+.sl-select-search-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: min(225px, calc(100vw - 20px));
+  overflow: hidden;
+}
+.sl-select-search { position: relative; flex: none; border-bottom: 1px solid var(--border); padding: 2px 2px 5px; margin-bottom: 3px; }
+.sl-select-search > .app-nav-icon { position: absolute; inset: 14px auto auto 10px; width: 17px; height: 17px; color: #756886; pointer-events: none; }
+.sl-select-search-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 9px 6px 32px;
+  border: 0;
+  border-radius: 8px;
+  background: #f7f5fb;
+  color: var(--ink);
+  font-size: 16px;
+}
+.sl-select-search-input:focus { outline: 2px solid #694bc03a; outline-offset: -2px; }
+.sl-select-results { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.sl-select-empty { margin: 0; padding: 14px 10px; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-select-panel, .sl-select-chevron .app-nav-icon { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .sl-select-trigger:focus-visible, .sl-select-search-input:focus { outline: 2px solid Highlight; }
+  .sl-select-option[data-focus] { outline: 1px solid Highlight; }
+}

@@ -50,6 +50,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
   const [run,setRun] = useState(()=>loaded?.run??newLessonRun(lesson,newSessionId()));
   const live=useRef(run);
   const session=run.session;
+  const restored = recovery === 'ok' && Boolean(loaded?.run && (loaded.run.events.length > 0 || loaded.run.scrollY > 0));
   const [saveFailed,setSaveFailed]=useState(loaded?.status==='unavailable');
   const reported = useRef(false);
   const articleRef = useRef<HTMLElement>(null);
@@ -111,12 +112,12 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
     <article className="lesson card-lg" ref={articleRef} tabIndex={-1}>
       <h1>{title}{isAiDraft(lesson) ? <DraftBadge /> : null}</h1>
       {draftStore&&session.phase!=='done'?<>
-        {saveFailed?<Notice tone="warn">{t('lesson.draftUnavailable')}</Notice>:<p className="muted" role="status">{t(recovery==='ok'?'lesson.restored':'lesson.autosave')}</p>}
+        {saveFailed?<Notice tone="warn">{t('lesson.draftUnavailable')}</Notice>:<p className="muted" role="status">{t(restored?'lesson.restored':'lesson.autosave')}</p>}
         {recovery==='invalid'?<Notice tone="warn">{t('lesson.draftInvalid')}</Notice>:null}
-        <button type="button" className="btn btn-link" onClick={()=>{
+        {run.events.length > 0 ? <button type="button" className="btn btn-link" onClick={()=>{
           draftStore.clear(live.current.session.seed);
           const fresh=newLessonRun(lesson,newSessionId());live.current=fresh;setRun(fresh);setRecovery('missing');reported.current=false;persist(fresh);window.scrollTo(0,0);
-        }}>{t('lesson.restart')}</button>
+        }}>{t('lesson.restart')}</button> : null}
       </>:null}
       {isAiDraft(lesson) ? <Notice>{t('draft.notice')}</Notice> : null}
       <ol className="steps" aria-label={t('lesson.steps')}>
@@ -129,9 +130,12 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
 
       {session.phase === 'learn' ? (
         <section aria-label={t('lesson.learn')}>
-          {hasAudio ? <SpeechNotice /> : null}
           {/* Show the learning goal before playing the lecture, without changing content/draft identities. */}
           {lesson.blocks.map((block, i) => block?.kind === 'objective' ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}
+          {lesson.questions.length > 0 && lesson.blocks.some((block) => block.kind === 'objective') ? (
+            <button type="button" className="btn btn-ghost lesson-quick-practice" onClick={() => dispatch({ type: 'start-practice' })}>{t('lesson.jumpToPractice')}</button>
+          ) : null}
+          {hasAudio ? <SpeechNotice /> : null}
           {lesson.blocks.map((block, i) => block?.kind !== 'objective' ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}
           <button type="button" className="btn btn-primary btn-lg" onClick={() => dispatch({ type: 'start-practice' })}>
             {lesson.questions.length > 0 ? t(run.events.some(event=>event.type==='start-practice')?'lesson.continuePractice':'lesson.startPractice') : t('lesson.finish')}

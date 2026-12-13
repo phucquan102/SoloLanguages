@@ -23,13 +23,17 @@ const fixture = (enable = true) => {
   const repository = memoryRepository();
   const env = parseEnv({ DATABASE_URL: 'postgresql://localhost/dev', NODE_ENV: 'test', CORS_ORIGIN: origin, ...(enable ? validVariables : {}) });
   const app = createApp({ repository, env, now, ping: async () => {}, courses: [] });
+  const accountsByCookie = new Map<string, string>();
   const signedIn = async (userId: string, char: string) => {
     const token = char.repeat(43);
     await repository.createSession(userId, tokenHash(token), new Date(now().getTime() + 30_000));
-    return 'solo-session=' + token;
+    const cookie = 'solo-session=' + token;
+    accountsByCookie.set(cookie, userId);
+    return cookie;
   };
-  const begin = async (intent = 'login', path = '/learn/ko/topik/settings', session?: string) => {
+  const begin = async (intent = 'login', path = '/learn/ko/topik/settings', session?: string, expectedAccount = session ? accountsByCookie.get(session) : undefined) => {
     const query = new URLSearchParams({ intent, returnTo: path });
+    if (intent === 'link' && expectedAccount) query.set('account', expectedAccount);
     const response = await app.request('/v1/auth/google?' + query, session ? { headers: { cookie: session } } : undefined);
     expect(response.status).toBe(303);
     const url = new URL(response.headers.get('location')!);
@@ -60,22 +64,22 @@ describe('Google authorization flow', () => {
     expect(raw.headers.get('set-cookie')).toContain('SameSite=Lax');
     const flow = await begin('login', '//outsider.example');
     const denied = await callback(flow, undefined, { state: 'different' });
-    expect(denied.headers.get('location')).toBe(origin + '/?googleAuth=retry');
+    expect(denied.headers.get('location')).toBe(origin + '/app?googleAuth=retry');
     expect(exchangeGoogleCode).not.toHaveBeenCalled();
     expect(await repository.findGoogleAccount(identity.subject)).toBeUndefined();
     const cancelled = await callback(flow, undefined, { error: 'access_denied', code: '' });
-    expect(cancelled.headers.get('location')).toBe(origin + '/?googleAuth=cancelled');
+    expect(cancelled.headers.get('location')).toBe(origin + '/app?googleAuth=cancelled');
     expect(exchangeGoogleCode).not.toHaveBeenCalled();
     const malformed = await begin('login', '//[');
     const cancelledMalformed = await callback(malformed, undefined, { error: 'access_denied' });
-    expect(cancelledMalformed.headers.get('location')).toBe(origin + '/?googleAuth=cancelled');
+    expect(cancelledMalformed.headers.get('location')).toBe(origin + '/app?googleAuth=cancelled');
   });
 
   it('creates one Google account, resumes it by stable subject and preserves the requested app route', async () => {
     const { app, repository, begin, callback } = fixture();
     const initial = await begin('login', '/admin');
     const response = await callback(initial);
-    expect(response.headers.get('location')).toBe(origin + '/admin');
+    expect(response.headers.get('location')).toBe(origin + '/admin?googleAuth=signed_in');
     const session = response.headers.getSetCookie().find(value => value.startsWith('solo-session='))!;
     const me = await (await app.request('/v1/me', { headers: { cookie: cookiePair(session) } })).json();
     expect(me).toMatchObject({ user: { email: identity.email, googleLinked: true }, profile: { data: { displayName: identity.displayName } } });
@@ -88,6 +92,18 @@ describe('Google authorization flow', () => {
     expect(again.headers.getSetCookie().some(value => value.startsWith('solo-session='))).toBe(true);
     expect((await repository.findGoogleAccount(identity.subject))?.id).toEqual(account?.id);
     expect(await repository.findAccount('new-google-email@example.com')).toBeUndefined();
+  });
+
+  it('does not start linking from a screen bound to a different account', async () => {
+    const { repository, begin, signedIn } = fixture();
+    const oldAccount = (await repository.createAccount('first@example.test', 'hash', 'First'))!;
+    const currentAccount = (await repository.createAccount('second@example.test', 'hash', 'Second'))!;
+    const cookie = await signedIn(currentAccount.id, 'b');
+    const result = await begin('link', '/learn/ko/topik/settings', cookie, oldAccount.id);
+    expect(result.url.origin).toBe(origin);
+    expect(result.url.searchParams.get('googleAuth')).toBe('account_changed');
+    expect(result.cookie).toBe('');
+    expect(exchangeGoogleCode).not.toHaveBeenCalled();
   });
 
   it('requires password account ownership and a matching verified email to link without changing the account', async () => {

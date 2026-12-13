@@ -1,3 +1,4 @@
+import { accountContextHeader } from '@solo/api-contract/account-context';
 import {it,expect} from 'vitest';
 import {buildCourseIndex} from '@solo/core';
 import {createApp} from '../src/app.ts';
@@ -16,7 +17,7 @@ it('grades with trusted exam weights, accepts blanks, hides keys and preserves r
  const account=(await repository.createAccount('exam@example.com','unused','Learner'))!;
  const token='e'.repeat(43);await repository.createSession(account.id,tokenHash(token),new Date(now.getTime()+60000));
  const app=createApp({env:parseEnv({DATABASE_URL:'postgres://test@localhost/test',NODE_ENV:'test'}),repository,courses:[course],now:()=>now,ping:async()=>{}});
- const request=(path:string,data?:unknown)=>app.request(`/v1/courses/xx/starter/${path}`,{method:data?'POST':'GET',headers:{Origin:'http://127.0.0.1:5173','Content-Type':'application/json',Cookie:`solo-session=${token}`},...(data?{body:JSON.stringify(data)}:{})});
+ const request=(path:string,data?:unknown)=>app.request(`/v1/courses/xx/starter/${path}`,{method:data?'POST':'GET',headers:{Origin:'http://127.0.0.1:5173','Content-Type':'application/json',Cookie:`solo-session=${token}`,[accountContextHeader]:account.id},...(data?{body:JSON.stringify(data)}:{})});
  expect((await request('quests/quest-one/lessons/one/submit',{revision:0,answers:[{questionId:'q-one',input:0}]})).status).toBe(200);
  expect((await request('quests/quest-two/lessons/two/submit',{revision:1,answers:[{questionId:'q-two',input:0}]})).status).toBe(200);
  const publicExam=await (await request('tests/test1')).json() as {exam:typeof exam;questions:unknown[]};

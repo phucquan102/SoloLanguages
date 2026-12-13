@@ -1,3 +1,4 @@
+import { accountContextHeader } from '@solo/api-contract/account-context';
 import type {LearningResponse} from '@solo/api-contract';
 import {beforeEach,expect,it} from 'vitest';
 import {createApp} from '../src/app.ts';
@@ -7,13 +8,15 @@ import {fixtureCourse} from './fixtures/course.ts';
 import {memoryRepository} from './fixtures/repository.ts';
 
 let app:ReturnType<typeof createApp>;
+let accountId:string;
 const now=new Date('2026-12-11T01:00:00Z'),token='p'.repeat(43),base='/v1/courses/xx/starter';
-const request=(path:string,method='GET',body?:unknown)=>app.request(path,{method,headers:{Origin:'http://127.0.0.1:5173','Content-Type':'application/json',Cookie:`solo-session=${token}`},...(body?{body:JSON.stringify(body)}:{})});
+const request=(path:string,method='GET',body?:unknown)=>app.request(path,{method,headers:{Origin:'http://127.0.0.1:5173','Content-Type':'application/json',Cookie:`solo-session=${token}`,[accountContextHeader]:accountId},...(body?{body:JSON.stringify(body)}:{})});
 beforeEach(async()=>{
  const course=fixtureCourse();
  course.module={...course.module,placement:{course:'starter',levels:['1'],testId:'screen-v1',checkpoints:[{id:'one',labels:{vi:'Nhóm'},questionIds:['q-one'],targetDayId:'day2',minimumCorrect:1}]}};
  const repository=memoryRepository(),user=await repository.createAccount('qa@example.invalid','unused-hash','QA');
- await repository.createSession(user!.id,tokenHash(token),new Date(now.getTime()+60000));
+ accountId=user!.id;
+ await repository.createSession(accountId,tokenHash(token),new Date(now.getTime()+60000));
  app=createApp({env:parseEnv({DATABASE_URL:'postgres://test@localhost/test',NODE_ENV:'test'}),repository,courses:[course],now:()=>now,ping:async()=>{}});
 });
 it('grades on the server, persists a recommendation and opens the selected day without fake progress',async()=>{

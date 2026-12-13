@@ -19,7 +19,8 @@ export function compressedAssets(): Plugin {
         if (!dir) return;
         const out = resolve(dir);
         const entries = await readdir(join(out, 'assets'), { recursive: true });
-        const files = [join(out, 'index.html'), ...entries.filter((name) => textAsset.test(name)).map((name) => join(out, 'assets', name))];
+        const pages = (await readdir(out)).filter((name) => name.endsWith('.html')).map((name) => join(out, name));
+        const files = [...pages, ...entries.filter((name) => textAsset.test(name)).map((name) => join(out, 'assets', name))];
         for (let i = 0; i < files.length; i += 8) {
           await Promise.all(files.slice(i, i + 8).map(async (file) => {
             const source = await readFile(file);

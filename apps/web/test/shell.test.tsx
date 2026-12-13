@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage, createProgressStore, progressReducer } from '@solo/core';
 import type { Progress } from '@solo/core';
 import type { ContentPack } from '@solo/content-schema';
-import { answerChoice, click, clickLink, COURSE, LANG, makeCatalog, makePack, progressKey, renderApp } from './fixtures.tsx';
+import { answerChoice, click, clickLink, COURSE, LANG, makeCatalog, makePack, openDropdown, pickDropdown, progressKey, renderApp } from './fixtures.tsx';
 
 const base = `/learn/${LANG}/${COURSE}`;
 const scope = { language: LANG, course: COURSE };
@@ -15,38 +15,65 @@ async function overview(options: Parameters<typeof renderApp>[1] = {}) {
   return view;
 }
 
-describe('app shell', () => {
-  it('shows the sidebar groups and items like the mockup, with the current page marked', async () => {
-    await overview();
-    expect(within(nav()).getByText('KHÔNG GIAN HỌC TẬP')).toBeTruthy();
-    expect(within(nav()).getByText('ĐÁNH GIÁ & TIẾN ĐỘ')).toBeTruthy();
-    const labels = within(nav()).getAllByRole('link').map((a) => a.lastChild!.textContent);
-    expect(labels).toEqual([
-      'Tổng quan', 'Lộ trình học', 'Cây kỹ năng', 'Sổ từ vựng', 'Ôn tập thông minh', 'Luyện nghe', 'Sổ lỗi của tôi', 'Kiểm tra', 'Xếp lớp nhanh', 'Tiến độ học tập', 'Góp ý', 'Cài đặt',
-    ]);
-    expect(within(nav()).getByRole('link', { name: /Tổng quan/u }).getAttribute('aria-current')).toBe('page');
-    expect(within(nav()).getByRole('link', { name: /Lộ trình học/u }).getAttribute('href')).toBe(`${base}/roadmap`);
-    expect(screen.getByText('SoloLanguages')).toBeTruthy();
-    expect(screen.getByText('YOUR LEARNING JOURNEY')).toBeTruthy();
-    expect(screen.getByText(/Một hành trình, một mục tiêu/u)).toBeTruthy();
+const desktopLink = (name: string | RegExp) => within(nav()).getByRole('link', { name });
+const desktopGroup = (name: string) => within(nav()).getByRole('button', { name });
+const bottomNav = () => within(screen.getByRole('navigation', { name: 'Điều hướng trên điện thoại' }));
+const sectionNav = () => within(screen.getByRole('navigation', { name: 'Các mục trong nhóm hiện tại' }));
+
+afterEach(() => localStorage.removeItem('solo:sidebar-collapsed'));
+
+describe('app navigation', () => {
+  it('groups the existing destinations in the requested order', async () => {
+    const catalog = makeCatalog();
+    await overview({ catalog: { ...catalog, entries: catalog.entries.map((entry) => ({ ...entry, examFramework: 'TOPIK' })) } });
+    const labels = [...nav().querySelectorAll('.app-nav-name')].map((label) => label.firstChild!.textContent);
+    expect(labels).toEqual(['Trang chủ', 'Lộ trình học', 'Từ vựng', 'Luyện tập', 'Ôn tập', 'Thi TOPIK', 'Thành tích', 'Hỗ trợ', 'Cài đặt']);
+    expect(desktopLink('Trang chủ').getAttribute('aria-current')).toBe('page');
+    expect(desktopLink(/Thành tích.*Tiến độ học tập/u).getAttribute('href')).toBe(`${base}/progress`);
+    expect(desktopLink(/Hỗ trợ.*Góp ý/u).getAttribute('href')).toBe(`${base}/feedback`);
+    expect(screen.getAllByRole('link', { name: 'SoloLanguages, trang giới thiệu' })[0]?.getAttribute('href')).toBe('/');
+    fireEvent.click(desktopGroup('Thi TOPIK'));
+    expect(desktopLink('Kiểm tra').getAttribute('href')).toBe(`${base}/tests`);
+    expect(desktopLink('Xếp lớp nhanh').getAttribute('href')).toBe(`${base}/placement`);
   });
 
-  it('navigates between sections and keeps the breadcrumb in step', async () => {
-    await overview();
-    expect(document.getElementById('breadcrumb')!.textContent).toBe('Tổng quan');
-    clickLink(/Lộ trình học/u);
+  it('opens the correct group for a deep link and updates the breadcrumb after navigating', async () => {
+    renderApp(`${base}/skills`);
+    const group = await screen.findByRole('button', { name: 'Lộ trình học' });
+    expect(group.getAttribute('aria-expanded')).toBe('true');
+    expect(group.hasAttribute('data-active')).toBe(true);
+    expect(desktopLink('Cây kỹ năng').getAttribute('aria-current')).toBe('page');
+    expect(bottomNav().getByRole('link', { name: 'Lộ trình' }).getAttribute('aria-current')).toBe('location');
+    fireEvent.click(desktopLink('Lộ trình theo buổi'));
     expect(await screen.findByRole('heading', { level: 1, name: /Một lộ trình/u })).toBeTruthy();
     expect(document.getElementById('breadcrumb')!.textContent).toBe('Lộ trình học');
-    expect(within(nav()).getByRole('link', { name: /Lộ trình học/u }).getAttribute('aria-current')).toBe('page');
-    clickLink(/Cài đặt/u);
+    expect(desktopLink('Lộ trình theo buổi').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(desktopLink('Cài đặt'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cài đặt' })).toBeTruthy();
   });
 
-  it('has the top bar: breadcrumb, course switcher, notifications and profile', async () => {
+  it('persists the desktop collapse preference and reopens a group from its collapsed icon', async () => {
+    const { unmount } = await overview();
+    click('Thu gọn thanh bên');
+    expect(document.querySelector('.shell')?.getAttribute('data-sidebar')).toBe('collapsed');
+    unmount();
+    await overview();
+    expect(screen.getByRole('button', { name: 'Mở rộng thanh bên' }).getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(desktopGroup('Ôn tập'));
+    expect(document.querySelector('.shell')?.getAttribute('data-sidebar')).toBe('expanded');
+    expect(desktopGroup('Ôn tập').getAttribute('aria-expanded')).toBe('true');
+    expect(desktopLink('Ôn tập thông minh').getAttribute('href')).toBe(`${base}/review`);
+    fireEvent.click(desktopLink('Sổ lỗi của tôi'));
+    await within(nav()).findByRole('link', { name: 'Sổ lỗi của tôi', current: 'page' });
+    expect(sectionNav().getByRole('link', { name: 'Ôn tập thông minh' }).getAttribute('href')).toBe(`${base}/review`);
+    expect(bottomNav().getByRole('link', { name: 'Ôn tập' }).getAttribute('aria-current')).toBe('location');
+  });
+
+  it('keeps the course switcher, notifications and profile in the top bar', async () => {
     await overview();
     expect(screen.getByText('Không gian học tập')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Đổi khóa học' }).getAttribute('href')).toBe('/courses');
-    expect(screen.getByRole('link', { name: 'Hồ sơ của Minh' }).getAttribute('href')).toBe(`${base}/settings`);
+    expect(screen.getByRole('img', { name: 'Hồ sơ của Minh' })).toBeTruthy();
     const bell = screen.getByRole('button', { name: 'Thông báo' });
     expect(bell.getAttribute('aria-expanded')).toBe('false');
     click('Thông báo');
@@ -54,52 +81,49 @@ describe('app shell', () => {
     expect(bell.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('collapses the sidebar into a drawer on small screens', async () => {
+  it('keeps five mobile destinations and exposes the remaining sections in Cá nhân', async () => {
     await overview();
-    const sidebar = document.getElementById('sidebar')!;
-    const menu = screen.getByRole('button', { name: 'Mở điều hướng' });
-    expect(menu.getAttribute('aria-expanded')).toBe('false');
-    expect(sidebar.classList.contains('open')).toBe(false);
-    click('Mở điều hướng');
-    expect(sidebar.classList.contains('open')).toBe(true);
-    expect(menu.getAttribute('aria-expanded')).toBe('true');
-    act(() => { fireEvent.keyDown(document, { key: 'Escape' }); });
-    expect(sidebar.classList.contains('open')).toBe(false);
-    click('Mở điều hướng');
-    clickLink(/Sổ từ vựng/u); // navigating closes the drawer
-    expect(await screen.findByRole('heading', { level: 1, name: /^Sổ từ vựng$/u })).toBeTruthy();
-    expect(document.getElementById('sidebar')!.classList.contains('open')).toBe(false);
+    const strip = bottomNav();
+    expect(strip.getAllByRole('link').map((link) => link.textContent)).toEqual(['Trang chủ', 'Lộ trình', 'Ôn tập', 'Luyện tập']);
+    expect(strip.getAllByRole('button')).toHaveLength(1);
+    const personal = strip.getByRole('button', { name: 'Cá nhân' });
+    fireEvent.click(personal);
+    const dialog = screen.getByRole('dialog', { name: 'Cá nhân' });
+    expect(personal.getAttribute('aria-expanded')).toBe('true');
+    expect(within(dialog).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+      ['vocabulary', 'progress', 'feedback', 'settings', 'tests', 'placement'].map((section) => `${base}/${section}`),
+    );
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Từ vựng' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sổ từ vựng' })).toBeTruthy();
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(personal.getAttribute('aria-current')).toBe('location');
   });
 });
 
 describe('Tổng quan renders the real course data', () => {
-  it('greets by name and shows the hero with the first day of the course', async () => {
+  it('greets the learner and highlights one real next lesson with its duration', async () => {
     await overview();
     expect(screen.getByRole('heading', { level: 1, name: 'Chào Minh, bắt đầu hành trình nhé!' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: /Bước đầu tiên,\s*nền tảng vững chắc\./u })).toBeTruthy();
-    const hero = screen.getByLabelText('Ngày học hiện tại');
-    expect(within(hero).getByRole('link', { name: /Bắt đầu ngày 1/u }).getAttribute('href')).toBe(`${base}/quest/m1`);
-    expect(hero.textContent).toContain('GIAI ĐOẠN 1');
-    expect(hero.textContent).toContain('Giai đoạn'); // the stage label from the content pack
-    expect(hero.textContent).toContain('10 phút · 2 hoạt động'); // two main quests of 5 minutes
+    const hero = within(screen.getByRole('region', { name: 'Ngày học hiện tại' }));
+    expect(hero.getByRole('heading', { level: 2, name: 'Nhiệm vụ một' })).toBeTruthy();
+    expect(hero.getAllByRole('link')).toHaveLength(1);
+    expect(hero.getByRole('link', { name: 'Bắt đầu học' }).getAttribute('href')).toBe(`${base}/quest/m1`);
+    expect(hero.getByText('5 phút · Bài 1/2')).toBeTruthy();
   });
 
-  it('shows level, XP out of the course total, and streak without invented numbers', async () => {
+  it('uses a first-session state for experience and streak and links to the full progress page', async () => {
     await overview();
-    const level = document.querySelector('[data-stat="level"]')!;
-    expect(level.textContent).toContain('1 / 1');
-    const xp = document.querySelector('[data-stat="xp"]')!;
-    expect(xp.querySelector('.stat-number')!.textContent).toBe('0');
-    expect(xp.textContent).toContain('/ 50 XP'); // 10 + 15 + 5 side + 20 Daily Test
-    expect(within(xp as HTMLElement).getByRole('progressbar').getAttribute('aria-valuemax')).toBe('50');
-    expect(xp.textContent).toContain('50 XP nữa');
-    expect(document.querySelector('[data-stat="streak"] .stat-number')!.textContent).toBe('0');
+    const momentum = within(screen.getByRole('region', { name: 'Nhịp học của bạn' }));
+    expect(momentum.getByText('Nhận XP từ bài đầu')).toBeTruthy();
+    expect(momentum.getByText('Bắt đầu chuỗi hôm nay')).toBeTruthy();
+    expect(momentum.getByRole('link', { name: 'Xem tiến độ học tập' }).getAttribute('href')).toBe(`${base}/progress`);
+    expect(momentum.queryByRole('progressbar')).toBeNull();
   });
 
   it('lists the main quests in order with skill, minutes, XP and lock state, then the Daily Test, then collapsed extra practice', async () => {
     await overview();
     const card = screen.getByRole('region', { name: /Nhiệm vụ hôm nay/u });
-    expect(card.textContent).toContain('0/2 nhiệm vụ chính hoàn thành');
+    expect(card.textContent).toContain('Bắt đầu với nhiệm vụ đầu tiên.');
     const main = within(card).getByRole('region', { name: 'Nhiệm vụ chính' });
     const titles = [...main.querySelectorAll('.task-title')].map((el) => el.textContent);
     expect(titles).toEqual(['Nhiệm vụ một', 'Nhiệm vụ hai']);
@@ -119,12 +143,14 @@ describe('Tổng quan renders the real course data', () => {
     await overview();
     const goal = screen.getByRole('region', { name: 'Đích đến của bạn' });
     expect(goal.textContent).toContain('Khóa thử');
-    expect(goal.textContent).toContain('Chưa đánh giá');
-    expect(goal.textContent).toContain('0/1'); // days done
-    expect(goal.textContent).toContain('Đã học 0/1 ngày đã soạn');
-    expect(goal.textContent).toContain('Ước tính còn ~1 ngày học với 30 phút/ngày');
-    expect(goal.textContent).not.toContain('chưa được soạn');
-    expect(goal.textContent).toContain('0/3 nhiệm vụ'); // vocabulary skill: 3 quests, none done
+    expect(goal.textContent).toContain('Nhịp học bạn chọn · 30 phút mỗi ngày');
+    const bar = within(goal).getByRole('progressbar', { name: 'Tiến độ học theo mục tiêu' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('0');
+    expect(bar.getAttribute('aria-valuemax')).toBe('1');
+    expect(goal.textContent).not.toMatch(/ước tính|0\/1 ngày/iu);
+    const skills = within(goal).getByText('Tiến độ theo kỹ năng').closest('details')!;
+    expect(skills.open).toBe(false);
+    expect(skills.textContent).toContain('0/3 nhiệm vụ');
     const review = screen.getByRole('region', { name: 'Ôn tập thông minh' });
     expect(review.textContent).toContain('Chưa có từ để ôn');
     expect(screen.queryByText(/bảng xếp hạng/iu)).toBeNull();
@@ -151,8 +177,9 @@ describe('Tổng quan renders the real course data', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Chào Minh, tiếp tục hành trình nhé!' })).toBeTruthy();
     expect(document.querySelector('[data-stat="xp"] .stat-number')!.textContent).toBe('10');
     expect(document.querySelector('[data-stat="streak"] .stat-number')!.textContent).toBe('3');
-    expect(screen.getByLabelText('Ngày học hiện tại').textContent).toContain('Tiếp tục ngày 1');
-    expect(screen.getByText('1/2 nhiệm vụ chính hoàn thành', { exact: false })).toBeTruthy();
+    const hero = within(screen.getByRole('region', { name: 'Ngày học hiện tại' }));
+    expect(hero.getByRole('link', { name: 'Học tiếp' }).getAttribute('href')).toBe(`${base}/quest/m2`);
+    expect(screen.getByText('Đã xong 1/2 nhiệm vụ chính')).toBeTruthy();
   });
 });
 
@@ -171,7 +198,8 @@ describe('other pages', () => {
     renderApp(`${base}/skills`);
     expect(await screen.findByRole('heading', { level: 2, name: 'Đang phát triển' })).toBeTruthy();
     expect(screen.getByText('Trang này sẽ có:')).toBeTruthy();
-    clickLink(/Ôn tập thông minh/u);
+    fireEvent.click(desktopGroup('Ôn tập'));
+    fireEvent.click(desktopLink('Ôn tập thông minh'));
     expect(await screen.findByText('Chưa có từ nào được học')).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 2, name: 'Đang phát triển' })).toBeNull();
   });
@@ -211,11 +239,12 @@ describe('other pages', () => {
     const augmented = { ...catalog, entries: catalog.entries.map((entry) => ({ ...entry, loadVocabularyBank: loader })) };
     const view = renderApp(`${base}/vocabulary`, { catalog: augmented });
     expect(await screen.findByText('nơi công cộng')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Cấp độ'), { target: { value: 'dictionary-intermediate' } });
+    await pickDropdown('Cấp độ', 'Trung cấp · từ điển');
     expect(screen.getByText('공공장소')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /thêm.*공공장소/iu }));
     expect(view.store.loadProgress(scope).value.vocab['bank-1']?.state).toBe('reviewing');
-    clickLink(/Ôn tập thông minh/u);
+    fireEvent.click(desktopGroup('Ôn tập'));
+    fireEvent.click(desktopLink('Ôn tập thông minh'));
     expect(await screen.findByText(/1 từ.*đang ôn/iu)).toBeTruthy();
   });
 
@@ -259,7 +288,7 @@ describe('Cài đặt', () => {
     act(() => { fireEvent.change(input, { target: { value: 'Lan Anh' } }); });
     click('Lưu');
     expect(screen.getByText('Đã lưu tên.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Hồ sơ của Lan Anh' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Hồ sơ của Lan Anh' })).toBeTruthy();
     expect(createProgressStore(storage).loadProfile().value.displayName).toBe('Lan Anh');
   });
 
@@ -309,38 +338,64 @@ describe('lesson player inside the shell', () => {
 
 describe('personal goal', () => {
   const profileKey = 'solo:v1:profile';
-  const twoStages = (): ContentPack => {
-    const pack = makePack();
-    return { ...pack, stages: [...pack.stages, { ...pack.stages[0]!, id: 'xx:stage:2', order: 1, labels: { vi: 'Giai đoạn hai' } }] };
-  };
+  const readyId = 'xx:stage:1';
+  const previewId = 'xx:stage:2';
+  const upcomingId = 'xx:stage:3';
 
-  it('changes the goal inline, updates the card and persists it in the profile', async () => {
-    const { storage } = await overview2();
-    const card = () => screen.getByRole('region', { name: 'Đích đến của bạn' });
-    expect(card().textContent).toContain('Nội dung đến Giai đoạn hai chưa được soạn; hiện có đến Giai đoạn');
+  function catalogWithStages() {
+    const pack = makePack();
+    const stage = pack.stages[0]!;
+    const day = pack.days![0]!;
+    return makeCatalog({
+      ...pack,
+      stages: [
+        { ...stage, availability: 'complete' },
+        { ...stage, id: previewId, order: 1, availability: 'preview', labels: { vi: 'Giai đoạn hai' } },
+        { ...stage, id: upcomingId, order: 2, availability: 'upcoming', labels: { vi: 'Giai đoạn ba' } },
+      ],
+      days: [day, { ...day, id: 'd2', day: 2, stageId: previewId, unitId: 'xx:unit:2' }],
+    });
+  }
+
+  it('falls back for a previous goal without overwriting the saved preference', async () => {
+    const storage = createMemoryStorage();
+    const store = createProgressStore(storage);
+    const goal = { targetStageId: upcomingId, minutesPerDay: 45 };
+    store.saveProfile({ version: 1, displayName: 'Minh', onboarded: true, course: scope, goals: { [`${LANG}/${COURSE}`]: goal } });
+    await overview({ storage, catalog: catalogWithStages() });
+    const card = within(screen.getByRole('region', { name: 'Đích đến của bạn' }));
+    expect(card.getByText('Giai đoạn', { selector: '.target-band strong' })).toBeTruthy();
+    expect(card.getByText('Nhịp học bạn chọn · 45 phút mỗi ngày')).toBeTruthy();
+    expect(card.getByText('Đang hiển thị cấp cao nhất có lộ trình hoàn chỉnh.')).toBeTruthy();
+    expect(card.getByRole('progressbar', { name: 'Tiến độ học theo mục tiêu' }).getAttribute('aria-valuemax')).toBe('1');
+    expect(JSON.parse(storage.getItem(profileKey)!).data.goals[`${LANG}/${COURSE}`]).toEqual(goal);
+
     click('Đổi mục tiêu');
-    fireEvent.change(within(card()).getByLabelText('Đích đến'), { target: { value: 'xx:stage:1' } });
-    fireEvent.change(within(card()).getByLabelText('Thời gian học mỗi ngày'), { target: { value: '15' } });
+    await openDropdown('Đích đến');
+    expect(within(await screen.findByRole('listbox')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Giai đoạn']);
+    fireEvent.click(screen.getByRole('option', { name: 'Giai đoạn' }));
+    await pickDropdown('Thời gian học mỗi ngày', '15 phút');
     click('Lưu mục tiêu');
-    expect(card().textContent).not.toContain('chưa được soạn');
-    expect(card().textContent).toContain('Ước tính còn ~1 ngày học với 15 phút/ngày');
-    expect(within(card()).queryByLabelText('Đích đến')).toBeNull();
-    const saved = JSON.parse(storage.getItem(profileKey)!) as { data: { goals: Record<string, unknown> } };
-    expect(saved.data.goals[`${LANG}/${COURSE}`]).toEqual({ targetStageId: 'xx:stage:1', minutesPerDay: 15 });
+    expect(card.getByText('Nhịp học bạn chọn · 15 phút mỗi ngày')).toBeTruthy();
+    expect(card.queryByLabelText('Đích đến')).toBeNull();
+    expect(JSON.parse(storage.getItem(profileKey)!).data.goals[`${LANG}/${COURSE}`]).toEqual({ targetStageId: readyId, minutesPerDay: 15 });
   });
 
-  it('offers the same control in Cài đặt', async () => {
-    const { storage } = await overview2(`${base}/settings`);
-    fireEvent.change(screen.getByLabelText('Thời gian học mỗi ngày'), { target: { value: '45' } });
+  it('offers the same target choices in settings and describes the other stages in the roadmap', async () => {
+    const { storage } = renderApp(`${base}/settings`, { catalog: catalogWithStages() });
+    await openDropdown('Đích đến');
+    expect(within(await screen.findByRole('listbox')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Giai đoạn']);
+    fireEvent.click(screen.getByRole('option', { name: 'Giai đoạn' }));
+    await pickDropdown('Thời gian học mỗi ngày', '45 phút');
     click('Lưu mục tiêu');
     expect(screen.getByText('Đã lưu mục tiêu.')).toBeTruthy();
     expect(JSON.parse(storage.getItem(profileKey)!).data.goals[`${LANG}/${COURSE}`].minutesPerDay).toBe(45);
-  });
 
-  async function overview2(path = base) {
-    const storage = createMemoryStorage();
-    renderApp(path, { storage, catalog: makeCatalog(twoStages()) });
-    if (path === base) await screen.findByText('Nhiệm vụ hôm nay'); else await screen.findByRole('heading', { level: 1, name: 'Cài đặt' });
-    return { storage };
-  }
+    clickLink('Xem các cấp độ trong lộ trình');
+    const preview = within(await screen.findByRole('region', { name: 'Giai đoạn hai' }));
+    expect(preview.getByText('Đang bổ sung')).toBeTruthy();
+    const upcoming = within(screen.getByRole('region', { name: 'Sắp ra mắt' }));
+    expect(upcoming.getByText('Giai đoạn ba')).toBeTruthy();
+    expect(upcoming.queryByRole('progressbar')).toBeNull();
+  });
 });

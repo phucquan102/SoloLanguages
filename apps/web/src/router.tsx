@@ -99,7 +99,7 @@ export function parseRoute(path: string): Route {
   const parts = path.split('/').filter(Boolean).map(decode);
   if (parts.some((part) => part === undefined)) return { name: 'not-found' };
   const [root, language, course, kind, id, ...extra] = parts as string[];
-  if (root === undefined) return { name: 'home' };
+  if (root === undefined || (root === 'app' && language === undefined)) return { name: 'home' };
   if (root === 'admin') return language === undefined ? { name: 'admin' } : { name: 'not-found' };
   if (root === 'courses') return language === undefined ? { name: 'picker' } : { name: 'not-found' };
   if (root !== 'learn' || !language || !course || extra.length > 0) return { name: 'not-found' };
@@ -114,7 +114,7 @@ export function parseRoute(path: string): Route {
 
 const base = (language: string, course: string): string => `/learn/${encodeURIComponent(language)}/${encodeURIComponent(course)}`;
 export const paths = {
-  home: (): string => '/',
+  home: (): string => '/app',
   picker: (): string => '/courses',
   admin: (): string => '/admin',
   course: base,

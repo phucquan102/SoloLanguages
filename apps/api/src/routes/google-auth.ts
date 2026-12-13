@@ -17,11 +17,11 @@ const flow = z.object({
 });
 
 function returnPath(value: string | undefined, origin: string): string {
-  if (!value?.startsWith('/') || value.length > 1024) return '/';
+  if (!value?.startsWith('/') || value.length > 1024) return '/app';
   const url = URL.parse(value, origin);
-  if (!url || url.origin !== origin) return '/';
-  const appRoute = ['/', '/courses', '/admin'].includes(url.pathname) || url.pathname.startsWith('/learn/');
-  if (!appRoute) return '/';
+  if (!url || url.origin !== origin) return '/app';
+  const appRoute = ['/app', '/app/', '/courses', '/admin'].includes(url.pathname) || url.pathname.startsWith('/learn/');
+  if (!appRoute) return '/app';
   url.searchParams.delete('googleAuth');
   return url.pathname + url.search + url.hash;
 }
@@ -45,10 +45,15 @@ export function googleAuthRoutes(services: Services) {
   };
 
   app.get('/google', async (c) => {
+    c.header('Referrer-Policy', 'no-referrer');
     const target = returnPath(c.req.query('returnTo'), env.CORS_ORIGIN);
     const link = c.req.query('intent') === 'link';
     const localSession = link ? session.hash(c) : undefined;
-    if (link && (!localSession || !await session.account(c))) return c.redirect(destination(target, 'sign_in'), 303);
+    if (link) {
+      const account = await session.account(c);
+      if (!localSession || !account) return c.redirect(destination(target, 'sign_in'), 303);
+      if (c.req.query('account') !== account.id) return c.redirect(destination(target, 'account_changed'), 303);
+    }
     const state = randomChallenge();
     const nonce = randomChallenge();
     const verifier = randomChallenge();
@@ -60,11 +65,11 @@ export function googleAuthRoutes(services: Services) {
   app.get('/google/callback', async (c) => {
     c.header('Referrer-Policy', 'no-referrer');
     const raw = await getSignedCookie(c, config.clientSecret, flowCookie);
-    if (!raw) return c.redirect(destination('/', 'retry'), 303);
+    if (!raw) return c.redirect(destination('/app', 'retry'), 303);
     let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch { return c.redirect(destination('/', 'retry'), 303); }
+    try { parsed = JSON.parse(raw); } catch { return c.redirect(destination('/app', 'retry'), 303); }
     const transaction = flow.safeParse(parsed);
-    if (!transaction.success) return c.redirect(destination('/', 'retry'), 303);
+    if (!transaction.success) return c.redirect(destination('/app', 'retry'), 303);
     const { state, nonce, verifier, expiresAt, localSession, returnTo } = transaction.data;
     const redirect = (result?: string) => c.redirect(destination(returnTo, result), 303);
     const responseState = c.req.query('state');
@@ -95,7 +100,7 @@ export function googleAuthRoutes(services: Services) {
     // Legacy password accounts may have been created without proving ownership of the email.
     if (!account) return redirect('link_required');
     if (!await session.start(c, account.id)) return redirect('suspended');
-    return redirect();
+    return redirect('signed_in');
   });
   return app;
 }

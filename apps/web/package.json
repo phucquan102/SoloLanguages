@@ -11,17 +11,18 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@headlessui/react": "2.2.10",
+    "@solo/api-contract": "0.1.0",
     "@solo/content-schema": "0.1.0",
     "@solo/core": "0.1.0",
+    "@solo/course-catalog": "0.1.0",
     "@solo/lang-en": "0.1.0",
     "@solo/lang-ko": "0.1.0",
     "@solo/lang-zh": "0.1.0",
     "@solo/language-sdk": "0.1.0",
     "hangul-writer": "1.0.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "@solo/course-catalog": "0.1.0",
-    "@solo/api-contract": "0.1.0"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",

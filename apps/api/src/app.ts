@@ -1,14 +1,15 @@
+import { accountContextHeader } from '@solo/api-contract/account-context';
 import type { ErrorResponse } from '@solo/api-contract';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
-import { getCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { requestId } from 'hono/request-id';
 import { secureHeaders } from 'hono/secure-headers';
 import { healthRoutes } from './routes/health.ts';
-import { authRoutes, cookieName, tokenHash } from './routes/auth.ts';
+import { authRoutes } from './routes/auth.ts';
+import { requireAccountContext, sessionAccess, tokenHash } from './sessions.ts';
 import { studyRoutes } from './routes/study.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { feedbackRoutes } from './routes/feedback.ts';
@@ -29,6 +30,7 @@ export function createApp(deps: AppDeps) {
   const { env, ping, repository, courses, now, readyTimeoutMs = 2000 } = deps;
   const app = new Hono<ApiEnv>();
   const quiet = env.NODE_ENV === 'test';
+  const session = sessionAccess(deps);
   const fail = (c: { get(key: 'requestId'): string }, code: string, message: string): ErrorResponse => ({
     error: { code, message, requestId: c.get('requestId') },
   });
@@ -45,7 +47,7 @@ export function createApp(deps: AppDeps) {
     c.header('Cache-Control', 'no-store');
     await next();
   });
-  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true, allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'], allowHeaders: ['Content-Type'], exposeHeaders: ['X-Request-Id', 'Retry-After'] }));
+  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true, allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'], allowHeaders: ['Content-Type', accountContextHeader], exposeHeaders: ['X-Request-Id', 'Retry-After'] }));
   app.use('/v1/*', async (c, next) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.req.header('Origin') !== env.CORS_ORIGIN) {
       throw new ApiError(403, 'origin_forbidden', 'Request origin is not allowed');
@@ -69,9 +71,13 @@ export function createApp(deps: AppDeps) {
   });
   app.route('/v1/auth', authRoutes(deps));
   app.use('/v1/*', async (c, next) => {
-    const token = getCookie(c, cookieName(env.NODE_ENV === 'production'));
-    const account = token && /^[a-zA-Z0-9_-]{43}$/u.test(token) ? await repository.findSession(tokenHash(token), now()) : undefined;
+    const account = await session.account(c);
     if (!account) throw new ApiError(401, 'unauthenticated', 'Sign in to continue');
+    const expected = c.req.header(accountContextHeader);
+    // An unbound GET /me is the bootstrap. All other private handlers require a bound account.
+    if (expected !== undefined || c.req.path !== '/v1/me' || !['GET', 'HEAD'].includes(c.req.method)) {
+      requireAccountContext(expected, account);
+    }
     c.set('account', account);
     await next();
   });

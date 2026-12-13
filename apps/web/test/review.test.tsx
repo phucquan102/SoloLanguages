@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryStorage, createProgressStore, emptyProgress, progressReducer } from '@solo/core';
 import type { Progress, ProgressAction } from '@solo/core';
 import type { ContentPack } from '@solo/content-schema';
-import { answerChoice, click, clickLink, COURSE, LANG, makeCatalog, makePack, renderApp } from './fixtures.tsx';
+import { answerChoice, click, COURSE, LANG, makeCatalog, makePack, renderApp } from './fixtures.tsx';
 
 const base = `/learn/${LANG}/${COURSE}`;
 const scope = { language: LANG, course: COURSE };
@@ -177,12 +177,13 @@ describe('Ôn tập thông minh page', () => {
 });
 
 describe('Luyện nghe', () => {
-  it('has a sidebar shortcut after Ôn tập thông minh that opens the review page in Nghe mode', async () => {
+  it('opens Luyện nghe from Luyện tập in Nghe mode', async () => {
     open(base, learn(['v1', 'v2', 'v3']).storage);
     await screen.findByText('Nhiệm vụ hôm nay');
-    const links = within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getAllByRole('link').map((a) => a.textContent);
-    expect(links.indexOf('♫Luyện nghe')).toBe(links.indexOf('↻Ôn tập thông minh') + 1);
-    clickLink(/Luyện nghe/u);
+    const menu = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
+    const practice = menu.getByRole('link', { name: /Luyện tập.*Luyện nghe/u });
+    expect(practice.getAttribute('href')).toBe(`${base}/listening`);
+    fireEvent.click(practice);
     const chip = await screen.findByRole('button', { name: 'Nghe', pressed: true });
     expect(chip).toBeTruthy();
   });

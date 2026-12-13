@@ -19,6 +19,7 @@ export interface CatalogEntry {
   readonly course: string;
   readonly languageName: string;
   readonly courseLabel: string;
+  readonly examFramework?: string;
   readonly glyph: string;
   /** BCP 47 tag of the target language, for `lang` attributes on target-language text. */
   readonly bcp47: string;
@@ -64,11 +65,14 @@ export function buildEntries(mod: LanguageModule, pack: ContentPack, messages: M
     const placement=quickPlacement(index,mod.placement);
     if(mod.placement?.course===course.code&&mod.placement.checkpoints&&!placement)throw new Error('Invalid placement plan');
     const loadBank = vocabularyBanks[manifest.code];
+    const framework = mod.levelFrameworks.find((item) => item.code === course.framework && item.certification);
+    const examFramework = framework ? messages[`framework.${framework.code}`] : undefined;
     entries.push({
       language: manifest.code,
       course: course.code,
       languageName: displayName(mod),
       courseLabel: Object.hasOwn(messages, `course.${course.code}`) ? messages[`course.${course.code}`]! : course.code,
+      ...(examFramework ? { examFramework } : {}),
       glyph: manifest.glyph,
       bcp47: manifest.bcp47,
       pack,

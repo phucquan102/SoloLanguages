@@ -1,3 +1,4 @@
+import { accountContextHeader } from '@solo/api-contract/account-context';
 import type { AuthResponse, LearningResponse, LessonResponse, ReviewResponse, TestResponse } from '@solo/api-contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
@@ -14,9 +15,10 @@ const now = new Date('2026-11-26T18:00:00Z'); // November 27 in the study time z
 let repository: ReturnType<typeof memoryRepository>;
 let app: ReturnType<typeof createApp>;
 let cookie: string;
+let accountId: string;
 const input = (id: string, value = 0) => [{ questionId: id, input: value }];
-async function request(path: string, method = 'GET', data?: unknown, options: { cookie?: string; origin?: string } = {}) {
-  return app.request(path, { method, headers: { Origin: options.origin ?? origin, 'Content-Type': 'application/json', Cookie: options.cookie ?? cookie }, ...(data === undefined ? {} : { body: JSON.stringify(data) }) });
+async function request(path: string, method = 'GET', data?: unknown, options: { cookie?: string; origin?: string; expectedAccount?: string } = {}) {
+  return app.request(path, { method, headers: { Origin: options.origin ?? origin, 'Content-Type': 'application/json', Cookie: options.cookie ?? cookie, [accountContextHeader]: options.expectedAccount ?? accountId }, ...(data === undefined ? {} : { body: JSON.stringify(data) }) });
 }
 async function complete(id: string, revision: number) {
   return request(`${base}/quests/quest-${id}/lessons/${id}/submit`, 'POST', { revision, answers: input(`q-${id}`) });
@@ -25,6 +27,7 @@ beforeEach(async () => {
   repository = memoryRepository();
   app = createApp({ env: parseEnv({ DATABASE_URL: 'postgres://test@localhost/test', NODE_ENV: 'test' }), repository, courses: [fixtureCourse(), fixtureCourse('xy')], now: () => now, ping: async () => {} });
   const user = await repository.createAccount('learner@example.com', await hashPassword(password), 'Minh');
+  accountId = user!.id;
   const token = 'a'.repeat(43);
   await repository.createSession(user!.id, tokenHash(token), new Date(now.getTime() + 60_000));
   cookie = `solo-session=${token}`;
@@ -50,9 +53,10 @@ describe('health and transport', () => {
   it('rejects missing/foreign origins before any write, and supports credentialed CORS', async () => {
     expect((await request('/v1/auth/logout', 'POST', {}, { origin: 'https://evil.example' })).status).toBe(403);
     expect((await app.request('/v1/auth/logout', { method: 'POST' })).status).toBe(403);
-    const response = await app.request('/v1/auth/login', { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' } });
+    const response = await app.request('/v1/auth/login', { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': accountContextHeader } });
     expect(response.headers.get('access-control-allow-origin')).toBe(origin);
     expect(response.headers.get('access-control-allow-credentials')).toBe('true');
+    expect(response.headers.get('access-control-allow-headers')?.toLowerCase()).toContain(accountContextHeader.toLowerCase());
   });
   it('rejects malformed JSON, wrong content type, unknown fields and oversized bodies', async () => {
     const headers = { Origin: origin, 'Content-Type': 'application/json' };
@@ -155,7 +159,7 @@ describe('server-owned learning state', () => {
     const other = await repository.createAccount('another@example.com', 'test-hash', 'An');
     const otherToken = 'd'.repeat(43);
     await repository.createSession(other!.id, tokenHash(otherToken), new Date(now.getTime() + 60_000));
-    const otherProgress = await request(`${base}/progress?view=compact`, 'GET', undefined, { cookie: `solo-session=${otherToken}` });
+    const otherProgress = await request(`${base}/progress?view=compact`, 'GET', undefined, { cookie: `solo-session=${otherToken}`, expectedAccount: other!.id });
     expect(otherProgress.headers.get('cache-control')).toBe('no-store');
     expect(await otherProgress.json()).toMatchObject({ revision: 0, progress: { xp: 0 } });
   });
@@ -207,7 +211,7 @@ describe('server-owned learning state', () => {
     expect(otherCourse.streak.current).toBe(1);
     const user = await repository.createAccount('other@example.com', 'unused', 'Lan');
     await repository.createSession(user!.id, tokenHash('c'.repeat(43)), new Date(now.getTime() + 60_000));
-    const otherUser = await (await request(`${base}/progress`, 'GET', undefined, { cookie: `solo-session=${'c'.repeat(43)}` })).json() as LearningResponse;
+    const otherUser = await (await request(`${base}/progress`, 'GET', undefined, { cookie: `solo-session=${'c'.repeat(43)}`, expectedAccount: user!.id })).json() as LearningResponse;
     expect(otherUser.progress.xp).toBe(0);
     expect(otherUser.streak.current).toBe(0);
   });

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ContentPack, Lesson, LessonBlock, Question } from '@solo/content-schema';
 import { createMemoryStorage, createProgressStore, progressKey } from '@solo/core';
 import type { KeyValueStorage } from '@solo/core';
@@ -61,6 +61,7 @@ const textTools = {
 export function makeModule(speechTags: string[] = ['xx-YY']): LanguageModule {
   return {
     manifest: { code: LANG, bcp47: LANG, nativeName: 'Native', glyph: 'XX', names: { vi: 'Ngôn ngữ thử' }, scripts: ['Latn'], direction: 'ltr', version: '0.1.0' },
+    levelFrameworks: [],
     courses: [{ code: COURSE, framework: 'f', levels: [] }, { code: 'stub', framework: 'f', levels: [] }],
     textTools,
     speech: { tags: speechTags },
@@ -105,3 +106,26 @@ export const answerTyped = (value: string) => {
 };
 
 export { progressKey };
+
+/** Choose a labelled option through the shared dropdown, as a learner would. */
+export async function openDropdown(label: string) {
+  const trigger = await waitFor(() => {
+    const button = screen.getByRole('button', { name: label }) as HTMLButtonElement;
+    if (button.disabled) throw new Error('Waiting for the dropdown to be interactive');
+    return button;
+  });
+  fireEvent.click(trigger);
+  return trigger;
+}
+
+export async function pickDropdown(label: string, option: string, search?: string) {
+  const trigger = await openDropdown(label);
+  if (search) fireEvent.change(await screen.findByRole('combobox', { name: `Tìm trong ${label}` }), { target: { value: search } });
+  const item = await screen.findByRole('option', { name: option });
+  // Headless UI handles combobox selection on mousedown to keep the input focused.
+  fireEvent.mouseDown(item, { button: 0 });
+  if (item.isConnected) fireEvent.click(item);
+  await waitFor(() => {
+    if (trigger.getAttribute('aria-expanded') !== 'false') throw new Error('Waiting for the dropdown to close');
+  });
+}

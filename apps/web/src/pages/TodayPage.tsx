@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { collectErrors, dueCount, isAiDraft, learnedWords, percentOf } from '@solo/core';
+import { collectErrors, computeGoalProgress, dueCount, isAiDraft, learnedWords, percentOf, resolveText } from '@solo/core';
 import type { DayState } from '@solo/core';
 import type { CatalogEntry } from '../catalog.tsx';
 import { DraftBadge } from '../components/DraftBadge.tsx';
@@ -9,111 +9,108 @@ import { QuestList } from '../components/QuestList.tsx';
 import { SystemBox, nextAction } from '../components/SystemBox.tsx';
 import { TestRow } from '../components/TestRow.tsx';
 import { GoalEditor, useGoal } from '../components/GoalEditor.tsx';
-import { skillLabel, stageLabel } from '../components/helpers.ts';
+import { skillLabel, stageLabel, unitTitle } from '../components/helpers.ts';
 import { t } from '../i18n/t.ts';
+import { UI_LOCALE } from '../config.ts';
+import { NavIcon } from '../components/NavIcon.tsx';
+import './today-page.css';
 import { Link, paths } from '../router.tsx';
 import { useCourse, useProfile, useStreak } from '../state.tsx';
 import { useCourseWords } from '../review/words.ts';
 
-function HeroArt() {
+function Welcome({ entry, name, fresh, complete }: {
+  readonly entry: CatalogEntry; readonly name: string; readonly fresh: boolean; readonly complete: boolean;
+}) {
+  const greeting = entry.messages['feature.dashboard.greeting'];
   return (
-    <div className="hero-art" aria-hidden="true">
-      <svg viewBox="0 0 230 200" focusable="false">
-        <circle cx="143" cy="99" r="84" fill="#e8e0fb" opacity=".6" />
-        <ellipse cx="137" cy="176" rx="81" ry="11" fill="#ded4f3" opacity=".5" />
-        <path d="M45 155 Q135 160 101 111 Q60 65 157 62" stroke="#c8b8eb" fill="none" strokeWidth="2" strokeDasharray="5 5" />
-        <path d="M48 142h48v25H48z" fill="#bdabe9" />
-        <path d="M95 113h48v54H95z" fill="#a28bdc" />
-        <path d="M142 81h48v86h-48z" fill="#8770cc" />
-        <path d="M160 81V24" stroke="#675196" strokeWidth="3" />
-        <path d="M161 25h38l-9 12 9 12h-38z" fill="#6953b4" />
-        <circle cx="58" cy="133" r="16" fill="white" stroke="#b4a0de" />
-        <path d="m54 133 3 3 6-7" stroke="#8c73c6" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="m205 91 3-7 3 7 7 3-7 3-3 7-3-7-7-3z" fill="#bca6e4" />
-        <circle cx="72" cy="40" r="4" fill="#d5c4ed" />
-        <path d="m119 26 2-5 2 5 5 2-5 2-2 5-2-5-5-2z" fill="#c0acde" />
-      </svg>
-    </div>
+    <header className="dash-welcome">
+      <p className="dash-course">{entry.languageName} <span aria-hidden="true">·</span> {entry.courseLabel}</p>
+      <h1>{greeting && !complete
+        ? <><span lang={entry.bcp47}>{greeting}</span>, {name}! <span className="dash-wave" aria-hidden="true">👋</span></>
+        : t(complete ? 'dash.greetingDone' : fresh ? 'dash.greetingNew' : 'dash.greeting', { name })}</h1>
+      {!complete ? <p className="sub">{t(fresh ? 'dash.subtitle' : 'dash.welcomeBack')}</p> : null}
+    </header>
   );
 }
 
-function Hero({ entry, state }: { readonly entry: CatalogEntry; readonly state: DayState }) {
-  const { stats, course } = useCourse();
-  const stage = entry.index.stages.find((item) => item.id === state.day.stageId);
-  const minutes = state.mainQuests.reduce((sum, item) => sum + item.quest.minutes, 0);
-  const started = state.mainQuests.some((item) => item.status === 'done') || state.test?.record !== undefined;
-  const fresh = stats.completedDays === 0 && stats.earnedXp === 0;
-  const { cta } = nextAction(entry, state);
-  const ctaLabel = state.next.kind === 'quest' ? t(started ? 'dash.continueDay' : 'dash.startDay', { n: state.day.day }) : cta?.label;
+function LessonHero({ entry, state, dayView }: { readonly entry: CatalogEntry; readonly state: DayState; readonly dayView: boolean }) {
+  const { title, cta } = nextAction(entry, state);
+  const nextQuest = state.mainQuests.find((item) => item.status === 'available');
+  const unit = unitTitle(entry.index.units.get(state.day.unitId), '');
+  const lessonOpen = state.next.kind === 'quest';
+  const examTitle = state.next.kind === 'daily-test' ? resolveText(state.test?.test.exam?.title, UI_LOCALE) : '';
+  const day = t('today.day', { n: state.day.day });
   const ctaTo = cta?.to ?? paths.section(entry.language, entry.course, 'roadmap');
+  const ctaLabel = lessonOpen ? t(state.mainQuests.some((item) => item.status === 'done') ? 'dash.continueLesson' : 'dash.startLesson') : cta?.label;
+  const step = state.mainQuests.findIndex((item) => item.status === 'available') + 1;
+
   return (
-    <section className="hero" aria-label={t('dash.heroLabel')}>
-      <div className="hero-copy">
-        <div className="eyebrow">{t('dash.stage', { n: (stage?.order ?? 0) + 1 })}{stage ? ` · ${stageLabel(stage)}` : ''}</div>
-        <h2>{course.complete ? <>{t('dash.heroDone1')}<br />{t('dash.heroDone2')}</> : fresh ? <>{t('dash.hero1')}<br />{t('dash.hero2')}</> : <>{t('dash.heroKeep1')}<br />{t('dash.heroKeep2')}</>}</h2>
-        <p>{fresh ? <>{t('dash.heroBody1')}<br />{t('dash.heroBody2')}</> : t('dash.heroBodyKeep')}</p>
-        <div className="hero-actions">
-          <Link className="primary" to={ctaTo} prefetch>{ctaLabel ?? t('dash.viewRoadmap')} <span aria-hidden="true">→</span></Link>
-          <span className="hero-time"><span aria-hidden="true">◷ </span>{t('dash.heroMeta', { minutes, n: state.mainQuests.length })}</span>
-        </div>
+    <section className="dash-lesson" aria-label={t('dash.heroLabel')}>
+      <div className="dash-lesson-copy">
+        <p className="dash-lesson-label">{t(dayView ? 'dash.selectedLesson' : 'dash.todayLesson')}</p>
+        <h2>{state.phase === 'complete' ? t('dash.sessionDone') : state.phase === 'locked' ? t('phase.locked.title') : examTitle || title}</h2>
+        <p className="dash-lesson-context">{day}{unit ? ` · ${unit}` : ''}</p>
+        {nextQuest ? <p className="dash-lesson-meta">
+          <NavIcon name="clock" />
+          {t('dash.lessonStep', { minutes: nextQuest.quest.minutes, step, total: state.mainQuests.length })}
+        </p> : null}
+        <Link className="dash-start" to={ctaTo} prefetch>{ctaLabel ?? t('dash.viewRoadmap')} <NavIcon name="arrow" /></Link>
       </div>
-      <HeroArt />
+      <span className="dash-lesson-art" aria-hidden="true" lang={entry.bcp47}>{entry.glyph}</span>
     </section>
   );
 }
 
-function StatCards() {
+function MomentumCard() {
   const { stats, entry } = useCourse();
-  const streak = useStreak();
-  const stage = stats.stages[Math.max(0, stats.currentStageIndex)]?.stage;
-  const remaining = Math.max(0, stats.totalXp - stats.earnedXp);
+  const { current, streak } = useStreak();
   return (
-    <div className="stats-row">
-      <div className="stat" data-stat="level">
-        <div className="stat-top">{t('dash.level')} <span className="stat-icon" aria-hidden="true">♧</span></div>
-        <div className="stat-value">{Math.max(0, stats.currentStageIndex) + 1} <small>/ {stats.stages.length}</small></div>
-        <div className="stat-foot">{stage ? stageLabel(stage) : entry.courseLabel}{stage?.levelCode && stage.levelCode !== stageLabel(stage) ? ` · ${stage.levelCode}` : ''}</div>
-      </div>
-      <div className="stat" data-stat="xp">
-        <div className="stat-top">{t('dash.xp')} <span className="stat-icon" aria-hidden="true">ϟ</span></div>
-        <div className="stat-value"><span className="stat-number">{stats.earnedXp}</span> <small>/ {t('common.xp', { n: stats.totalXp })}</small></div>
-        <div className="bar" role="progressbar" aria-label={t('dash.xp')} aria-valuemin={0} aria-valuemax={stats.totalXp} aria-valuenow={Math.min(stats.earnedXp, stats.totalXp)}>
-          <i style={{ width: `${percentOf(stats.earnedXp, stats.totalXp)}%` }} />
+    <section className="card dash-momentum" aria-labelledby="momentum-title">
+      <h2 id="momentum-title">{t('dash.momentum')}</h2>
+      <div className="dash-momentum-row" data-stat="streak">
+        <span className="dash-momentum-icon dash-momentum-icon-warm"><NavIcon name="flame" /></span>
+        <div><span>{t('dash.streak')}</span><strong>{current > 0
+          ? <><span className="stat-number">{current}</span> {t('dash.days')}</>
+          : t('dash.streakStart')}</strong>
+          {streak.best > 0 ? <small>{t('dash.streakBest', { n: streak.best })}</small> : null}
         </div>
-        <div className="stat-foot">{remaining > 0 ? t('dash.xpLeft', { n: remaining }) : t('dash.xpAll')}</div>
       </div>
-      <div className="stat" data-stat="streak">
-        <div className="stat-top">{t('dash.streak')} <span className="stat-icon warm" aria-hidden="true">♨</span></div>
-        <div className="stat-value"><span className="stat-number">{streak.current}</span> <small>{t('dash.days')}</small></div>
-        <div className="stat-foot">{streak.streak.best > 0 ? t('dash.streakBest', { n: streak.streak.best }) : t('dash.streakStart')}</div>
+      <div className="dash-momentum-row" data-stat="xp">
+        <span className="dash-momentum-icon"><NavIcon name="zap" /></span>
+        <div><span>{t('dash.xp')}</span><strong>{stats.earnedXp > 0
+          ? <><span className="stat-number">{stats.earnedXp}</span> XP</>
+          : t('dash.xpStart')}</strong></div>
       </div>
-    </div>
+      <Link className="link" to={paths.section(entry.language, entry.course, 'progress')}>{t('dash.viewProgress')}</Link>
+    </section>
   );
 }
 
-function TodayCard({ entry, state }: { readonly entry: CatalogEntry; readonly state: DayState }) {
+function TodayCard({ entry, state, detailed }: { readonly entry: CatalogEntry; readonly state: DayState; readonly detailed: boolean }) {
   const { course } = useCourse();
   const doneCount = state.mainQuests.filter((item) => item.status === 'done').length;
+  const showPhase = detailed || state.phase === 'test-failed' || state.phase === 'complete';
   return (
     <section className="card today-card" aria-labelledby="today-title">
       <div className="card-head">
         <h2 id="today-title">{t('today.title')}{isAiDraft(entry.index.units.get(state.day.unitId)) ? <DraftBadge /> : null}</h2>
-        <span className="tag">{t('today.dayOf', { n: state.day.day, total: course.days.length })}</span>
+        <span className="tag">{t('today.day', { n: state.day.day })}</span>
       </div>
-      <p className="sub">{t('dash.mainDone', { done: doneCount, total: state.mainQuests.length })} · {t('dash.slow')}</p>
+      <p className="sub">{doneCount === 0
+        ? t('dash.todayStep')
+        : t('dash.mainDone', { done: doneCount, total: state.mainQuests.length })}</p>
       {course.complete && course.current?.day.id === state.day.id ? <Notice>{t(course.days.some(day=>day.bypassed)?'placement.routeDone':'today.courseDone')}</Notice> : null}
       {!state.unlocked ? <Notice tone="warn">{t('today.dayLocked')}</Notice> : null}
-      <SystemBox entry={entry} state={state} />
-      <PhaseBanner entry={entry} state={state} />
+      {detailed ? <SystemBox entry={entry} state={state} /> : null}
+      {showPhase ? <PhaseBanner entry={entry} state={state} /> : null}
+      {!showPhase && state.phase === 'ready-for-test' ? <p className="dash-ready">{t('phase.ready-for-test.title')}</p> : null}
 
       <section aria-label={t('today.main')}>
-        <div className="qs-section"><b>{t('today.main').toUpperCase()}</b><span>{t('today.mainHint')}</span></div>
         <QuestList entry={entry} items={state.mainQuests} />
       </section>
 
       {state.test ? (
         <section aria-label={t('today.test')}>
-          <div className="qs-section"><b>{t('today.test').toUpperCase()}</b><span>{t('dash.testAfter')}</span></div>
           <TestRow entry={entry} test={state.test} />
         </section>
       ) : null}
@@ -130,56 +127,49 @@ function TodayCard({ entry, state }: { readonly entry: CatalogEntry; readonly st
 }
 
 function GoalCard() {
-  const { entry, stats } = useCourse();
-  const { goal: savedGoal, progress: progressGoal } = useGoal();
+  const { entry, course, stats } = useCourse();
+  const { goal, stages, usingFallback } = useGoal();
   const [editing, setEditing] = useState(false);
-  const first = stats.stages[0]?.stage;
-  const target = stats.stages.find((summary) => summary.stage.id === progressGoal?.targetStageId)?.stage;
-  const lastAuthored = stats.stages.find((summary) => summary.stage.id === progressGoal?.lastAuthoredStageId)?.stage;
+  const target = stages.find((stage) => stage.id === goal?.targetStageId);
   const current = stats.stages[Math.max(0, stats.currentStageIndex)]?.stage;
-  const goal = target ? stageLabel(target) : entry.courseLabel;
-  const last = target;
+  const title = target ? stageLabel(target) : entry.courseLabel;
+  const progress = goal ? computeGoalProgress(entry.index, course, goal.targetStageId, goal.minutesPerDay) : undefined;
+
   return (
     <section className="card target" aria-labelledby="goal-title">
       <div className="target-top"><h2 id="goal-title">{t('dash.goal')}</h2><span className="flag" aria-hidden="true">⚑</span></div>
-      <div className="target-band"><strong className={goal.length > 7 ? 'long' : undefined}>{goal}</strong><span>{entry.languageName} · {entry.courseLabel}</span></div>
-      <div className="target-caption">{t('dash.goalCaption')}</div>
-      {progressGoal && savedGoal ? (
+      <div className="target-band"><strong className={title.length > 7 ? 'long' : undefined}>{title}</strong><span>{entry.languageName} · {entry.courseLabel}</span></div>
+      {goal && progress ? (
         <div className="goal-summary">
-          <div className="small-row"><span>{t('goal.daysAuthored', { done: progressGoal.completedDays, total: progressGoal.totalDays })}</span></div>
-          {progressGoal.targetAuthored ? (
-            <p>{progressGoal.estimatedDays > 0 ? t('goal.estimate', { days: progressGoal.estimatedDays, minutes: savedGoal.minutesPerDay }) : t('goal.estimateDone')}</p>
-          ) : (
-            <p className="goal-note" role="note">
-              {lastAuthored ? t('goal.notAuthored', { target: goal, last: stageLabel(lastAuthored) }) : t('goal.notAuthoredNone', { target: goal })}
-            </p>
-          )}
-          {progressGoal.targetAuthored ? null : <p>{t('goal.estimate', { days: progressGoal.estimatedDays, minutes: savedGoal.minutesPerDay })}</p>}
+          <p>{t('goal.pace', { minutes: goal.minutesPerDay })}</p>
+          {usingFallback ? <p className="goal-note">{t('goal.fallback')}</p> : null}
+          <p id="goal-progress-label">{progress.completedDays > 0
+            ? t('goal.completedSessions', { done: progress.completedDays, total: progress.totalDays })
+            : t('goal.firstSession')}</p>
+          <div className="bar" role="progressbar" aria-labelledby="goal-progress-label" aria-valuemin={0}
+            aria-valuemax={progress.totalDays} aria-valuenow={progress.completedDays}>
+            <i style={{ width: `${percentOf(progress.completedDays, progress.totalDays)}%` }} />
+          </div>
           {editing ? (
-            <div className="goal-panel" role="group" aria-label={t('goal.panelTitle')}><GoalEditor idPrefix="card" onDone={() => setEditing(false)} /></div>
+            <div className="goal-panel" role="group" aria-label={t('goal.panelTitle')}><GoalEditor onDone={() => setEditing(false)} /></div>
           ) : (
-            <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>{t('goal.change')}</button>
+            <button type="button" className="btn btn-ghost goal-edit-button" onClick={() => setEditing(true)}>{t('goal.change')}</button>
           )}
         </div>
       ) : null}
-      <div className="small-row"><span>{first ? stageLabel(first) : ''}</span><span>{last ? stageLabel(last) : ''}</span></div>
-      <div className="bar" role="progressbar" aria-label={t('dash.goalProgress')} aria-valuemin={0} aria-valuemax={stats.totalDays} aria-valuenow={stats.completedDays}>
-        <i style={{ width: `${percentOf(stats.completedDays, stats.totalDays)}%` }} />
-      </div>
       <div className="small-row"><span>{t('dash.currentStage')}</span><span>{current ? stageLabel(current) : '—'}</span></div>
-      <div className="small-row"><span>{t('dash.daysDone')}</span><span>{stats.completedDays}/{stats.totalDays}</span></div>
-      <div className="small-row"><span>{t('dash.assessed')}</span><span>{t('dash.notAssessed')}</span></div>
-      <div className="divider" />
-      <div className="eyebrow small">{t('dash.skills')}</div>
-      {stats.skills.map((skill) => (
-        <div className="skill" key={skill.skill}>
-          <div className="small-row"><span>{skillLabel(entry, skill.skill)}</span><span>{t('dash.skillCount', { done: skill.done, total: skill.total })}</span></div>
-          <div className="bar" role="progressbar" aria-label={skillLabel(entry, skill.skill)} aria-valuemin={0} aria-valuemax={skill.total} aria-valuenow={skill.done}>
-            <i style={{ width: `${percentOf(skill.done, skill.total)}%` }} />
+      <details className="dash-skills">
+        <summary>{t('dash.skills')}</summary>
+        {stats.skills.map((skill) => (
+          <div className="skill" key={skill.skill}>
+            <div className="small-row"><span>{skillLabel(entry, skill.skill)}</span><span>{t('dash.skillCount', { done: skill.done, total: skill.total })}</span></div>
+            <div className="bar" role="progressbar" aria-label={skillLabel(entry, skill.skill)} aria-valuemin={0} aria-valuemax={skill.total} aria-valuenow={skill.done}>
+              <i style={{ width: `${percentOf(skill.done, skill.total)}%` }} />
+            </div>
           </div>
-        </div>
-      ))}
-      <p className="target-caption foot">{t('dash.skillsNote')}</p>
+        ))}
+        <p className="target-caption foot">{t('dash.skillsNote')}</p>
+      </details>
     </section>
   );
 }
@@ -195,8 +185,7 @@ function ReviewCard() {
   return (
     <section className="card" aria-labelledby="review-title">
       <div className="card-head"><h2 id="review-title">{t('nav.review')}</h2><span className="muted-icon" aria-hidden="true">↻</span></div>
-      <div className="review-empty">
-        <div className="round-icon" aria-hidden="true">▣</div>
+      <div className="dash-review-copy">
         <strong>{learned === 0 ? t('dash.reviewNoLearned') : due > 0 ? t('dash.reviewDue', { n: due }) : t('dash.reviewNoneDue')}</strong>
         <p>{learned === 0 ? t('dash.reviewNoLearnedBody') : due > 0 ? t('dash.reviewDueBody') : t('dash.reviewNoneDueBody')}</p>
         {learned > 0 ? <Link className="btn btn-primary" to={paths.section(entry.language, entry.course, 'review')}>{t('dash.reviewStart')}</Link> : null}
@@ -206,18 +195,22 @@ function ReviewCard() {
   );
 }
 
-function DayStrip({ entry, current }: { readonly entry: CatalogEntry; readonly current: DayState }) {
+function DayStrip({ entry, current, showPlacement }: { readonly entry: CatalogEntry; readonly current: DayState; readonly showPlacement: boolean }) {
   const { course, stats } = useCourse();
-  const streak = useStreak();
+  const index = course.days.findIndex((state) => state.day.id === current.day.id);
+  const start = Math.max(0, Math.min(index - 1, course.days.length - 5));
+  const nearby = course.days.slice(start, start + 5);
   return (
     <section className="card week-strip" aria-labelledby="strip-title">
-      <div>
-        <strong id="strip-title"><span aria-hidden="true">✧ </span>{t('dash.stripTitle')}</strong>
-        <p>{t('dash.stripBody', { done: stats.completedDays, total: stats.totalDays })}{streak.current > 0 ? ` · ${t('stats.streakDays', { n: streak.current })}` : ''}</p>
+      <div className="card-head">
+        <div><h2 id="strip-title">{t('dash.stripTitle')}</h2>
+          {stats.completedDays > 0 ? <p>{t('dash.stripBody', { done: stats.completedDays })}</p> : null}
+        </div>
+        <Link className="link" to={paths.section(entry.language, entry.course, 'roadmap')}>{t('dash.viewRoadmap')}</Link>
       </div>
       <nav aria-label={t('today.days')}>
         <ul className="week-days">
-          {course.days.map((item) => {
+          {nearby.map((item) => {
             const label = `D${item.day.day}`;
             const cls = `chip chip-${item.phase}${item.day.id === current.day.id ? ' current' : ''}`;
             return (
@@ -234,39 +227,33 @@ function DayStrip({ entry, current }: { readonly entry: CatalogEntry; readonly c
           })}
         </ul>
       </nav>
+      {showPlacement ? <Link className="link dash-placement" to={paths.section(entry.language, entry.course, 'placement')}>{t('placement.link')}</Link> : null}
     </section>
   );
 }
 
-/** Tổng quan: greeting, hero, stats, today's quests, goal and review on the right, day strip below. */
 export function TodayPage({ dayId }: { readonly dayId?: string | undefined }) {
-  const { entry, course, stats } = useCourse();
+  const { entry, course, progress, stats } = useCourse();
   const { profile } = useProfile();
   const state = dayId ? course.days.find((day) => day.day.id === dayId) : course.current;
   if (course.days.length === 0) return <p>{t('today.noDays')}</p>;
   if (!state) return <Notice tone="warn">{t('common.notFound')}</Notice>;
   const fresh = stats.completedDays === 0 && stats.earnedXp === 0;
+  const offerPlacement = !dayId && fresh && !progress.startingPoint;
   return (
     <div className="dashboard">
-      <div className="heading">
-        <div>
-          <div className="eyebrow">{entry.languageName} · {entry.courseLabel}</div>
-          <h1>{course.complete ? t('dash.greetingDone', { name: profile.displayName }) : t(fresh ? 'dash.greetingNew' : 'dash.greeting', { name: profile.displayName })}</h1>
-          <p className="sub">{t('dash.subtitle')}</p>
+      <Welcome entry={entry} name={profile.displayName} fresh={fresh} complete={course.complete} />
+      <LessonHero entry={entry} state={state} dayView={Boolean(dayId)} />
+      {offerPlacement ? <Link className="link dash-placement dash-placement-first" to={paths.section(entry.language, entry.course, 'placement')}>{t('placement.onboarding')}</Link> : null}
+      <div className="dashboard-body">
+        <div className="dashboard-stack">
+          <TodayCard entry={entry} state={state} detailed={Boolean(dayId)} />
+          <DayStrip entry={entry} current={state} showPlacement={!offerPlacement} />
         </div>
-      </div>
-      <p><Link className="btn btn-ghost" to={paths.section(entry.language,entry.course,'placement')}>{t('placement.link')}</Link></p>
-      <div className="layout">
-        <div className="stack">
-          <Hero entry={entry} state={state} />
-          <StatCards />
-          <TodayCard entry={entry} state={state} />
-          <DayStrip entry={entry} current={state} />
-        </div>
-        <aside className="stack right-rail" aria-label={t('dash.rail')}>
+        <aside className="dashboard-stack dashboard-aside" aria-label={t('dash.rail')}>
+          <MomentumCard />
           <GoalCard />
           <ReviewCard />
-          <section className="quote"><strong>{t('dash.quote')}</strong><p>{t('dash.quoteBody1')}<br />{t('dash.quoteBody2')}</p></section>
         </aside>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage, createProgressStore, progressReducer } from '@solo/core';
-import { click, COURSE, LANG, makeCatalog, makePack, renderApp } from './fixtures.tsx';
+import { click, COURSE, LANG, makeCatalog, makePack, pickDropdown, renderApp } from './fixtures.tsx';
 import { writingCells } from '../src/components/WritingPractice.tsx';
 import { checkStroke, loadPhrase } from '../src/writing/strokes.ts';
 import { drawStroke, skipSample, writePhrase, writingCell } from './write-gesture.ts';
@@ -162,9 +162,8 @@ describe('vocabulary handwriting', () => {
       { id: 'd', headword: '라', stageId: second.id, topic: 'Sức khỏe' },
     ].map((word) => ({ ...word, fields: {}, glosses: { vi: 'từ thử' }, examples: [], provenance: stage.provenance }));
     renderApp(`${base}/vocabulary`, { catalog: makeCatalog({ ...pack, stages: [...pack.stages, second], vocab }) });
-    const level = await screen.findByRole('combobox', { name: 'Cấp độ' });
-    fireEvent.change(level, { target: { value: second.id } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Chủ đề' }), { target: { value: 'Mua sắm' } });
+    await pickDropdown('Cấp độ', 'Cấp 2');
+    await pickDropdown('Chủ đề', 'Mua sắm', 'mua sam');
     expect(screen.queryByText('가')).toBeNull();
     expect(screen.queryByText('라')).toBeNull();
     click('Luyện viết 2 từ đang xem');
@@ -177,7 +176,9 @@ describe('vocabulary handwriting', () => {
   it('opens writing from review even when only one word has been learned', async () => {
     setup();
     await screen.findByText('가나');
-    act(() => fireEvent.click(screen.getByRole('link', { name: /Ôn tập thông minh/u })));
+    const menu = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
+    fireEvent.click(menu.getByRole('button', { name: 'Ôn tập' }));
+    fireEvent.click(menu.getByRole('link', { name: 'Ôn tập thông minh' }));
     await screen.findByRole('group', { name: 'Chế độ ôn' });
     click('Luyện viết');
     const start = screen.getByRole('button', { name: /Ôn .*từ đến hạn|Bắt đầu ôn/u }) as HTMLButtonElement;

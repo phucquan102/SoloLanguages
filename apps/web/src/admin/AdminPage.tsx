@@ -1,4 +1,5 @@
 import type { AdminAccountStatus, AdminOverview, AdminUserRow } from '@solo/api-contract/admin';
+import { Select } from '../components/Select.tsx';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useAccount } from '../account/AccountGate.tsx';
@@ -166,13 +167,10 @@ function AdminUsers() {
     <form className="card admin-filters" onSubmit={search}>
       <label>{t('admin.search')}<input type="search" className="text-input" value={draftQuery} maxLength={120}
         placeholder={t('admin.searchHint')} onChange={(event) => setDraftQuery(event.target.value)} /></label>
-      <label>{t('admin.status')}<select className="text-input" value={status} onChange={(event) => {
-        setPage(1); setStatus(event.target.value as StatusFilter); refresh();
-      }}>
-        <option value="">{t('admin.allStatuses')}</option>
-        <option value="active">{t('admin.active')}</option>
-        <option value="suspended">{t('admin.suspended')}</option>
-      </select></label>
+      <Select label={t('admin.status')} value={status}
+        items={[{ value: '', label: t('admin.allStatuses') }, { value: 'active', label: t('admin.active') },
+          { value: 'suspended', label: t('admin.suspended') }]}
+        onChange={(value) => { setPage(1); setStatus(value as StatusFilter); refresh(); }} />
       <button type="submit" className="btn btn-primary">{t('admin.search')}</button>
       <button type="button" className="btn btn-ghost" onClick={refresh}>{t('admin.refresh')}</button>
     </form>

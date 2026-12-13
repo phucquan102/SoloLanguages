@@ -51,6 +51,7 @@ export const stageSchema = z.strictObject({
   frameworkCode: nonEmpty.optional(),
   levelCode: nonEmpty.nullable(),
   labels: localizedTextSchema,
+  availability: z.enum(['complete', 'preview', 'upcoming']).optional(),
 });
 
 export const vocabExampleSchema = z.strictObject({

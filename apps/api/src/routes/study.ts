@@ -2,7 +2,7 @@ import { publicAccount } from '../sessions.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { courseParams, errorDismissal, profileUpdate, progressReset, reviewSubmission, submission, vocabularyAddition, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
-import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, own, profileReducer, progressReducer, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
+import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, goalStages, own, profileReducer, progressReducer, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
 import type { StudyCourse } from '@solo/course-catalog';
 import type { LearningState } from '@solo/db';
 import { ApiError } from '../errors.ts';
@@ -48,9 +48,10 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
     }
     if (input.course) { courseOf(input.course); profile = profileReducer(profile, { type: 'select-course', course: input.course }); }
     if (input.goal) {
-      const course = courseOf(input.goal);
-      if (!course.index.stages.some((stage) => stage.id === input.goal!.targetStageId)) throw new ApiError(422, 'invalid_goal', 'Goal does not belong to this course');
-      profile = profileReducer(profile, { type: 'set-goal', course: input.goal, goal: input.goal });
+      const goal = input.goal;
+      const course = courseOf(goal);
+      if (!goalStages(course.index).some((stage) => stage.id === goal.targetStageId)) throw new ApiError(422, 'invalid_goal', 'Choose a goal with a complete learning path');
+      profile = profileReducer(profile, { type: 'set-goal', course: goal, goal });
     }
     if (input.onboarded !== undefined) {
       if (input.onboarded && !profile.course) throw new ApiError(422, 'course_required', 'Choose a course before finishing onboarding');

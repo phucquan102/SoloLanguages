@@ -1,3 +1,4 @@
+import { accountContextChanged, accountContextHeader, accountContextRequired } from '@solo/api-contract/account-context';
 import type { AuthResponse, LearningSnapshot, LessonResponse, ProfileUpdate, ReviewResponse, Submission, TestResponse } from '@solo/api-contract';
 import type { Profile, ProgressScope } from '@solo/core';
 
@@ -6,6 +7,12 @@ export class RequestError extends Error {
   readonly code: string;
   constructor(status: number, code: string) { super(code); this.status = status; this.code = code; }
 }
+type AccountScope = {
+  readonly id: string;
+  readonly signal?: AbortSignal;
+  readonly invalid?: (reason: 'changed' | 'expired') => void;
+};
+
 export type Answers = Submission['answers'];
 export type ProfileSnapshot = { data: Profile; revision: number };
 const segment = encodeURIComponent;
@@ -15,33 +22,61 @@ const snapshotPath = (scope: ProgressScope, action: string) => `${coursePath(sco
 export class ApiClient {
   readonly base: string;
   readonly fetcher: typeof fetch;
-  constructor(base = '/api', fetcher: typeof fetch = globalThis.fetch.bind(globalThis)) {
-    this.base = base.replace(/\/$/u, ''); this.fetcher = fetcher;
+  private readonly account: AccountScope | undefined;
+  constructor(base = '/api', fetcher: typeof fetch = globalThis.fetch.bind(globalThis), account?: AccountScope) {
+    this.base = base.replace(/\/$/u, ''); this.fetcher = fetcher; this.account = account;
+  }
+  forAccount(id: string, signal?: AbortSignal, invalid?: AccountScope['invalid']): ApiClient {
+    return new ApiClient(this.base, this.fetcher, { id, ...(signal ? { signal } : {}), ...(invalid ? { invalid } : {}) });
   }
   async request<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal): Promise<T> {
+    const lifetime = this.account?.signal;
+    const requestSignal = lifetime && signal && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([lifetime, signal]) : signal ?? lifetime;
+    const checkActive = () => {
+      lifetime?.throwIfAborted();
+      requestSignal?.throwIfAborted();
+    };
+    const headers: Record<string, string> = {};
+    if (this.account) headers[accountContextHeader] = this.account.id;
+    if (data !== undefined) headers['Content-Type'] = 'application/json';
+    checkActive();
     let response: Response;
     try {
       response = await this.fetcher(`${this.base}${path}`, { method, credentials: 'include', cache: 'no-store',
-        ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
-        ...(signal ? { signal } : {}),
+        ...(Object.keys(headers).length ? { headers } : {}),
+        ...(data === undefined ? {} : { body: JSON.stringify(data) }),
+        ...(requestSignal ? { signal: requestSignal } : {}),
       });
-    } catch (error) {
-      if (signal?.aborted) throw error;
+    } catch {
+      checkActive();
       throw new RequestError(0, 'network_error');
     }
+    checkActive();
     if (!response.ok) {
       const parsed: unknown = await response.json().catch(() => undefined);
       const code = parsed && typeof parsed === 'object' && 'error' in parsed
         && typeof parsed.error === 'object' && parsed.error && 'code' in parsed.error && typeof parsed.error.code === 'string'
         ? parsed.error.code : 'request_failed';
+      checkActive();
+      if (code === accountContextChanged || code === accountContextRequired) this.account?.invalid?.('changed');
+      else if (response.status === 401) this.account?.invalid?.('expired');
       throw new RequestError(response.status, code);
     }
     if (response.status === 204) return undefined as T;
-    try { return await response.json() as T; } catch { throw new RequestError(0, 'invalid_response'); }
+    let value: T;
+    try { value = await response.json() as T; } catch {
+      checkActive();
+      throw new RequestError(0, 'invalid_response');
+    }
+    checkActive();
+    return value;
   }
   providers(signal?: AbortSignal) { return this.request<{ google: boolean }>('/v1/auth/providers', 'GET', undefined, signal); }
   googleUrl(intent: 'login' | 'link', returnTo: string) {
-    return `${this.base}/v1/auth/google?${new URLSearchParams({ intent, returnTo })}`;
+    const params = new URLSearchParams({ intent, returnTo });
+    if (intent === 'link' && this.account) params.set('account', this.account.id);
+    return `${this.base}/v1/auth/google?${params}`;
   }
   me(signal?: AbortSignal) { return this.request<AuthResponse>('/v1/me', 'GET', undefined, signal); }
   login(email: string, password: string) { return this.request<AuthResponse>('/v1/auth/login', 'POST', { email, password }); }

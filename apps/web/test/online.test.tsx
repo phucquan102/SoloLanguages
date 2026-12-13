@@ -1,5 +1,5 @@
 import { skipSample, writePhrase } from './write-gesture.ts';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCourseIndex, createGrader, createMemoryStorage, createProgressStore } from '@solo/core';
 import type { Services } from '../src/state.tsx';
@@ -44,8 +44,9 @@ async function setup({ asAdmin = false } = {}) {
     if (path.endsWith('/submit') && loseResponse) { loseResponse = false; throw new TypeError('lost response after server commit'); }
     return response;
   };
-  const client = new ApiClient('/api', fetcher);
-  const initial = await client.login('learner@example.com', password);
+  const authClient = new ApiClient('/api', fetcher);
+  const initial = await authClient.login('learner@example.com', password);
+  const client = authClient.forAccount(initial.user.id);
   const store = createProgressStore(createMemoryStorage());
   const saveProgress = vi.spyOn(store, 'saveProgress');
   const loadProgress = vi.spyOn(store, 'loadProgress');
@@ -53,7 +54,7 @@ async function setup({ asAdmin = false } = {}) {
   const services: Services = { store, now: () => now, remote: { client, initial, expired } };
   const catalog = makeCatalog(pack);
   const mount = (path = base) => { window.history.pushState(null, '', path); return render(<App load={async () => catalog} services={services} />); };
-  return { repository, user: user!, client, initial, services, catalog, bodies, mount, saveProgress, loadProgress, expired,
+  return { repository, user: user!, authClient, client, initial, services, catalog, bodies, mount, saveProgress, loadProgress, expired,
     pause: () => { hold = true; }, release: () => { hold = false; release?.(); }, lose: () => { loseResponse = true; }, clearCookie: () => { cookie = ''; },
   };
 }
@@ -69,7 +70,7 @@ describe('admin navigation for signed-in users', () => {
   it.each([true, false])('shows the Settings shortcut only for an authorized account (%s)', async (asAdmin) => {
     const app = await setup({ asAdmin });
     window.history.pushState(null, '', `${base}/settings`);
-    render(<AccountGate client={app.client}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    render(<AccountGate client={app.authClient}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
     await screen.findByRole('heading', { name: 'Cài đặt' });
     const shortcut = screen.queryByRole('link', { name: 'Mở trang quản trị' });
     expect(shortcut?.getAttribute('href') ?? null).toBe(asAdmin ? '/admin' : null);
@@ -78,6 +79,30 @@ describe('admin navigation for signed-in users', () => {
 });
 
 describe('server-backed learner experience', () => {
+  it('opens the selected course after registration using the name already entered', async () => {
+    const app = await setup();
+    app.clearCookie();
+    window.history.pushState(null, '', `${base}?auth=register`);
+    render(<AccountGate client={app.authClient}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    await screen.findByRole('heading', { name: 'Tạo tài khoản' });
+    change('Tên hiển thị', 'Quân');
+    change('Email', 'first-course@example.test');
+    change('Mật khẩu', password);
+    click('Hiện mật khẩu');
+    expect(screen.getByLabelText('Mật khẩu').getAttribute('type')).toBe('text');
+    click('Ẩn mật khẩu');
+    click('Tạo tài khoản');
+    await screen.findByRole('heading', { name: 'Chào Quân, bắt đầu hành trình nhé!' });
+    expect(window.location.pathname).toBe(base);
+    expect(window.location.search).toBe('');
+    expect(app.bodies.filter((item) => item.path === '/v1/me/profile')).toMatchObject([
+      { data: { displayName: 'Quân', onboarded: true, course: { language: LANG, course: COURSE } } },
+    ]);
+    const state = await app.authClient.me();
+    expect(state.profile.data).toMatchObject({ displayName: 'Quân', onboarded: true, course: { language: LANG, course: COURSE } });
+    expect(screen.queryByText('Xác nhận danh tính')).toBeNull();
+  });
+
   it('persists handwriting activity from the vocabulary dialog without changing XP or SRS', async () => {
     const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect() {}, fillRect() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {}, arc() {}, fill() {} } as unknown as CanvasRenderingContext2D);
     try {
@@ -112,9 +137,10 @@ describe('server-backed learner experience', () => {
     await screen.findByText('Nhiệm vụ hôm nay');
     await finishFirstLesson();
     expect(screen.queryByText('Bạn nhận +10 XP.')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Về Nhiệm vụ hôm nay' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Học bài tiếp theo' })).toBeNull();
     await act(async () => app.release());
     await screen.findByText('Bạn nhận +10 XP.');
+    expect(screen.getByRole('link', { name: 'Học bài tiếp theo' }).getAttribute('href')).toBe(`${base}/quest/m2`);
     const body = app.bodies.find((item) => item.path.endsWith('/lessons/l1/submit'))!.data;
     expect(body).toEqual({ revision: 0, answers: [{ questionId: 'q1', input: 1 }] });
     expect(app.saveProgress).not.toHaveBeenCalled();
@@ -148,7 +174,9 @@ describe('server-backed learner experience', () => {
     click('Nộp bài');
     await screen.findByRole('heading', { name: 'Đạt' });
     expect((await app.client.progress({ language: LANG, course: COURSE })).progress.tests.t1?.passed).toBe(true);
-    clickLink(/Ôn tập thông minh/u);
+    const menu = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
+    fireEvent.click(menu.getByRole('button', { name: 'Ôn tập' }));
+    fireEvent.click(menu.getByRole('link', { name: 'Ôn tập thông minh' }));
     await screen.findByText(/từ cần ôn hôm nay/u);
     click(/Ôn 1 từ đến hạn/u);
     await screen.findByText('từ thử');
@@ -190,7 +218,7 @@ describe('server-backed learner experience', () => {
     change('Tên hiển thị', 'Lan Anh'); click('Lưu');
     await screen.findByText('Đã lưu tên.');
     expect((await app.client.me()).profile.data.displayName).toBe('Lan Anh');
-    clickLink(/Sổ từ vựng/u); await screen.findByText('가'); click('Tạm bỏ ôn: 가');
+    clickLink('Từ vựng'); await screen.findByText('가'); click('Tạm bỏ ôn: 가');
     await waitFor(async () => expect((await app.client.progress({ language: LANG, course: COURSE })).progress.vocab.v1?.state).toBe('paused'));
     clickLink(/Cài đặt/u); await screen.findByText('Đặt lại tiến độ…'); click('Đặt lại tiến độ…'); click('Xác nhận đặt lại');
     await screen.findByText('Đã đặt lại tiến độ của khóa này.');
@@ -201,7 +229,7 @@ describe('server-backed learner experience', () => {
 describe('account entry', () => {
   it('registers and completes course onboarding on the server', async () => {
     const app = await setup(); app.clearCookie();
-    render(<AccountGate client={app.client}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    render(<AccountGate client={app.authClient}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
     await screen.findByRole('heading', { name: 'Đăng nhập' }); click('Chưa có tài khoản? Tạo tài khoản');
     change('Tên hiển thị', 'Học viên mới'); change('Email', 'new@example.com'); change('Mật khẩu', password); click('Tạo tài khoản');
     await screen.findByText(/hệ thống lựa chọn/u); click('Đồng ý tiếp nhận hệ thống');
@@ -210,13 +238,13 @@ describe('account entry', () => {
     const course = await screen.findByRole('button', { name: /Ngôn ngữ thử · Khóa thử,/u });
     act(() => fireEvent.click(course)); click('Mở nhiệm vụ ngày 1');
     await screen.findByText('Nhiệm vụ hôm nay');
-    const profile = (await app.client.me()).profile.data;
+    const profile = (await app.authClient.me()).profile.data;
     expect(profile.onboarded).toBe(true);
     expect(profile.course).toEqual({ language: LANG, course: COURSE });
   });
   it('signs in through the form and logs out without falling back to the local profile', async () => {
     const app = await setup(); app.clearCookie();
-    render(<AccountGate client={app.client}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    render(<AccountGate client={app.authClient}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
     await screen.findByRole('heading', { name: 'Đăng nhập' });
     change('Email', 'learner@example.com'); change('Mật khẩu', password); click('Đăng nhập');
     await screen.findByText('Nhiệm vụ hôm nay');

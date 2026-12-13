@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { checkDisplayName } from '@solo/core';
 import { CatalogProvider, loadAppCatalog, preloadVocabulary, useCatalog } from './catalog.tsx';
 import type { Catalog } from './catalog.tsx';
 import { PlainShell } from './components/PlainShell.tsx';
@@ -6,10 +7,11 @@ import { CourseSkeleton, LoadingSkeleton } from './components/LoadingSkeleton.ts
 import { t } from './i18n/t.ts';
 import { CoursePicker } from './pages/CoursePicker.tsx';
 import { CourseLoadBoundary } from './components/CourseLoadBoundary.tsx';
+import { Notice } from './components/Notice.tsx';
 import { Onboarding } from './pages/Onboarding.tsx';
 import { Link, navigate, courseContentFor, parseRoute, paths, RoutePrefetch, usePath } from './router.tsx';
 import type { Route } from './router.tsx';
-import { AppStateProvider, defaultServices, useProfile } from './state.tsx';
+import { AppStateProvider, defaultServices, useProfile, useServices } from './state.tsx';
 import type { Services } from './state.tsx';
 import { AccountGate } from './account/AccountGate.tsx';
 import { preloadLearningScreen } from './pages/learning-screens.tsx';
@@ -37,7 +39,7 @@ export interface AppProps {
   readonly services?: Services;
 }
 
-/** `/` opens the last used course, or the course picker when there is none. */
+/** `/app` opens the last used course, or the course picker when there is none. */
 function Home() {
   const state = useCatalog();
   const { profile } = useProfile();
@@ -52,9 +54,32 @@ function Home() {
   return <PlainShell><LoadingSkeleton kind="overview" /></PlainShell>;
 }
 
-function Routes({ route }: { readonly route: Exclude<Route, { readonly name: 'admin' }> }) {
+function FirstCourse({ language, course }: { readonly language: string; readonly course: string }) {
+  const catalog = useCatalog();
+  const { profile, dispatch, error, busy } = useProfile();
+  const submitted = useRef(false);
+  const available = catalog.status === 'ready' && catalog.catalog.entries.some((item) => item.language === language && item.course === course);
+  useEffect(() => {
+    if (!available || error || busy || submitted.current) return;
+    submitted.current = true;
+    dispatch({ type: 'complete-onboarding', displayName: profile.displayName, course: { language, course } });
+  }, [available, busy, course, dispatch, error, language, profile.displayName]);
+
+  const problem = error || (catalog.status === 'error' ? catalog.message : catalog.status === 'ready' && !available ? t('common.notFound') : '');
+  return <PlainShell>{problem ? (
+    <>
+      <Notice tone="warn">{problem}</Notice>
+      <div className="actions">
+        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>{t('sync.reload')}</button>
+        <Link className="btn btn-ghost" to={paths.home()}>{t('shell.switchCourse')}</Link>
+      </div>
+    </>
+  ) : <LoadingSkeleton kind="overview" label={t('onboarding.openingCourse')} />}</PlainShell>;
+}
+
+function Routes({ route, firstCourse }: { readonly route: Exclude<Route, { readonly name: 'admin' }>; readonly firstCourse: boolean }) {
   const { profile } = useProfile();
-  // The first visit (and a restart from Cài đặt) shows onboarding on learning routes.
+  if (firstCourse && route.name === 'today') return <FirstCourse key={`${route.language}/${route.course}`} language={route.language} course={route.course} />;
   if (!profile.onboarded) return <Onboarding />;
   switch (route.name) {
     case 'home':
@@ -70,14 +95,18 @@ function Routes({ route }: { readonly route: Exclude<Route, { readonly name: 'ad
 
 function StudyRoutes({ route, load }: { readonly route: Exclude<Route, { readonly name: 'admin' }>; readonly load?: AppProps['load'] }) {
   const { profile } = useProfile();
-  const language = profile.onboarded ? ('language' in route ? route.language : route.name === 'home' ? profile.course?.language : undefined) : undefined;
+  const { remote } = useServices();
+  // A language landing page already supplies the course, and the account supplies the display name.
+  const firstCourse = Boolean(remote) && !profile.onboarded && !profile.course && checkDisplayName(profile.displayName) === 'ok'
+    && route.name === 'today' && route.dayId === undefined;
+  const language = profile.onboarded || firstCourse ? ('language' in route ? route.language : route.name === 'home' ? profile.course?.language : undefined) : undefined;
   const mode = useMemo(() => profile.onboarded ? courseContentFor(route) : 'outline', [profile.onboarded, route]);
   const fetchCatalog = useMemo(() => load ?? (() => loadAppCatalog(language, mode)), [load, language, mode]);
   useEffect(() => {
     if (profile.onboarded) void preloadLearningScreen(route);
   }, [profile.onboarded, route]);
   return <RoutePrefetch.Provider value={load ? undefined : prefetchLesson}>
-    <CatalogProvider load={fetchCatalog} language={language}><Routes route={route} /></CatalogProvider>
+    <CatalogProvider load={fetchCatalog} language={language}><Routes route={route} firstCourse={firstCourse} /></CatalogProvider>
   </RoutePrefetch.Provider>;
 }
 

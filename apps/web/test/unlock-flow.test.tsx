@@ -28,11 +28,11 @@ describe('Today view and unlock flow', () => {
     expect(row('Nhiệm vụ hai').textContent).toContain('Mở sau: Nhiệm vụ một');
     expect(row('Luyện thêm').dataset.status).toBe('available');
     expect(row('Daily Test').dataset.status).toBe('locked');
-    expect(screen.getByText('Chưa xong nhiệm vụ chính')).toBeTruthy();
+    expect(screen.getByText('Bắt đầu với nhiệm vụ đầu tiên.')).toBeTruthy();
   });
 
-  it('names exactly one next task with a reason', async () => {
-    await ready();
+  it('names exactly one next task with a reason on the detailed day page', async () => {
+    await ready(`${today}/day/d1`);
     const box = screen.getByLabelText('Hệ thống');
     expect(box.textContent).toContain('Nhiệm vụ một');
     expect(box.textContent).toContain('Lý do');

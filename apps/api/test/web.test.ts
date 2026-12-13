@@ -1,3 +1,4 @@
+import { accountContextHeader } from '@solo/api-contract/account-context';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
@@ -56,7 +57,7 @@ describe('same-origin web and API', () => {
   });
 
   it('serves the app on its public routes and keeps the shell revalidatable', async () => {
-    for (const path of ['/', '/courses', '/admin', '/admin/', '/learn/ko/topik1', '/learn/ko/topik1/review', '/learn/ko/topik/placement', '/learn/ko/topik/feedback', '/learn/ko/topik1/day/ko%3Aday%3A1', '/learn/ko/topik1/quest/ko%3Aquest%3A1', '/learn/ko/topik1/test/ko%3Atest%3A1']) {
+    for (const path of ['/', '/app', '/app/', '/courses', '/admin', '/admin/', '/learn/ko/topik1', '/learn/ko/topik1/review', '/learn/ko/topik/placement', '/learn/ko/topik/feedback', '/learn/ko/topik1/day/ko%3Aday%3A1', '/learn/ko/topik1/quest/ko%3Aquest%3A1', '/learn/ko/topik1/test/ko%3Atest%3A1']) {
       const response = await app.request(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('content-type')).toMatch(/^text\/html/u);
@@ -68,6 +69,33 @@ describe('same-origin web and API', () => {
     expect(head.status).toBe(200);
     expect(head.headers.get('content-length')).toBe(String(Buffer.byteLength(shell)));
     expect(await head.text()).toBe('');
+  });
+
+  it('serves public pages and the study shell independently, with separate cache tags', async () => {
+    const publicDist = join(fixture, 'public-dist');
+    await mkdir(publicDist);
+    const marketing = '<!doctype html><main>Trang chủ công khai</main>';
+    await Promise.all([
+      writeFile(join(publicDist, 'index.html'), shell),
+      writeFile(join(publicDist, 'landing.html'), marketing),
+      writeFile(join(publicDist, 'landing.html.br'), brotliCompressSync(marketing)),
+      writeFile(join(publicDist, 'terms.html'), '<main>Điều khoản</main>'),
+      writeFile(join(publicDist, 'privacy.html'), '<main>Chính sách bảo mật</main>'),
+    ]);
+    const site = createWebApp(createApi(), publicDist);
+    const home = await site.request('/');
+    expect(await home.text()).toBe(marketing);
+    expect(home.headers.get('cache-control')).toBe('no-cache');
+    expect((await site.request('/', { headers: { 'If-None-Match': home.headers.get('etag')! } })).status).toBe(304);
+    const appPage = await site.request('/app?auth=register', { headers: { 'If-None-Match': home.headers.get('etag')! } });
+    expect(appPage.status).toBe(200);
+    expect(await appPage.text()).toBe(shell);
+    const compressed = await site.request('/', { headers: { 'Accept-Encoding': 'br' } });
+    expect(compressed.headers.get('content-encoding')).toBe('br');
+    expect(brotliDecompressSync(Buffer.from(await compressed.arrayBuffer())).toString()).toBe(marketing);
+    expect(await (await site.request('/terms')).text()).toContain('Điều khoản');
+    expect(await (await site.request('/privacy/')).text()).toContain('Chính sách bảo mật');
+    expect((await site.request('/landing.html')).status).toBe(404);
   });
 
   it('serves typed assets, HEAD metadata and partial audio with appropriate caching', async () => {
@@ -209,7 +237,8 @@ describe('same-origin web and API', () => {
 
       const signedIn = await register(origin);
       expect(signedIn.status).toBe(201);
-      expect(await signedIn.json()).toMatchObject({ user: { email: registration.email }, profile: { data: { displayName: registration.displayName } } });
+      const signedInBody = await signedIn.json() as { user: { id: string } };
+      expect(signedInBody).toMatchObject({ user: { email: registration.email }, profile: { data: { displayName: registration.displayName } } });
       expect(clientAddress).toHaveReturnedWith('127.0.0.1');
       expect(signedIn.headers.get('access-control-allow-origin')).toBe(origin);
       expect(signedIn.headers.get('cache-control')).toBe('no-store');
@@ -238,7 +267,7 @@ describe('same-origin web and API', () => {
       expect(other.headers.get('cache-control')).toBe('no-store');
       expect(other.headers.get('etag')).toBeNull();
       expect(await other.json()).toMatchObject({ user: { email: 'another@example.com' } });
-      const missing = await fetch(`${base}/api/v1/missing`, { headers });
+      const missing = await fetch(`${base}/api/v1/missing`, { headers: { ...headers, [accountContextHeader]: signedInBody.user.id } });
       expect(missing.status).toBe(404);
       expect(await missing.json()).toMatchObject({ error: { code: 'not_found' } });
     } finally {

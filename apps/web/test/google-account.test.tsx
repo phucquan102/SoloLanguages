@@ -50,3 +50,21 @@ describe('Admin sign-in entry point', () => {
     expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
   });
 });
+
+
+describe('public landing entry', () => {
+  it('keeps registration available after reload and gives Google the course destination', async () => {
+    sessionStorage.setItem('solo:data-mode', 'local');
+    window.history.replaceState(null, '', '/learn/ko/topik?auth=register');
+    const client = loggedOutClient(true);
+    const first = render(<AccountGate client={client}>{() => <p>Device mode</p>}</AccountGate>);
+    expect(await screen.findByRole('heading', { name: 'Tạo tài khoản' })).toBeTruthy();
+    expect(screen.queryByText('Device mode')).toBeNull();
+    const google = await screen.findByRole('link', { name: 'Đăng nhập với Google' }) as HTMLAnchorElement;
+    expect(new URL(google.href).searchParams.get('returnTo')).toBe('/learn/ko/topik');
+    expect(window.location.search).toBe('?auth=register');
+    first.unmount();
+    render(<AccountGate client={client}>{() => null}</AccountGate>);
+    expect(await screen.findByRole('heading', { name: 'Tạo tài khoản' })).toBeTruthy();
+  });
+});

@@ -12,6 +12,15 @@ const scope={accountId:null,language:'xx',course:'c1',questId:'quest',lessonId:c
 function player(onComplete=vi.fn(),accountId:string|null=null){return <PersistedLessonPlayer draftKey={lessonDraftKey({...scope,accountId})} lesson={content} lang="xx" grader={grader} title="Bài đang học" onComplete={onComplete} done={<p>Đã xong</p>}/>;}
 
 describe('resuming a lesson after remount / reload',()=>{
+  it('does not show a restart or recovery notice for an untouched lesson', () => {
+    const view = render(player());
+    expect(screen.queryByRole('button', { name: 'Làm lại bài này' })).toBeNull();
+    view.unmount();
+    render(player());
+    expect(screen.queryByRole('button', { name: 'Làm lại bài này' })).toBeNull();
+    expect(screen.queryByText(/Đã khôi phục bài đang học/u)).toBeNull();
+  });
+
   it('focuses and scrolls to the question when the long reading step is replaced', () => {
     const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
     const scroll = vi.fn();

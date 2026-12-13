@@ -4,6 +4,7 @@ import type { QuizWord } from '@solo/core';
 import type { Vocab } from '@solo/content-schema';
 import { ReadingAid } from '../components/ReadingAid.tsx';
 import type { ReadingAidResolver } from '../components/ReadingAid.tsx';
+import { Select, SearchableSelect } from '../components/Select.tsx';
 import { DraftBadge } from '../components/DraftBadge.tsx';
 import { UI_LOCALE } from '../config.ts';
 import { PageHeading } from '../components/PageHeading.tsx';
@@ -91,25 +92,30 @@ function VocabularyContent() {
           </div>
           <div className="vocab-filters">
             {levels.size > 0 ? (
-              <label>{t('vocab.level')}
-                <select className="text-input" value={level} onChange={(event) => {
-                  const next = event.target.value;
+              <Select label={t('vocab.level')} value={level}
+                items={[
+                  { value: '', label: t('vocab.allLevels') },
+                  ...[
+                    { label: t('vocab.curriculumLevels'), options: entry.index.stages.flatMap((stage) => {
+                      const label = levels.get(stage.id);
+                      return label ? [{ value: stage.id, label }] : [];
+                    }) },
+                    { label: t('vocab.dictionaryLevels'), options: Object.keys(bank?.levels ?? {}).flatMap((id) => {
+                      const label = levels.get(id);
+                      return label ? [{ value: id, label }] : [];
+                    }) },
+                  ].filter((group) => group.options.length > 0),
+                ]}
+                onChange={(next) => {
                   setLevel(next);
                   if (next && topic && !categories.some(({ levelId, topic: label }) => levelId === next && label === topic)) setTopic('');
                   setLimit(PAGE);
-                }}>
-                  <option value="">{t('vocab.allLevels')}</option>
-                  {[...levels].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                </select>
-              </label>
+                }} />
             ) : null}
             {topics.length > 0 ? (
-              <label>{t('vocab.topic')}
-                <select className="text-input" value={topic} onChange={(event) => { setTopic(event.target.value); setLimit(PAGE); }}>
-                  <option value="">{t('vocab.allTopics')}</option>
-                  {topics.map((label) => <option key={label} value={label}>{label}</option>)}
-                </select>
-              </label>
+              <SearchableSelect label={t('vocab.topic')} value={topic}
+                items={[{ value: '', label: t('vocab.allTopics') }, ...topics.map((label) => ({ value: label, label }))]}
+                onChange={(value) => { setTopic(value); setLimit(PAGE); }} />
             ) : null}
           </div>
           <div className="vocab-results">

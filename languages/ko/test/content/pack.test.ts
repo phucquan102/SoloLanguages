@@ -50,8 +50,10 @@ describe('Korean content pack', () => {
     expect(new Set(pack.stages.map((stage) => stage.courseCode))).toEqual(new Set(['topik']));
     expect(new Set(pack.stages.map((stage) => stage.frameworkCode))).toEqual(new Set(['topik']));
     expect(pack.stages.map((stage) => stage.labels['vi'])).toEqual([
-      'Nền tảng Hangul', 'TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6',
+      'Nền tảng Hangul', 'TOPIK I · Cấp 1', 'TOPIK I · Cấp 2', 'TOPIK II · Cấp 3',
+      'TOPIK II · Cấp 4', 'TOPIK II · Cấp 5', 'TOPIK II · Cấp 6',
     ]);
+    expect(pack.stages.map((stage) => stage.availability)).toEqual(['complete', 'complete', 'complete', 'preview', 'upcoming', 'upcoming', 'upcoming']);
   });
 
   it('has H1–H5, T1–T22, authored grade2 units, higher-stage stubs and a short routing screen', () => {

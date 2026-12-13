@@ -45,7 +45,7 @@ export type {
 } from './quiz.ts';
 export { collectErrors } from './errors.ts';
 export { audioKey } from './audio-key.ts';
-export { computeGoalProgress } from './goal.ts';
+export { computeGoalProgress, goalStages } from './goal.ts';
 export type { GoalProgress } from './goal.ts';
 export {newExamSession,reduceExamSession} from './exam-session.ts';
 export type {ExamSession,ExamEvent} from './exam-session.ts';

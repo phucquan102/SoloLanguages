@@ -1,6 +1,15 @@
 import { afterEach, beforeEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
+// JSDOM does not lay out elements. Floating controls still need the observer interface.
+if (typeof ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // Load the real route dependency graph before DOM query timeouts begin.
 const { preloadCourseRoute } = await import('../src/pages/CourseShell.tsx');
 const scope = { language: 'xx', course: 'test' };

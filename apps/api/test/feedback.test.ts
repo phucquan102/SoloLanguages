@@ -1,3 +1,4 @@
+import { accountContextHeader } from '@solo/api-contract/account-context';
 import { randomUUID } from 'node:crypto';
 import type { FeedbackRepository } from '@solo/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,8 +18,9 @@ describe('private feedback', () => {
     const learner = (await repository.createAccount('one@example.com', 'hash', 'First learner'))!;
     const other = (await repository.createAccount('two@example.com', 'hash', 'Second learner'))!;
     const admin = (await repository.createAccount('admin@example.com', 'hash', 'Administrator'))!;
+    const users = [learner, other, admin];
     const tokens = ['A', 'B', 'C'].map((char) => char.repeat(43));
-    await Promise.all([learner, other, admin].map((user, index) =>
+    await Promise.all(users.map((user, index) =>
       repository.createSession(user.id, tokenHash(tokens[index]!), new Date(now.getTime() + 60_000)),
     ));
     const history = vi.fn<FeedbackRepository['history']>().mockResolvedValue([]);
@@ -30,7 +32,7 @@ describe('private feedback', () => {
     const app = createApp({ repository, env, feedback, now: () => now, ping: async () => {}, courses: [] });
     const request = (path: string, token?: string, data?: object, from = origin) => app.request(path, {
       method: data ? 'POST' : 'GET',
-      headers: { ...(token ? { Cookie: `solo-session=${token}` } : {}), 'Content-Type': 'application/json', Origin: from },
+      headers: { ...(token ? { Cookie: `solo-session=${token}`, [accountContextHeader]: users[tokens.indexOf(token)]!.id } : {}), 'Content-Type': 'application/json', Origin: from },
       ...(data ? { body: JSON.stringify(data) } : {}),
     });
 

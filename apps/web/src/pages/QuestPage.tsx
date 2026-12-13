@@ -7,6 +7,7 @@ import { questTitle } from '../components/helpers.ts';
 import { UI_LOCALE } from '../config.ts';
 import { t } from '../i18n/t.ts';
 import { SpeechProvider } from '../speech/SpeechProvider.tsx';
+import { nextAction } from '../components/SystemBox.tsx';
 import { Link, paths } from '../router.tsx';
 import { useCourse, useServices, useStreak } from '../state.tsx';
 import {createLessonDraftStore,lessonDraftKey} from '../lesson/draft.ts';
@@ -59,12 +60,17 @@ export function QuestPage({ questId }: { readonly questId: string }) {
   const last = position >= lessons.length - 1;
   const earned = own(progress.quests, quest.id)?.xp ?? 0;
   const title = resolveText(lesson.titles, UI_LOCALE) || questTitle(quest);
+  const day = course.days.find((item) => item.day.id === access.dayId);
+  const next = day && !wasDone.current && own(progress.quests, quest.id) ? nextAction(entry, day).cta : undefined;
 
   const confirmed = last ? (
     <div className="quest-done">
       <h3>{t('lesson.questDone')}</h3>
       <Notice>{wasDone.current ? t('lesson.xpRepeat') : t('lesson.xpGained', { n: earned })}</Notice>
-      <Link className="btn btn-primary" to={paths.day(entry.language, entry.course, access.dayId)}>{t('lesson.backToToday')}</Link>
+      <div className="actions">
+        {next ? <Link className="btn btn-primary" to={next.to} prefetch>{day?.next.kind === 'quest' ? t('lesson.nextQuest') : next.label}</Link> : null}
+        <Link className={`btn ${next ? 'btn-ghost' : 'btn-primary'}`} to={paths.day(entry.language, entry.course, access.dayId)}>{t('lesson.backToToday')}</Link>
+      </div>
     </div>
   ) : (
     <div className="actions">

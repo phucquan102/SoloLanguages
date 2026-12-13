@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./account-context": "./src/account-context.ts",
     "./admin": "./src/admin.ts",
     "./feedback": "./src/feedback.ts"
   },
