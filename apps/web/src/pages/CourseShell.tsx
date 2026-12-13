@@ -4,26 +4,25 @@ import { ReadingSupport } from '../components/ReadingSupport.tsx';
 import { AppShell } from '../components/AppShell.tsx';
 import { Notice } from '../components/Notice.tsx';
 import { PlainShell } from '../components/PlainShell.tsx';
+import { CourseSkeleton } from '../components/LoadingSkeleton.tsx';
 import { t } from '../i18n/t.ts';
 import { Link, courseContentFor, paths } from '../router.tsx';
 import type { Route } from '../router.tsx';
 import { CourseProvider, useCourse, useProfile } from '../state.tsx';
+import { LearningQuest, LearningTest, preloadLearningScreen } from './learning-screens.tsx';
 
 type CourseRoute = Extract<Route, { language: string }>;
 
 const screens = {
   today: () => import('./TodayPage.tsx'),
   section: () => import('./SectionPages.tsx'),
-  quest: () => import('./QuestPage.tsx'),
-  test: () => import('./TestPage.tsx'),
 };
 const TodayPage = lazy(() => screens.today().then((mod) => ({ default: mod.TodayPage })));
 const SectionPage = lazy(() => screens.section().then((mod) => ({ default: mod.SectionPage })));
-const QuestPage = lazy(() => screens.quest().then((mod) => ({ default: mod.QuestPage })));
-const TestPage = lazy(() => screens.test().then((mod) => ({ default: mod.TestPage })));
 
-export function preloadCourseRoute(route: CourseRoute): Promise<unknown> {
-  return route.name === 'section' ? screens.section().then((mod) => mod.preloadSection(route.section)) : screens[route.name]();
+export function preloadCourseRoute(route: CourseRoute) {
+  if (route.name === 'section') return screens.section().then((mod) => mod.preloadSection(route.section));
+  return route.name === 'today' ? screens.today() : preloadLearningScreen(route);
 }
 
 
@@ -54,7 +53,8 @@ function RememberCourse({ language, course }: { readonly language: string; reado
 /** Looks the course up in the catalog and scopes progress to it. Keyed per course so state never leaks between courses. */
 export function CourseShell({ route }: { readonly route: CourseRoute }) {
   const state = useCatalog();
-  if (state.status === 'loading') return <PlainShell><p className="muted">{t('common.loading')}</p></PlainShell>;
+  const placeholder = <CourseSkeleton route={route} />;
+  if (state.status === 'loading') return <PlainShell>{placeholder}</PlainShell>;
   if (state.status === 'error') return <PlainShell><Notice tone="error">{state.message}</Notice></PlainShell>;
   const entry = state.catalog.entries.find((item) => item.language === route.language && item.course === route.course);
   if (!entry) return <PlainShell><Notice tone="warn">{t('common.notFound')}</Notice><Link className="btn btn-ghost" to={paths.picker()}>{t('common.home')}</Link></PlainShell>;
@@ -62,16 +62,16 @@ export function CourseShell({ route }: { readonly route: CourseRoute }) {
   const pendingDetails = entry.outlineQuestionIds && (content === 'full'
     || (typeof content === 'object' && (entry.detail?.kind !== content.kind || entry.detail.id !== content.id)));
   return (
-    <CourseProvider key={`${entry.language}/${entry.course}`} entry={entry}>
+    <CourseProvider key={`${entry.language}/${entry.course}`} entry={entry} loading={<PlainShell>{placeholder}</PlainShell>}>
       <RememberCourse language={entry.language} course={entry.course} />
       <ReadingSupport.Provider value={entry.readingAid}><AppShell entry={entry} route={route}>
         <StorageNotices />
-        <Suspense fallback={<p className="muted" role="status">{t('common.loading')}</p>}>
-          {pendingDetails ? <p className="muted" role="status">{t('common.loading')}</p> : <>
+        <Suspense fallback={placeholder}>
+          {pendingDetails ? placeholder : <>
             {route.name === 'today' ? <TodayPage dayId={route.dayId} /> : null}
             {route.name === 'section' ? <SectionPage section={route.section} /> : null}
-            {route.name === 'quest' ? <QuestPage key={route.questId} questId={route.questId} /> : null}
-            {route.name === 'test' ? <TestPage key={route.testId} testId={route.testId} /> : null}
+            {route.name === 'quest' ? <LearningQuest key={route.questId} questId={route.questId} /> : null}
+            {route.name === 'test' ? <LearningTest key={route.testId} testId={route.testId} /> : null}
           </>}
         </Suspense>
       </AppShell></ReadingSupport.Provider>

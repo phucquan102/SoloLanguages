@@ -4,6 +4,7 @@ import { useCatalog } from '../catalog.tsx';
 import { DraftBadge } from '../components/DraftBadge.tsx';
 import { Notice } from '../components/Notice.tsx';
 import { PlainShell } from '../components/PlainShell.tsx';
+import { LoadingSkeleton } from '../components/LoadingSkeleton.tsx';
 import { t } from '../i18n/t.ts';
 import { Link, paths } from '../router.tsx';
 import { useProfile, useServices } from '../state.tsx';
@@ -31,7 +32,7 @@ export function CoursePicker() {
   const state = useCatalog();
   const { profile } = useProfile();
   const { remote } = useServices();
-  if (state.status === 'loading') return <PlainShell><p className="muted">{t('common.loading')}</p></PlainShell>;
+  if (state.status === 'loading') return <PlainShell><LoadingSkeleton /></PlainShell>;
   if (state.status === 'error') return <PlainShell><Notice tone="error">{state.message}</Notice></PlainShell>;
   const { entries, upcoming, issues } = state.catalog;
   const back = profile.course && entries.some((e) => e.language === profile.course!.language && e.course === profile.course!.course)

@@ -27,7 +27,7 @@ function QuestRow({ entry, item, position, blockedTitle, side }: {
         {locked ? (
           <span className="badge badge-locked">{t('status.locked')}</span>
         ) : (
-          <Link className={`btn ${done ? 'btn-ghost' : 'btn-primary'}`} to={paths.quest(entry.language, entry.course, quest.id)} aria-label={`${done ? t('today.redo') : t('today.start')}: ${title}`}>
+          <Link className={`btn ${done ? 'btn-ghost' : 'btn-primary'}`} to={paths.quest(entry.language, entry.course, quest.id)} prefetch aria-label={`${done ? t('today.redo') : t('today.start')}: ${title}`}>
             {done ? t('today.redo') : t('today.start')}
           </Link>
         )}

@@ -46,7 +46,7 @@ export function SystemBox({ entry, state }: { readonly entry: CatalogEntry; read
         <p className="system-reason"><span className="label">{t('system.reason')}</span> <small>{tDynamic(`system.reason.${next.reason}`, { percent })}</small></p>
         {state.phase === 'complete' && state.optionalLeft.length > 0 ? <small>{t('system.optional', { n: state.optionalLeft.length })}</small> : null}
       </div>
-      {cta ? <Link className="btn btn-primary" to={cta.to}>{cta.label}</Link> : null}
+      {cta ? <Link className="btn btn-primary" to={cta.to} prefetch>{cta.label}</Link> : null}
     </section>
   );
 }

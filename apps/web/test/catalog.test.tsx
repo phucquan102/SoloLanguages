@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { buildCourseIndex, computeCourseState, emptyProgress } from '@solo/core';
+import { buildCourseIndex, computeCourseState, createMemoryStorage, createProgressStore, emptyProgress } from '@solo/core';
 import { courseOutline, courseParts } from '../outline-assets.ts';
 import type { ContentPack } from '@solo/content-schema';
 import type { LanguageRegistry } from '@solo/language-sdk';
 import { loadAppCatalog, loadCatalog } from '../src/catalog.tsx';
+import type { Catalog } from '../src/catalog.tsx';
+import { App } from '../src/App.tsx';
 import { createAppRegistry } from '../src/modules.ts';
 import { courseContentFor, Link, parseRoute, paths, RoutePrefetch } from '../src/router.tsx';
 import { makeCatalog, makeModule, makePack, renderApp, LANG, COURSE } from './fixtures.tsx';
@@ -150,6 +152,20 @@ describe('course picker', () => {
 });
 
 describe('routes', () => {
+  it('shows the lesson skeleton while waiting for its course and removes it when the lesson is ready', async () => {
+    const store = createProgressStore(createMemoryStorage());
+    store.saveProfile({ version: 1, displayName: 'Minh', onboarded: true, course: { language: LANG, course: COURSE } });
+    window.history.pushState(null, '', paths.quest(LANG, COURSE, 'm1'));
+    let resolveCatalog!: (catalog: Catalog) => void;
+    const pending = new Promise<Catalog>((resolve) => { resolveCatalog = resolve; });
+    const { container } = render(<App load={() => pending} services={{ store, now: () => new Date(2026, 0, 5) }} />);
+    expect(screen.getByRole('status').classList.contains('load-skeleton--lesson')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Bắt đầu luyện' })).toBeNull();
+    await act(async () => { resolveCatalog(makeCatalog()); });
+    expect(await screen.findByRole('button', { name: 'Bắt đầu luyện' })).toBeTruthy();
+    expect(container.querySelector('.load-skeleton')).toBeNull();
+  });
+
   it('only starts speculative work for an opted-in learning link after intent', () => {
     const preload = vi.fn();
     const requested = paths.quest(LANG, COURSE, 'm1');
@@ -165,6 +181,12 @@ describe('routes', () => {
     fireEvent.focusIn(link);
     expect(preload).toHaveBeenCalledExactlyOnceWith(requested);
     focusCheck.mockRestore();
+    preload.mockClear();
+    const touch = new MouseEvent('pointerdown', { bubbles: true, button: 0 });
+    Object.defineProperties(touch, { isPrimary: { value: true }, pointerType: { value: 'touch' } });
+    fireEvent(link, touch);
+    expect(preload).toHaveBeenCalledExactlyOnceWith(requested);
+    expect(window.location.pathname).toBe('/');
   });
   it('parses and builds paths, including ids with colons', () => {
     expect(parseRoute('/')).toEqual({ name: 'home' });

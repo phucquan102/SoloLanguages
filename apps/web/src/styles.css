@@ -254,6 +254,28 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
 .search, .text-input { border: 1px solid var(--border); border-radius: 8px; padding: 11px 13px; width: 300px; max-width: 100%; background: #fff; color: var(--ink); min-height: 44px; font-size: 15px; }
+select.text-input {
+  appearance: none;
+  min-height: 48px;
+  padding-inline: 14px 42px;
+  border-color: var(--purple-line);
+  border-radius: 12px;
+  background-color: var(--surface);
+  background-image: linear-gradient(45deg, transparent 50%, var(--primary-dark) 52%), linear-gradient(135deg, var(--primary-dark) 48%, transparent 50%);
+  background-position: right 19px center, right 14px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  font-size: 1rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select.text-input:hover:not(:disabled) { border-color: var(--focus); background-color: #fcfaff; }
+select.text-input:focus-visible { border-color: var(--primary); }
+select.text-input:disabled { color: var(--muted); background-color: var(--bg); cursor: default; }
+@media (forced-colors: active) {
+  select.text-input { appearance: auto; background-image: none; padding-inline-end: 14px; }
+}
 .pill { border: 1px solid var(--border); background: #fff; border-radius: 7px; padding: 8px 11px; font-size: 13px; color: #65577c; }
 .vocab-grid { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .vocab-card { padding: 18px; }
@@ -356,6 +378,32 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 
 /* Account and handwriting surfaces. */
 .account-loading { min-height: 100dvh; display: grid; place-items: center; padding: 24px; font-size: 1rem; }
+.account-loading .load-skeleton { width: min(100%, 560px); }
+.load-skeleton--lesson { max-width: 820px; margin-inline: auto; }
+.load-skeleton__layout { display: grid; gap: 16px; }
+.load-skeleton__card {
+  min-width: 0;
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.load-skeleton__header { display: grid; align-content: center; min-height: 156px; gap: 12px; background: #fcfaff; }
+.load-skeleton--overview .load-skeleton__header { min-height: 190px; background: var(--purple-bg); }
+.load-skeleton__back { width: 108px; margin-block: 5px; }
+.load-skeleton__bar { height: 12px; max-width: 100%; border-radius: 99px; background: #e8e0f6; animation: skeleton-pulse 1.5s ease-in-out infinite alternate; }
+.load-skeleton__eyebrow { width: 92px; height: 10px; }
+.load-skeleton__title { width: 65%; height: 28px; }
+.load-skeleton__description { width: 86%; }
+.load-skeleton__subtitle { width: 47%; height: 17px; }
+.load-skeleton__short { width: 61%; }
+.load-skeleton__body { display: grid; gap: 14px; }
+.load-skeleton__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.load-skeleton__stats .load-skeleton__card { min-height: 70px; background: #f3eefb; }
+@keyframes skeleton-pulse { to { opacity: .58; } }
+@media (prefers-reduced-motion: reduce) {
+  .load-skeleton__bar { animation: none; }
+}
 .account-page { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 460px); align-items: center; gap: 64px; max-width: 1120px; margin: auto; padding: 60px 32px; font-size: 1rem; }
 .account-intro h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.16; letter-spacing: -.04em; margin: 24px 0; }
 .account-intro .logo { width: 52px; height: 52px; margin-bottom: 24px; }

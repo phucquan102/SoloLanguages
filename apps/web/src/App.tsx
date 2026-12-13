@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { CatalogProvider, loadAppCatalog, preloadVocabulary, useCatalog } from './catalog.tsx';
 import type { Catalog } from './catalog.tsx';
 import { PlainShell } from './components/PlainShell.tsx';
+import { CourseSkeleton, LoadingSkeleton } from './components/LoadingSkeleton.tsx';
 import { t } from './i18n/t.ts';
 import { CoursePicker } from './pages/CoursePicker.tsx';
 import { CourseLoadBoundary } from './components/CourseLoadBoundary.tsx';
@@ -11,6 +12,7 @@ import type { Route } from './router.tsx';
 import { AppStateProvider, defaultServices, useProfile } from './state.tsx';
 import type { Services } from './state.tsx';
 import { AccountGate } from './account/AccountGate.tsx';
+import { preloadLearningScreen } from './pages/learning-screens.tsx';
 
 const AdminPage = lazy(() => import('./admin/AdminPage.tsx'));
 const importCourse = () => import('./pages/CourseShell.tsx');
@@ -18,6 +20,7 @@ const CourseShell = lazy(() => importCourse().then((module) => ({ default: modul
 
 function preloadCourse(route: Extract<Route, { language: string }>) {
   void loadAppCatalog(route.language, courseContentFor(route)).catch(() => {});
+  void preloadLearningScreen(route);
   void importCourse().then((course) => course.preloadCourseRoute(route)).catch(() => {});
 }
 
@@ -46,7 +49,7 @@ function Home() {
     if (!settled) return;
     navigate(target ?? paths.picker(), { replace: true });
   }, [settled, target]);
-  return <PlainShell><p className="muted">{t('common.loading')}</p></PlainShell>;
+  return <PlainShell><LoadingSkeleton kind="overview" /></PlainShell>;
 }
 
 function Routes({ route }: { readonly route: Exclude<Route, { readonly name: 'admin' }> }) {
@@ -61,7 +64,7 @@ function Routes({ route }: { readonly route: Exclude<Route, { readonly name: 'ad
     case 'not-found':
       return <PlainShell><p>{t('common.notFound')}</p><Link className="btn btn-ghost" to={paths.picker()}>{t('common.home')}</Link></PlainShell>;
     default:
-      return <CourseLoadBoundary><Suspense fallback={<PlainShell><p className="muted" role="status">{t('common.loading')}</p></PlainShell>}><CourseShell route={route} /></Suspense></CourseLoadBoundary>;
+      return <CourseLoadBoundary><Suspense fallback={<PlainShell><CourseSkeleton route={route} /></PlainShell>}><CourseShell route={route} /></Suspense></CourseLoadBoundary>;
   }
 }
 
@@ -70,6 +73,9 @@ function StudyRoutes({ route, load }: { readonly route: Exclude<Route, { readonl
   const language = profile.onboarded ? ('language' in route ? route.language : route.name === 'home' ? profile.course?.language : undefined) : undefined;
   const mode = useMemo(() => profile.onboarded ? courseContentFor(route) : 'outline', [profile.onboarded, route]);
   const fetchCatalog = useMemo(() => load ?? (() => loadAppCatalog(language, mode)), [load, language, mode]);
+  useEffect(() => {
+    if (profile.onboarded) void preloadLearningScreen(route);
+  }, [profile.onboarded, route]);
   return <RoutePrefetch.Provider value={load ? undefined : prefetchLesson}>
     <CatalogProvider load={fetchCatalog} language={language}><Routes route={route} /></CatalogProvider>
   </RoutePrefetch.Provider>;
@@ -82,7 +88,7 @@ function SessionApp({ load, services }: AppProps) {
   return (
     <AppStateProvider services={resolved}>
       {route.name === 'admin'
-        ? <CourseLoadBoundary><Suspense fallback={<PlainShell><p className="muted" role="status">{t('common.loading')}</p></PlainShell>}><AdminPage /></Suspense></CourseLoadBoundary>
+        ? <CourseLoadBoundary><Suspense fallback={<PlainShell><LoadingSkeleton /></PlainShell>}><AdminPage /></Suspense></CourseLoadBoundary>
         : <StudyRoutes route={route} load={load} />}
     </AppStateProvider>
   );

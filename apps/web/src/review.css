@@ -34,7 +34,7 @@
 .error-list .prompt { font-size: 17px; margin: 0 0 6px; }
 .error-list [lang] { font-family: var(--font-target); }
 .vocab-filters { display: flex; flex-wrap: wrap; gap: 12px; }
-.vocab-filters label { display: grid; flex: 1 1 190px; min-width: 0; gap: 4px; font-weight: 650; }
+.vocab-filters label { display: grid; flex: 1 1 190px; min-width: 0; gap: 6px; color: var(--muted); font-weight: 650; }
 .vocab-filters select { width: 100%; }
 .vocab-results { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .vocab-results p, .vocab-meta { margin: 0; }

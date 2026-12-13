@@ -158,7 +158,7 @@ export function useCourse(): CourseApi {
 export function AppStateProvider(props: { readonly services: Services; readonly children: ReactNode }) {
   return props.services.remote ? <OnlineAppStateProvider {...props} /> : <LocalAppStateProvider {...props} />;
 }
-export function CourseProvider(props: { readonly entry: CatalogEntry; readonly children: ReactNode }) {
+export function CourseProvider(props: { readonly entry: CatalogEntry; readonly children: ReactNode; readonly loading?: ReactNode }) {
   return useServices().remote ? <OnlineCourseProvider {...props} /> : <LocalCourseProvider {...props} />;
 }
 
@@ -203,7 +203,7 @@ function OnlineAppStateProvider({ services, children }: { readonly services: Ser
   return <ServicesContext.Provider value={services}><StreakContext.Provider value={streakApi}><ProfileContext.Provider value={profileApi}>{children}</ProfileContext.Provider></StreakContext.Provider></ServicesContext.Provider>;
 }
 
-function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntry; readonly children: ReactNode }) {
+function OnlineCourseProvider({ entry, children, loading }: { readonly entry: CatalogEntry; readonly children: ReactNode; readonly loading?: ReactNode }) {
   const { remote } = useServices();
   const streak = useStreak();
   const [snapshot, setSnapshot] = useState<LearningSnapshot>();
@@ -262,7 +262,10 @@ function OnlineCourseProvider({ entry, children }: { readonly entry: CatalogEntr
     const course = computeCourseState(entry.index, progress);
     return { course, stats: computeCourseStats(entry.index, progress, course) };
   }, [entry.index, progress]);
-  if (!snapshot || !derived) return <main className="content"><p role={error ? 'alert' : 'status'}>{error || t('sync.loading')}</p>{error ? <button type="button" className="btn btn-primary" onClick={reload}>{t('sync.reload')}</button> : null}</main>;
+  if (!snapshot || !derived) {
+    if (error) return <main className="content"><p role="alert">{error}</p><button type="button" className="btn btn-primary" onClick={reload}>{t('sync.reload')}</button></main>;
+    return loading;
+  }
   const api: CourseApi = {
     entry, progress: snapshot.progress, dispatch, ...derived, today: snapshot.today,
     storage: { loadStatus: 'ok', saveFailed: false }, sync: { busy, error, reload },

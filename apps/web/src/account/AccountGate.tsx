@@ -6,6 +6,7 @@ import { ApiClient, RequestError } from '../api/client.ts';
 import { t } from '../i18n/t.ts';
 import { Link, parseRoute, paths, usePath } from '../router.tsx';
 import { defaultServices } from '../state.tsx';
+import { LoadingSkeleton } from '../components/LoadingSkeleton.tsx';
 import type { Services } from '../state.tsx';
 
 interface AccountApi {
@@ -87,7 +88,7 @@ export function AccountGate({ children, client: supplied }: { children: (service
     try { await client.logout(); setSession(undefined); setView('auth'); setError(''); }
     finally { setBusy(false); }
   };
-  if (view === 'loading') return <main className="account-loading" role="status">{t('account.loading')}</main>;
+  if (view === 'loading') return <main className="account-loading"><LoadingSkeleton label={t('account.loading')} /></main>;
   if (view === 'local') return <AccountContext.Provider value={{ mode: 'local', busy, openLogin }}>{children(localServices)}</AccountContext.Provider>;
   if (view === 'server' && serverServices && session) return <AccountContext.Provider value={{
     mode: 'server', email: session.user.email, busy, logout,

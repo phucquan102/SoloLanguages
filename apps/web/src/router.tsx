@@ -35,12 +35,13 @@ interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'
 
 export const RoutePrefetch = createContext<((to: string) => void) | undefined>(undefined);
 
-export function Link({ to, children, onClick, onFocus, onPointerEnter, prefetch, ...rest }: LinkProps) {
+export function Link({ to, children, onClick, onFocus, onPointerDown, onPointerEnter, prefetch, ...rest }: LinkProps) {
   const preload = useContext(RoutePrefetch);
   const handle = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    if (prefetch) preload?.(to);
     navigate(to);
   };
   return <a href={to} onClick={handle}
@@ -51,6 +52,10 @@ export function Link({ to, children, onClick, onFocus, onPointerEnter, prefetch,
     onPointerEnter={(event) => {
       onPointerEnter?.(event);
       if (prefetch && event.pointerType === 'mouse') preload?.(to);
+    }}
+    onPointerDown={(event) => {
+      onPointerDown?.(event);
+      if (prefetch && !event.defaultPrevented && event.isPrimary && event.button === 0 && event.pointerType !== 'mouse') preload?.(to);
     }} {...rest}>{children}</a>;
 }
 

@@ -26,7 +26,7 @@ export function TestRow({ entry, test }: { readonly entry: CatalogEntry; readonl
           </div>
           <span className={`badge badge-${test.status}`}>{badge}</span>
           {locked ? null : (
-            <Link className={`btn ${test.status === 'passed' ? 'btn-ghost' : 'btn-primary'}`} to={paths.test(entry.language, entry.course, test.testId)} aria-label={`${test.status === 'available' ? t('today.start') : t('today.redo')}: ${title}`}>
+            <Link className={`btn ${test.status === 'passed' ? 'btn-ghost' : 'btn-primary'}`} to={paths.test(entry.language, entry.course, test.testId)} prefetch aria-label={`${test.status === 'available' ? t('today.start') : t('today.redo')}: ${title}`}>
               {test.status === 'available' ? t('today.start') : t('today.redo')}
             </Link>
           )}

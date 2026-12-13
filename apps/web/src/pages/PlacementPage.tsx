@@ -102,7 +102,7 @@ function PlacementContent(){
    </div></fieldset>
    {progress.startingPoint?<p>{t('placement.current')}: {label(progress.startingPoint.dayId)}</p>:null}
    <label htmlFor="starting-day">{t('placement.choose')}</label>
-   <select id="starting-day" style={{width:'100%',maxWidth:'100%'}} value={picked} onChange={e=>setPicked(e.target.value)}>
+   <select id="starting-day" className="text-input" style={{width:'100%'}} value={picked} onChange={e=>setPicked(e.target.value)}>
     {entry.index.stages.filter(s=>entry.index.days.some(d=>d.stageId===s.id)).map(s=><optgroup key={s.id} label={stageLabel(s)}>{entry.index.days.filter(d=>d.stageId===s.id).map(d=><option key={d.id} value={d.id}>{label(d.id)}</option>)}</optgroup>)}
    </select>
    <button className="btn btn-primary" disabled={busy||sync?.busy||!picked} onClick={()=>start(picked,'manual')}>{t('placement.manualApply')}</button>
