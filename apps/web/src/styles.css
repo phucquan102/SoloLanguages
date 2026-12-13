@@ -270,9 +270,10 @@ select.text-input {
   text-overflow: ellipsis;
   cursor: pointer;
 }
-select.text-input:hover:not(:disabled) { border-color: var(--focus); background-color: #fcfaff; }
+select.text-input option { background-color: var(--surface); }
+select.text-input:hover:not(:disabled) { border-color: var(--focus); }
 select.text-input:focus-visible { border-color: var(--primary); }
-select.text-input:disabled { color: var(--muted); background-color: var(--bg); cursor: default; }
+select.text-input:disabled { color: var(--muted); cursor: default; }
 @media (forced-colors: active) {
   select.text-input { appearance: auto; background-image: none; padding-inline-end: 14px; }
 }

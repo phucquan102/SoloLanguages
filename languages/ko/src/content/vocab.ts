@@ -38,7 +38,7 @@ const vocabularyTopics = [
   ['Số đếm, ngày giờ và lịch hẹn', 't3', 't4', 't5', 'topik2-3'],
   ['Nhà cửa và nơi chốn', 't6', 'topik2-9'],
   ['Sinh hoạt hằng ngày', 't7', 't10', 't11', 'topik2-1'],
-  ['Mua sắm và đổi hàng', 't8', 'topik2-7'],
+  ['Mua sắm và đổi hàng', 't8', 'topik2-7', 'topik3-3'],
   ['Ăn uống và gọi món', 't9'],
   ['Gia đình và kính ngữ', 't12'],
   ['Thời tiết và môi trường', 't13', 'topik2-13'],

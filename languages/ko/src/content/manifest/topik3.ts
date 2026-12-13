@@ -24,6 +24,26 @@ const groups: readonly (readonly [unit: number, slug: string, words: readonly Wo
     ['daegwan', '대관', 'việc thuê hoặc mượn địa điểm tổ chức', '강당 대관이 가능합니다.', 'Có thể đăng ký thuê hội trường.'],
     ['yeongi', '연기', 'việc hoãn sang thời điểm sau', '행사 연기를 요청했습니다.', 'Họ đã đề nghị hoãn sự kiện.'],
   ]],
+  [3, 'exchange-conditions', [
+    ['gaebong', '개봉', 'việc mở bao bì hoặc niêm phong', '개봉 여부를 확인하십시오.', 'Vui lòng kiểm tra xem hàng đã mở gói chưa.'],
+    ['haja', '하자', 'lỗi, khiếm khuyết của sản phẩm', '제품에 하자가 있습니다.', 'Sản phẩm có lỗi.'],
+  ]],
+  [3, 'read-return-policy', [
+    ['bullyangpum', '불량품', 'sản phẩm lỗi', '불량품은 새 제품으로 바꿔 드립니다.', 'Chúng tôi đổi hàng lỗi sang sản phẩm mới.'],
+    ['byeonsim', '변심', 'việc đổi ý', '단순 변심으로 인한 반품입니다.', 'Đây là trường hợp trả hàng do đổi ý.'],
+  ]],
+  [3, 'hear-service-steps', [
+    ['sugeo', '수거', 'việc đến lấy hoặc thu gom hàng', '수거 날짜는 문자로 알려 드립니다.', 'Chúng tôi báo ngày đến lấy hàng qua tin nhắn.'],
+    ['jeolcha', '절차', 'thủ tục, trình tự xử lý', '환불 절차를 안내해 드리겠습니다.', 'Chúng tôi sẽ hướng dẫn thủ tục hoàn tiền.'],
+    ['cheori', '처리', 'việc xử lý', '처리 상황을 확인했습니다.', 'Tôi đã kiểm tra tình trạng xử lý.'],
+  ]],
+  [3, 'request-exchange', [
+    ['gumaecheo', '구매처', 'nơi mua hàng', '구매처에 교환이 가능한지 물었습니다.', 'Tôi hỏi nơi mua xem có đổi được hàng không.'],
+    ['jeungbing', '증빙', 'việc chứng minh bằng giấy tờ, chứng từ', '증빙 서류를 보내 주십시오.', 'Vui lòng gửi giấy tờ chứng minh.'],
+  ]],
+  [3, 'report-defect', [
+    ['cheombu', '첨부', 'việc đính kèm', '사진 첨부가 필요합니다.', 'Cần đính kèm ảnh.'],
+  ]],
 ];
 
 export const topik3VocabManifest: readonly Topik1VocabRow[] = groups.flatMap(([unit, slug, words]) =>

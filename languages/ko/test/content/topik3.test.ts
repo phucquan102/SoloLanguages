@@ -3,6 +3,7 @@ import { buildCourseIndex, computeCourseState, emptyProgress, progressReducer } 
 import pack from '../../src/content/index.ts';
 import unit from '../../src/content/topik3/u1.ts';
 import scheduling from '../../src/content/topik3/u2.ts';
+import service from '../../src/content/topik3/u3.ts';
 import { gradeAnswer } from '../../src/grading.ts';
 import { topik3VocabManifest } from '../../src/content/manifest/topik3.ts';
 
@@ -121,5 +122,59 @@ describe('TOPIK II grade 3 scheduling unit', () => {
     const current = computeCourseState(index, progress).current;
     expect(current?.day.id).toBe(opening.id);
     expect(current?.mainQuests[0]?.status).toBe('available');
+  });
+});
+
+describe('TOPIK II grade 3 shopping and service unit', () => {
+  it('adds eight lessons with fresh sources, ten words and separate exercises for three skills', () => {
+    expect(service.days.map(({ day }) => day)).toEqual([9, 10, 11, 12]);
+    expect(service.lessons).toHaveLength(8);
+    expect(new Set(service.lessons.map(({ skill }) => skill))).toEqual(new Set(['grammar', 'reading', 'listening', 'writing']));
+    const words = topik3VocabManifest.filter(({ unitId }) => unitId === service.unit.id);
+    expect(words).toHaveLength(10);
+    expect(service.lessons.flatMap(lesson => lesson.vocabIds ?? [])).toEqual(words.map(({ id }) => id));
+    for (const word of words) {
+      expect(pack.vocab.find(({ id }) => id === word.id)).toMatchObject({ stageId: 'ko:stage:topik3' });
+      expect(service.tests.at(-1)?.reviewVocabIds).toContain(word.id);
+    }
+    const seenTexts = new Set([unit, scheduling, service].flatMap(chapter => [
+      ...chapter.lessons.flatMap(({ questions }) => questions),
+      ...(chapter === service ? [] : chapter.assessments),
+    ]).flatMap(question => [question.passage, question.stimulus?.text]).filter(Boolean));
+    const questions = new Map(service.assessments.map(question => [question.id, question]));
+    for (const [day, test] of service.tests.entries()) {
+      const items = test.questionIds.map(id => questions.get(id)!);
+      expect(items).toHaveLength(day === 3 ? 20 : 10);
+      expect(items.filter(item => item.kind === 'typed')).toHaveLength(day === 3 ? 6 : 3);
+      expect(items.filter(item => item.stimulus?.kind === 'audio')).toHaveLength([2, 3, 2, 6][day]!);
+      expect(items.filter(item => item.kind === 'choice' && item.passage).length).toBeGreaterThanOrEqual(3);
+      expect(items.every(item => !seenTexts.has(item.passage) && !seenTexts.has(item.stimulus?.text))).toBe(true);
+    }
+  });
+
+  it('accepts a formal alternative in the return email and rejects changing the requested item', () => {
+    const question = service.assessments.find(item => item.kind === 'typed' && item.passage?.includes('냄비 본체는 그대로'))!;
+    expect(gradeAnswer('새 뚜껑을 보내 주시기 바랍니다.', question).correct).toBe(true);
+    expect(gradeAnswer('새 뚜껑을 보내 주십시오.', question).correct).toBe(true);
+    expect(gradeAnswer('냄비를 새것으로 교환해 주십시오.', question).correct).toBe(false);
+  });
+
+  it('unlocks day 9 after the scheduling checkpoint without changing saved days', () => {
+    const index = buildCourseIndex(pack, 'topik');
+    const previous = scheduling.days.at(-1)!;
+    const opening = service.days[0]!;
+    const at = '2026-12-13';
+    expect(index.days[index.days.indexOf(previous) + 1]?.id).toBe(opening.id);
+    let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
+    for (const id of previous.mainQuestIds) {
+      const quest = index.quests.get(id)!;
+      for (const lessonId of quest.lessonIds) progress = progressReducer(progress, { type: 'lesson-completed', quest, lessonId, at });
+    }
+    expect(computeCourseState(index, progress).days.find(item => item.day.id === opening.id)?.unlocked).toBe(false);
+    progress = progressReducer(progress, {
+      type: 'test-submitted', testId: previous.testId, correct: 17, total: 20, passed: true, wrongQuestionIds: [], at,
+    });
+    expect(progress.tests[previous.testId]?.passed).toBe(true);
+    expect(computeCourseState(index, progress).current?.day.id).toBe(opening.id);
   });
 });
