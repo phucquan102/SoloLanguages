@@ -44,6 +44,22 @@ const groups: readonly (readonly [unit: number, slug: string, words: readonly Wo
   [3, 'report-defect', [
     ['cheombu', '첨부', 'việc đính kèm', '사진 첨부가 필요합니다.', 'Cần đính kèm ảnh.'],
   ]],
+  [4, 'explain-cause', [
+    ['sumyeon', '수면', 'giấc ngủ, việc ngủ', '수면 시간이 평소보다 짧았어요.', 'Tôi ngủ ít hơn thường lệ.'],
+    ['subun', '수분', 'lượng nước, độ ẩm', '쉬는 동안 수분을 보충했어요.', 'Tôi bổ sung nước trong lúc nghỉ.'],
+  ]],
+  [4, 'read-advice', [
+    ['jase', '자세', 'tư thế', '앉은 자세를 바꿔 보세요.', 'Hãy thử thay đổi tư thế ngồi.'],
+    ['gwonjang', '권장', 'việc khuyến khích, khuyến nghị', '권장 사항을 읽어 보세요.', 'Hãy đọc những điều được khuyến nghị.'],
+  ]],
+  [4, 'hear-routine', [
+    ['chwichim', '취침', 'việc đi ngủ', '취침 시간이 늦어졌어요.', 'Giờ đi ngủ đã muộn hơn.'],
+    ['jipjungnyeok', '집중력', 'khả năng tập trung', '오후에는 집중력이 떨어졌어요.', 'Khả năng tập trung giảm vào buổi chiều.', '집쭝녁'],
+  ]],
+  [4, 'read-before-after', [
+    ['hoebok', '회복', 'việc hồi phục', '쉬고 나서 회복이 빨라졌어요.', 'Sau khi nghỉ, tôi hồi phục nhanh hơn.'],
+    ['gangyeok', '간격', 'khoảng cách hoặc khoảng thời gian giữa hai mốc', '쉬는 시간의 간격을 정했어요.', 'Tôi chốt khoảng thời gian giữa các lần nghỉ.'],
+  ]],
 ];
 
 export const topik3VocabManifest: readonly Topik1VocabRow[] = groups.flatMap(([unit, slug, words]) =>

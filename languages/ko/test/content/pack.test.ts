@@ -34,7 +34,7 @@ const STAGE_SLUGS = ['hangul', 'topik1', 'topik2', 'topik3', 'topik4', 'topik5',
 /** Authored units in curriculum order, followed by the stubs for levels 4–6. */
 const TOPIK_UNIT_COUNT = 22;
 const GRADE2_UNIT_COUNT = 16;
-const GRADE3_UNIT_COUNT = 3;
+const GRADE3_UNIT_COUNT = 4;
 const UNIT_IDS = [...Array.from({length:5},(_,i)=>`ko:unit:h${i+1}`),...Array.from({length:TOPIK_UNIT_COUNT},(_,i)=>`ko:unit:t${i+1}`),...Array.from({length:GRADE2_UNIT_COUNT},(_,i)=>`ko:unit:topik2-${i+1}`),...Array.from({length:GRADE3_UNIT_COUNT},(_,i)=>`ko:unit:topik3-${i+1}`),...STAGE_SLUGS.slice(4).map(slug=>`ko:unit:${slug}-1`)];
 
 describe('Korean content pack', () => {
@@ -81,11 +81,11 @@ describe('Korean content pack', () => {
     const authoredUnits = UNIT_IDS.slice(0,5+TOPIK_UNIT_COUNT+GRADE2_UNIT_COUNT+GRADE3_UNIT_COUNT);
     for (const lesson of pack.lessons) expect(authoredUnits).toContain(lesson.unitId);
     for (const day of pack.days!) expect(authoredUnits).toContain(day.unitId);
-    expect(pack.lessons).toHaveLength(351);
+    expect(pack.lessons).toHaveLength(359);
     // Day numbers are per stage: Hangul days 1-14, then TOPIK 1 days 1-85.
     expect(pack.days!.map(({day})=>day)).toEqual([...Array.from({length:14},(_,i)=>i+1),...Array.from({length:85},(_,i)=>i+1),...Array.from({length:GRADE2_UNIT_COUNT*4},(_,i)=>i+1),...Array.from({length:GRADE3_UNIT_COUNT*4},(_,i)=>i+1)]);
-    expect(pack.tests).toHaveLength(175);
-    expect(pack.vocab).toHaveLength(996);
+    expect(pack.tests).toHaveLength(179);
+    expect(pack.vocab).toHaveLength(1004);
     expect(pack.extensions).toBeUndefined();
   });
 

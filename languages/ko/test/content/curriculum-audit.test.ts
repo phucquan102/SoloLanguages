@@ -22,8 +22,8 @@ describe('curriculum coverage and release audit', () => {
     expect(first.readyForRelease).toBe(false);
     expect(report.stages[2]).toMatchObject({plannedUnits:16,authoredUnits:16,days:64,lessons:128,vocab:158,countCoverageComplete:true,readyForRelease:false});
     expect(report.stages[2]!.missingUnitIds).toEqual([]);
-    expect(report.stages[3]).toMatchObject({plannedUnits:12,authoredUnits:3,days:12,lessons:24,vocab:24,countCoverageComplete:false,readyForRelease:false});
-    expect(report.stages[3]!.missingUnitIds).toHaveLength(9);
+    expect(report.stages[3]).toMatchObject({plannedUnits:12,authoredUnits:4,days:16,lessons:32,vocab:32,countCoverageComplete:false,readyForRelease:false});
+    expect(report.stages[3]!.missingUnitIds).toHaveLength(8);
     for (const stage of report.stages.slice(4)) {
       expect(stage.lessons).toBe(0);
       expect(stage.plannedLessons).toBeNull();

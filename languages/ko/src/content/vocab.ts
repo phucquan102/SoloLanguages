@@ -49,7 +49,7 @@ const vocabularyTopics = [
   ['Điện thoại và tin nhắn', 't22'],
   ['Tin tức và thông báo học tập', 'topik3-1'],
   ['Điều phối lịch và phản hồi', 'topik3-2'],
-  ['Sức khỏe', 'topik2-5'],
+  ['Sức khỏe', 'topik2-5', 'topik3-4'],
   ['Mô tả và so sánh', 'topik2-6'],
   ['Ngân hàng và bưu điện', 'topik2-10'],
   ['Học tập và công việc', 'topik2-12'],

@@ -4,6 +4,7 @@ import pack from '../../src/content/index.ts';
 import unit from '../../src/content/topik3/u1.ts';
 import scheduling from '../../src/content/topik3/u2.ts';
 import service from '../../src/content/topik3/u3.ts';
+import health from '../../src/content/topik3/u4.ts';
 import { gradeAnswer } from '../../src/grading.ts';
 import { topik3VocabManifest } from '../../src/content/manifest/topik3.ts';
 
@@ -163,6 +164,67 @@ describe('TOPIK II grade 3 shopping and service unit', () => {
     const index = buildCourseIndex(pack, 'topik');
     const previous = scheduling.days.at(-1)!;
     const opening = service.days[0]!;
+    const at = '2026-12-13';
+    expect(index.days[index.days.indexOf(previous) + 1]?.id).toBe(opening.id);
+    let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
+    for (const id of previous.mainQuestIds) {
+      const quest = index.quests.get(id)!;
+      for (const lessonId of quest.lessonIds) progress = progressReducer(progress, { type: 'lesson-completed', quest, lessonId, at });
+    }
+    expect(computeCourseState(index, progress).days.find(item => item.day.id === opening.id)?.unlocked).toBe(false);
+    progress = progressReducer(progress, {
+      type: 'test-submitted', testId: previous.testId, correct: 17, total: 20, passed: true, wrongQuestionIds: [], at,
+    });
+    expect(progress.tests[previous.testId]?.passed).toBe(true);
+    expect(computeCourseState(index, progress).current?.day.id).toBe(opening.id);
+  });
+});
+
+describe('TOPIK II grade 3 health and habits unit', () => {
+  it('pairs eight lessons with fresh listening, reading and writing across days 13–16', () => {
+    expect(health.days.map(({ day }) => day)).toEqual([13, 14, 15, 16]);
+    expect(health.lessons).toHaveLength(8);
+    expect(new Set(health.lessons.map(({ skill }) => skill))).toEqual(new Set(['listening', 'reading', 'writing']));
+    const words = topik3VocabManifest.filter(({ unitId }) => unitId === health.unit.id);
+    expect(words).toHaveLength(8);
+    expect(health.lessons.flatMap(lesson => lesson.vocabIds ?? [])).toEqual(words.map(({ id }) => id));
+    for (const word of words) {
+      expect(pack.vocab.find(({ id }) => id === word.id)).toMatchObject({ stageId: 'ko:stage:topik3' });
+      expect(health.tests.at(-1)?.reviewVocabIds).toContain(word.id);
+    }
+    const earlier = [unit, scheduling, service, health].flatMap(chapter => [
+      ...chapter.lessons.flatMap(({ questions }) => questions),
+      ...(chapter === health ? [] : chapter.assessments),
+    ]);
+    const seen = new Set(earlier.flatMap(item => [item.passage, item.stimulus?.text]).filter(Boolean));
+    const byId = new Map(health.assessments.map(item => [item.id, item]));
+    for (const [day, test] of health.tests.entries()) {
+      const items = test.questionIds.map(id => byId.get(id)!);
+      expect(items).toHaveLength(day === 3 ? 20 : 10);
+      expect(items.filter(item => item.kind === 'typed')).toHaveLength(day === 3 ? 6 : 3);
+      expect(items.filter(item => item.stimulus?.kind === 'audio')).toHaveLength([3, 3, 2, 6][day]!);
+      expect(items.filter(item => item.kind === 'choice' && item.passage).length).toBeGreaterThanOrEqual(3);
+      expect(items.every(item => !seen.has(item.passage) && !seen.has(item.stimulus?.text))).toBe(true);
+    }
+  });
+
+  it('grades each gap of the same paragraph and rejects mixing the observation and advice', () => {
+    const pair = health.assessments.filter(item =>
+      item.kind === 'typed' && item.passage?.includes('즉, (㉠). 그러므로') && item.passage.includes('(㉡).'));
+    expect(pair).toHaveLength(2);
+    const [observation, advice] = pair;
+    expect(observation!.passage).toBe(advice!.passage);
+    expect(gradeAnswer('영상을 늦게 본 다음 날에는 아침에 일어나기 어려웠다.', observation!).correct).toBe(true);
+    expect(gradeAnswer('화면을 일찍 꺼 두는 것이 좋다.', advice!).correct).toBe(true);
+    expect(gradeAnswer('화면을 일찍 끄는 것이 좋다.', observation!).correct).toBe(false);
+    expect(gradeAnswer('영상을 늦게 본 날은 다음 날 아침에 일어나기 어려웠다.', advice!).correct).toBe(false);
+    expect(gradeAnswer('화면을 늦게 끄는 것이 좋다.', advice!).correct).toBe(false);
+  });
+
+  it('opens day 13 after completing the shopping and service checkpoint', () => {
+    const index = buildCourseIndex(pack, 'topik');
+    const previous = service.days.at(-1)!;
+    const opening = health.days[0]!;
     const at = '2026-12-13';
     expect(index.days[index.days.indexOf(previous) + 1]?.id).toBe(opening.id);
     let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
