@@ -29,6 +29,7 @@ const ASSESS: readonly NavItem[] = [
   { id: 'tests', label: 'nav.tests', icon: '☷' },
   { id: 'placement', label: 'nav.placement', icon: '↗' },
   { id: 'progress', label: 'nav.progress', icon: '▥' },
+  { id: 'feedback', label: 'nav.feedback', icon: '✉' },
   { id: 'settings', label: 'nav.settings', icon: '⚙' },
 ];
 

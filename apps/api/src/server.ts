@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { createAdminRepository, createDb, createRepository } from '@solo/db';
+import { createAdminRepository, createDb, createFeedbackRepository, createRepository } from '@solo/db';
 import { loadStudyCourses } from '@solo/course-catalog';
 import { isIP } from 'node:net';
 import { createApp } from './app.ts';
@@ -11,7 +11,7 @@ const env = parseEnv();
 const { db, sql, close } = createDb(env.DATABASE_URL);
 const courses = await loadStudyCourses();
 const api = createApp({
-  env, repository: createRepository(db, close), admin: createAdminRepository(db), courses, now: () => new Date(),
+  env, repository: createRepository(db, close), admin: createAdminRepository(db), feedback: createFeedbackRepository(db), courses, now: () => new Date(),
   // Allow a cold hosted database connection to finish before marking the web service unready.
   ...(env.WEB_ROOT ? { readyTimeoutMs: 8000 } : {}),
   clientAddress: (c) => {
@@ -23,7 +23,10 @@ const api = createApp({
     const [row] = await sql`select to_regclass('public.users') is not null
       and to_regclass('public.sessions') is not null and to_regclass('public.auth_attempts') is not null
       and to_regclass('public.user_profile') is not null and to_regclass('public.user_progress') is not null
-      and to_regclass('public.user_streak') is not null as ready`;
+      and to_regclass('public.user_streak') is not null
+      and to_regclass('public.account_moderation') is not null
+      and to_regclass('public.feedback_threads') is not null
+      and to_regclass('public.feedback_messages') is not null as ready`;
     if (!row?.ready) throw new Error('Apply database migrations before serving traffic');
   },
 });

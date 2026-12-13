@@ -42,7 +42,7 @@ export function createRepository(db: Db, close: () => Promise<void>): Repository
     async linkGoogleAccount(userId, email, subject) {
       try {
         const [linked] = await db.update(users).set({ googleSubject: subject }).where(and(
-          eq(users.id, userId), eq(users.email, email), or(isNull(users.googleSubject), eq(users.googleSubject, subject)),
+          eq(users.id, userId), eq(users.email, email), isNull(users.suspendedAt), or(isNull(users.googleSubject), eq(users.googleSubject, subject)),
         )).returning({ id: users.id });
         return Boolean(linked);
       } catch (error) {
@@ -56,12 +56,15 @@ export function createRepository(db: Db, close: () => Promise<void>): Repository
       const [account] = await db.select().from(users).where(eq(users.email, email));
       return account;
     },
-    async createSession(userId, tokenHash, expiresAt) {
-      await db.insert(sessions).values({ userId, tokenHash, expiresAt });
-    },
+    createSession: (userId, tokenHash, expiresAt) => db.transaction(async (tx) => {
+      const [account] = await tx.select({ suspendedAt: users.suspendedAt }).from(users).where(eq(users.id, userId)).for('update');
+      if (!account || account.suspendedAt) return false;
+      await tx.insert(sessions).values({ userId, tokenHash, expiresAt });
+      return true;
+    }),
     async findSession(tokenHash, now) {
       const [row] = await db.select({ account: users }).from(sessions)
-        .innerJoin(users, eq(users.id, sessions.userId)).where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
+        .innerJoin(users, eq(users.id, sessions.userId)).where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now), isNull(users.suspendedAt)));
       return row?.account;
     },
     async deleteSession(tokenHash) { await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash)); },

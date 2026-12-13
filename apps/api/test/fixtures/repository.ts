@@ -34,7 +34,7 @@ export function memoryRepository(): Repository {
       account.googleSubject = subject;
       return true;
     },
-    async createSession(userId, tokenHash, expiresAt) { sessions.set(tokenHash, { userId, expiresAt }); },
+    async createSession(userId, tokenHash, expiresAt) { sessions.set(tokenHash, { userId, expiresAt }); return true; },
     async findSession(tokenHash, now) {
       const session = sessions.get(tokenHash);
       return session && session.expiresAt > now ? [...accounts.values()].find((a) => a.id === session.userId) : undefined;

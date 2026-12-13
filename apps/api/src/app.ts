@@ -11,7 +11,8 @@ import { healthRoutes } from './routes/health.ts';
 import { authRoutes, cookieName, tokenHash } from './routes/auth.ts';
 import { studyRoutes } from './routes/study.ts';
 import { adminRoutes } from './routes/admin.ts';
-import type { AdminRepository } from '@solo/db';
+import { feedbackRoutes } from './routes/feedback.ts';
+import type { AdminRepository, FeedbackRepository } from '@solo/db';
 import { ApiError } from './errors.ts';
 import type { ApiEnv, Services } from './types.ts';
 
@@ -19,6 +20,7 @@ export interface AppDeps extends Services {
   ping(): Promise<void>;
   readyTimeoutMs?: number;
   admin?: AdminRepository;
+  feedback?: FeedbackRepository;
   /** Transport peer address. Forwarded headers are never trusted here. */
   clientAddress?: (c: Context) => string;
 }
@@ -73,13 +75,20 @@ export function createApp(deps: AppDeps) {
     c.set('account', account);
     await next();
   });
-  app.route('/v1/admin', adminRoutes({ env, now, repository: deps.admin }));
+  app.route('/v1/admin', adminRoutes({ env, now, repository: deps.admin, feedback: deps.feedback }));
+  app.route('/v1/feedback', feedbackRoutes({ now, feedback: deps.feedback }, 'learner'));
   app.route('/v1', studyRoutes(deps));
   app.notFound((c) => c.json(fail(c, 'not_found', 'Not found'), 404));
   app.onError((error, c) => {
     if (error instanceof ApiError) return c.json(fail(c, error.code, error.message), error.status);
     if (error instanceof HTTPException) return c.json(fail(c, 'http_error', 'Request could not be processed'), error.status);
-    if (!quiet) console.error(`[${c.get('requestId')}]`, error);
+    if (!quiet) {
+      // Database errors can include bound parameters such as private message bodies.
+      const cause: unknown = error.cause;
+      const code = cause && typeof cause === 'object' && 'code' in cause &&
+        typeof cause.code === 'string' && /^[A-Z0-9]{5}$/u.test(cause.code) ? cause.code : undefined;
+      console.error(JSON.stringify({ requestId: c.get('requestId'), error: error.name, ...(code ? { code } : {}) }));
+    }
     return c.json(fail(c, 'internal_error', 'Internal server error'), 500);
   });
   return app;

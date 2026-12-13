@@ -16,7 +16,7 @@ export interface Repository {
   findGoogleAccount(subject: string): Promise<Account | undefined>;
   createGoogleAccount(subject: string, email: string, displayName: string): Promise<Account | undefined>;
   linkGoogleAccount(userId: string, email: string, subject: string): Promise<boolean>;
-  createSession(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
+  createSession(userId: string, tokenHash: string, expiresAt: Date): Promise<boolean>;
   findSession(tokenHash: string, now: Date): Promise<Account | undefined>;
   deleteSession(tokenHash: string): Promise<void>;
   /** Shared across API instances. Returns seconds until retry, or zero when allowed. */

@@ -39,10 +39,11 @@ export function sessionAccess({ env, repository, now }: Services) {
     },
     async start(context: Context<ApiEnv>, userId: string) {
       const previous = hash(context);
-      if (previous) await repository.deleteSession(previous);
       const token = randomBytes(32).toString('base64url');
-      await repository.createSession(userId, tokenHash(token), new Date(now().getTime() + maxAge * 1000));
+      if (!await repository.createSession(userId, tokenHash(token), new Date(now().getTime() + maxAge * 1000))) return false;
+      if (previous) await repository.deleteSession(previous);
       setCookie(context, name, token, { ...options, maxAge });
+      return true;
     },
     async clear(context: Context<ApiEnv>) {
       const id = hash(context);

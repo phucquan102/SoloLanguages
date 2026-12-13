@@ -3,7 +3,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { progressReducer, recordStudy } from '@solo/core';
-import { createAdminRepository, createDb, createRepository, sessions, userProgress, users } from '../src/index.ts';
+import { accountModeration, createFeedbackRepository, createAdminRepository, createDb, createRepository, sessions, userProgress, users } from '../src/index.ts';
 
 // Explicit opt-in: never run migrations or fixtures against the application DATABASE_URL.
 const url = process.env.TEST_DATABASE_URL;
@@ -128,13 +128,79 @@ describe.skipIf(!url)('PostgreSQL account and learning persistence', () => {
       expect(firstPage.activeLearners).toBe(1);
       expect(firstPage.users).toEqual([{
         id: first.id, email: first.email, displayName: 'Recent learner', createdAt: new Date('2099-06-07T00:00:00Z'),
-        lastStudyOn: '2099-06-01', coursesWithProgress: 2,
+        lastStudyOn: '2099-06-01', coursesWithProgress: 2, suspendedAt: null,
       }]);
       expect(secondPage.users[0]).toMatchObject({ id: second.id, lastStudyOn: '2099-06-08', coursesWithProgress: 1 });
     } finally {
       await db.delete(users).where(inArray(users.id, [first.id, second.id]));
     }
   });
+  it('revokes all sessions on suspension, races sign-in safely and preserves progress after restore', async () => {
+    const admin = createAdminRepository(db);
+    const owner = (await repository.createAccount(`owner-${randomUUID()}@example.com`, 'owner-hash', 'Owner'))!;
+    const learner = (await repository.createAccount(`blocked-${randomUUID()}@example.com`, 'hash', 'Người học 100%'))!;
+    const now = new Date('2026-12-13T00:00:00Z');
+    const expiresAt = new Date('2030-01-01');
+    const tokens = [randomUUID(), randomUUID(), randomUUID()];
+    try {
+      const initial = await repository.updateLearning(learner.id, scope, 0, (state) => state);
+      for (const token of tokens.slice(0, 2)) expect(await repository.createSession(learner.id, token, expiresAt)).toBe(true);
+      await Promise.all([
+        repository.createSession(learner.id, tokens[2]!, expiresAt),
+        admin.setSuspension(learner.id, owner.id, true, now),
+      ]);
+      expect(await db.select().from(sessions).where(eq(sessions.userId, learner.id))).toHaveLength(0);
+      for (const token of tokens) expect(await repository.findSession(token, now)).toBeUndefined();
+      expect(await repository.createSession(learner.id, randomUUID(), expiresAt)).toBe(false);
+      expect(await repository.linkGoogleAccount(learner.id, learner.email, randomUUID())).toBe(false);
+      const filtered = await admin.snapshot({
+        offset: 0, limit: 20, sinceDate: '2026-12-07', throughDate: '2026-12-13', q: '100%', status: 'suspended',
+      });
+      expect(filtered.matchingAccounts).toBe(1);
+      expect(filtered.users[0]).toMatchObject({ id: learner.id, suspendedAt: now });
+      expect(await admin.setSuspension(learner.id, owner.id, true, new Date(now.getTime() + 10))).toEqual({ suspendedAt: now });
+      expect(await admin.setSuspension(learner.id, owner.id, false, now)).toEqual({ suspendedAt: null });
+      expect(await repository.createSession(learner.id, randomUUID(), expiresAt)).toBe(true);
+      expect(await repository.readLearning(learner.id, scope)).toEqual(initial);
+      const log = await db.select().from(accountModeration).where(eq(accountModeration.userId, learner.id));
+      expect(log.map((row) => row.action).sort()).toEqual(['restore', 'suspend']);
+      expect(log.every((row) => row.adminId === owner.id)).toBe(true);
+    } finally {
+      await db.delete(users).where(inArray(users.id, [owner.id, learner.id]));
+    }
+  });
+
+  it('deduplicates retried feedback, persists replies and isolates history between learners', async () => {
+    const feedback = createFeedbackRepository(db);
+    const learner = (await repository.createAccount(`feedback-${randomUUID()}@example.com`, 'hash', 'Learner'))!;
+    const other = (await repository.createAccount(`feedback-${randomUUID()}@example.com`, 'hash', 'Other learner'))!;
+    const createdAt = new Date('2026-12-13T00:00:00Z');
+    const input = { userId: learner.id, author: 'learner' as const, body: 'Góp ý riêng', clientId: randomUUID(), createdAt };
+    try {
+      expect(await feedback.send({ ...input, author: 'admin' })).toEqual({ kind: 'missing' });
+      const [first, retry] = await Promise.all([feedback.send(input), feedback.send(input)]);
+      expect(first.kind).toBe('saved');
+      expect(retry).toEqual(first);
+      expect(await feedback.send({ ...input, body: 'Nội dung khác' })).toEqual({ kind: 'conflict' });
+      expect(await feedback.history(other.id, 40)).toHaveLength(0);
+      await feedback.send({ ...input, userId: other.id, body: 'Tin của tài khoản thứ hai' });
+      const response = await feedback.send({ ...input, author: 'admin', body: 'Cảm ơn bạn', createdAt: new Date(createdAt.getTime() + 1) });
+      expect(response.kind).toBe('saved');
+      const history = await feedback.history(learner.id, 40);
+      expect(history.map(({ body }) => body)).toEqual(['Cảm ơn bạn', 'Góp ý riêng']);
+      expect(await feedback.history(learner.id, 40, history[0]!.id)).toEqual(history.slice(1));
+      expect(await feedback.history(other.id, 40)).toMatchObject([{ body: 'Tin của tài khoản thứ hai' }]);
+      expect((await feedback.inbox(10, 0)).find((thread) => thread.userId === learner.id)?.lastAuthor).toBe('admin');
+      for (let index = 0; index < 14; index += 1) {
+        expect((await feedback.send({ ...input, clientId: randomUUID() })).kind).toBe('saved');
+      }
+      expect((await feedback.send({ ...input, clientId: randomUUID() })).kind).toBe('limited');
+      expect(await feedback.send(input)).toEqual(first);
+    } finally {
+      await db.delete(users).where(inArray(users.id, [learner.id, other.id]));
+    }
+  });
+
   it('cascades account deletion to learning state and sessions', async () => {
     const account = await repository.createAccount(`cascade-${randomUUID()}@example.com`, 'hash', 'Temporary');
     await repository.createSession(account!.id, randomUUID(), new Date('2030-01-01'));

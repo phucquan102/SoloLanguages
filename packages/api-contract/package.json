@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./admin": "./src/admin.ts"
+    "./admin": "./src/admin.ts",
+    "./feedback": "./src/feedback.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

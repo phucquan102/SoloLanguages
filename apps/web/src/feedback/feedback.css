@@ -1,0 +1,71 @@
+.feedback-thread {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.feedback-toolbar,
+.feedback-send,
+.feedback-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.feedback-toolbar,
+.feedback-send {
+  justify-content: flex-end;
+}
+
+.feedback-messages {
+  display: grid;
+  align-content: start;
+  list-style: none;
+  padding: 10px;
+  margin: 0;
+  gap: 12px;
+  max-height: min(54vh, 35rem);
+  overflow: auto;
+  overflow-anchor: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.feedback-messages li {
+  max-width: 90%;
+  justify-self: start;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.feedback-messages .feedback-own {
+  justify-self: end;
+  background: var(--purple-bg);
+}
+
+.feedback-meta {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.feedback-messages p {
+  margin: 5px 0 0;
+  white-space: pre-wrap;
+}
+
+.feedback-composer {
+  display: grid;
+  gap: 7px;
+}
+
+.feedback-composer textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 5rem;
+}

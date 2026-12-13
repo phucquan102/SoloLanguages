@@ -59,7 +59,7 @@ export function Link({ to, children, onClick, onFocus, onPointerDown, onPointerE
     }} {...rest}>{children}</a>;
 }
 
-export const SECTIONS = ['placement', 'roadmap', 'skills', 'vocabulary', 'review', 'listening', 'errors', 'tests', 'progress', 'settings'] as const;
+export const SECTIONS = ['placement', 'roadmap', 'skills', 'vocabulary', 'review', 'listening', 'errors', 'tests', 'progress', 'settings', 'feedback'] as const;
 export type Section = (typeof SECTIONS)[number];
 const isSection = (value: string): value is Section => (SECTIONS as readonly string[]).includes(value);
 

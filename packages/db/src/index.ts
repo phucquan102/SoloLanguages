@@ -6,6 +6,8 @@ export * from './schema.ts';
 export { schema };
 export { createRepository } from './postgres-repository.ts';
 export { createAdminRepository } from './admin-repository.ts';
+export { createFeedbackRepository } from './feedback-repository.ts';
+export type { FeedbackRepository } from './feedback-repository.ts';
 export type { AdminRepository } from './admin-repository.ts';
 export type { Account, LearningState, ProfileState, Repository } from './repository.ts';
 

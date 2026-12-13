@@ -18,6 +18,7 @@ const importPlacement = () => import('./PlacementPage.tsx');
 const importVocabulary = () => import('./VocabularyPage.tsx');
 const importReview = () => import('./ReviewPage.tsx');
 const importErrors = () => import('./ErrorsPage.tsx');
+const FeedbackPage = lazy(() => import('./FeedbackPage.tsx'));
 const PlacementPage = lazy(() => importPlacement().then((mod) => ({ default: mod.PlacementPage })));
 const VocabularyPage = lazy(() => importVocabulary().then((mod) => ({ default: mod.VocabularyPage })));
 const ReviewPage = lazy(() => importReview().then((mod) => ({ default: mod.ReviewPage })));
@@ -299,6 +300,7 @@ export function SectionPage({ section }: { readonly section: Section }) {
     case 'tests': return <TestsPage />;
     case 'progress': return <ProgressPage />;
     case 'settings': return <SettingsPage />;
+    case 'feedback': return <FeedbackPage />;
   }
 }
 

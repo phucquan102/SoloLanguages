@@ -21,6 +21,7 @@ export const useAccount = () => useContext(AccountContext);
 const googleMessages = {
   cancelled: 'account.googleCancelled',
   retry: 'account.googleRetry',
+  suspended: 'account.suspended',
   link_required: 'account.googleLinkRequired',
   sign_in: 'account.googleSignInRequired',
   email_mismatch: 'account.googleEmailMismatch',
@@ -41,6 +42,7 @@ export function requestMessage(error: unknown): string {
   if (!(error instanceof RequestError)) return t('account.error');
   if (error.status === 401) return t('account.invalidCredentials');
   if (error.status === 429) return t('account.rateLimited');
+  if (error.code === 'account_suspended') return t('account.suspended');
   if (error.code === 'account_unavailable') return t('account.emailUnavailable');
   if (error.code === 'invalid_name') return t('account.invalidName');
   if (error.status === 422) return t('account.invalidInput');

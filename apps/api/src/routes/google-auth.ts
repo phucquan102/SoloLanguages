@@ -94,7 +94,7 @@ export function googleAuthRoutes(services: Services) {
       ?? await repository.findGoogleAccount(identity.subject);
     // Legacy password accounts may have been created without proving ownership of the email.
     if (!account) return redirect('link_required');
-    await session.start(c, account.id);
+    if (!await session.start(c, account.id)) return redirect('suspended');
     return redirect();
   });
   return app;
