@@ -43,6 +43,15 @@ const plain = 'h1-consonants-plain';
 
 const vi = (text: string): LocalizedText => ({ vi: text });
 
+const basicVowels = [
+  { symbol: 'ㅏ', sample: '아', reading: 'Gần “a”', shape: 'wide-open', direction: 'right', mouth: 'Hạ hàm, mở miệng rộng và để môi tự nhiên.' },
+  { symbol: 'ㅓ', sample: '어', reading: 'Gần “ơ”', shape: 'relaxed', direction: 'right', mouth: 'Mở miệng vừa, môi thả lỏng và không chụm tròn.' },
+  { symbol: 'ㅗ', sample: '오', reading: 'Gần “ô”', shape: 'rounded', direction: 'below', mouth: 'Chụm tròn môi. So sánh với 어 để thấy môi đổi hình.' },
+  { symbol: 'ㅜ', sample: '우', reading: 'Gần “u”', shape: 'pursed', direction: 'below', mouth: 'Chụm môi thành vòng nhỏ và hơi đưa môi ra trước.' },
+  { symbol: 'ㅡ', sample: '으', reading: 'Gần “ư”', shape: 'flat', direction: 'below', mouth: 'Khép hàm hơn, giữ môi dẹt. So sánh với môi tròn của 우.' },
+  { symbol: 'ㅣ', sample: '이', reading: 'Gần “i”', shape: 'stretched', direction: 'right', mouth: 'Mở miệng nhẹ và kéo khóe môi sang hai bên.' },
+] as const;
+
 interface Listen { readonly speak: string; readonly fallback: string }
 /** Core listening stimulus: `text` is spoken by the ko-KR voice; `fallback.prompt` replaces the prompt without a voice. */
 const stimulusOf = ({ speak, fallback }: Listen): { stimulus: AudioStimulus } =>
@@ -125,6 +134,14 @@ export const lessons: readonly Lesson[] = [
           say('Nhớ là các so sánh với tiếng Việt chỉ là gần đúng. Giờ bạn xem ví dụ và bấm Nghe từng khối, rồi che phần phiên âm và đọc to nhé.'),
         ],
       }),
+      {
+        kind: 'visual',
+        title: vi('Nhìn khẩu hình, nghe từng âm'),
+        text: vi('Chọn một chữ và thử đọc trước. Bấm nghe để đối chiếu với âm mẫu. Gợi đọc tiếng Việt chỉ gần đúng và ㅇ ở đầu khối im lặng.'),
+        choices: basicVowels.map(({ symbol, sample, reading, shape, mouth }) => ({
+          symbol, sample, reading: vi(reading), description: vi(mouth), illustration: { kind: 'mouth', shape },
+        })),
+      },
       objective({ text: 'Nhận ra và đọc sáu nguyên âm ㅏ ㅓ ㅗ ㅜ ㅡ ㅣ; biết ㅇ ở đầu khối không có âm; bật được bàn phím Hàn trên thiết bị.' }),
       note({ text: 'Khóa học có gợi đọc gần âm bằng chữ Việt dưới các ví dụ. Mở mục “Phiên âm gốc / quy ước đọc” để xem cách gõ. Khi luyện, đọc kỹ yêu cầu: bài gõ gợi đọc Việt dùng chữ Việt; bài gõ chữ Hàn dùng bàn phím Hàn. Hãy nghe tiếng Hàn và đọc theo, không thêm thanh điệu Việt.' }),
       explain({
@@ -272,6 +289,16 @@ export const lessons: readonly Lesson[] = [
           say('Sau này, vòng tròn sẽ được thay bằng phụ âm khác nhưng vị trí nguyên âm không đổi. Giờ bạn xem ví dụ và bấm Nghe từng khối, mỗi lần nhìn trước xem nét dọc hay nét ngang.'),
         ],
       }),
+      {
+        kind: 'visual',
+        title: vi('Ghép chữ thành một khối'),
+        text: vi('Đoán nguyên âm nằm bên phải hay bên dưới ㅇ, rồi bấm chữ để kiểm tra. Mỗi ô là một âm tiết. Đọc các ô từ trái sang phải.'),
+        choices: basicVowels.map(({ symbol, sample, reading, direction }) => ({
+          symbol, sample, reading: vi(reading),
+          description: vi(direction === 'right' ? 'Đặt nguyên âm đứng bên phải ㅇ.' : 'Đặt nguyên âm nằm bên dưới ㅇ.'),
+          illustration: { kind: 'assembly', first: 'ㅇ', direction },
+        })),
+      },
       objective({ text: 'Biết một khối là một âm tiết; xếp được khối với nguyên âm đứng (bên phải phụ âm) và nguyên âm nằm (dưới phụ âm); đọc các khối từ trái sang phải.' }),
       explain({
         text: 'Mỗi khối có phụ âm đầu và nguyên âm (khối có phụ âm cuối học sau). Cách xếp phụ thuộc hình dạng nguyên âm. ' +

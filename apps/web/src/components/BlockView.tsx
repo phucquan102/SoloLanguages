@@ -7,6 +7,7 @@ import { t } from '../i18n/t.ts';
 import { Inline } from './Inline.tsx';
 import { ExampleSounds, exampleAudioItems } from './ExampleSounds.tsx';
 import { LecturePlayer } from './LecturePlayer.tsx';
+import { LessonVisual } from './LessonVisual.tsx';
 import { ReadingAid } from './ReadingAid.tsx';
 import type { ReadingAidResolver } from './ReadingAid.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
@@ -22,6 +23,8 @@ function Paragraphs({ value }: { readonly value: string }) {
 /** Renders one lesson block. Unknown kinds and malformed fields fall back to a safe notice; nothing throws. */
 function renderBlock(block: LessonBlock, lang: string, readingAid?: ReadingAidResolver): ReactNode {
   switch (block.kind) {
+    case 'visual':
+      return <LessonVisual block={block} lang={lang} />;
     case 'table':
       return <section className="block block-table"><div className="lesson-table-scroll"><table><caption>{text(block.caption)}</caption><thead><tr>{block.columns.map((column,i)=><th scope="col" key={i}>{text(column)}</th>)}</tr></thead><tbody>{block.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}><Inline text={cell} /></td>)}</tr>)}</tbody></table></div></section>;
     case 'objective':

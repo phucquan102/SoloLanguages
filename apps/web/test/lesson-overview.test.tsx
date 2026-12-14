@@ -1,0 +1,73 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import pack from '../../../languages/ko/src/content/index.ts';
+import { LessonOverview } from '../src/components/LessonOverview.tsx';
+import { buildLessonOverview, formulaPieces } from '../src/lesson/overview.ts';
+import { koreanWordPicture } from '../src/lesson/korean-word-pictures.ts';
+
+const overviewOf = (slug: string) => buildLessonOverview(pack.lessons.find((lesson) => lesson.id === `ko:lesson:${slug}`)!, pack.vocab, 'vi')!;
+
+describe('Korean lesson overviews', () => {
+  it('gives every available lesson an authored illustration or an overview built from its teaching content', () => {
+    for (const lesson of pack.lessons) {
+      const authored = lesson.blocks.some((block) => block.kind === 'visual');
+      const overview = buildLessonOverview(lesson, pack.vocab, 'vi');
+      expect(authored || Boolean(overview), lesson.id).toBe(true);
+      if (overview) expect(overview.guide?.purpose ?? overview.hint, lesson.id).toBeTruthy();
+      for (const example of overview?.examples ?? []) expect(lesson.blocks, lesson.id).toContain(example);
+    }
+  });
+
+  it('keeps the original order and punctuation inside formula slots', () => {
+    expect(formulaPieces('N + (A / B) → [C + D] / E')).toEqual(['N', '+', '(A / B)', '→', '[C + D]', '/', 'E']);
+    expect(formulaPieces('하다→했어요')).toEqual(['하다', '→', '했어요']);
+  });
+
+  it('shows contrasting forms for a grammar lesson and highlights the form in the selected sentence', () => {
+    const { container } = render(<LessonOverview overview={overviewOf('t1-copula')} lang="ko" />);
+    expect(screen.getByText('Có phụ âm cuối')).toBeTruthy();
+    expect(screen.getByText('Không có phụ âm cuối')).toBeTruthy();
+    expect(screen.getByText('이에요', { selector: 'mark' })).toBeTruthy();
+    expect(container.querySelector('.lesson-overview-sample mark')?.textContent).toBe('예요');
+    expect(screen.getByText('Là bác sĩ.')).toBeTruthy();
+  });
+
+  it('works through reported speech before asking the learner to apply it', () => {
+    const { container } = render(<LessonOverview overview={overviewOf('s3u1-report-updates')} lang="ko" />);
+    const worked = container.querySelector('.lesson-worked')!;
+    expect(worked.textContent).toContain('동문이 와요');
+    expect(worked.querySelector('mark')?.textContent).toBe('온다고 해요');
+    expect(screen.getByText('Có phụ âm cuối khác ㄹ')).toBeTruthy();
+    expect(screen.getByText('살다 → 산다고 해요')).toBeTruthy();
+    const answer = screen.getByText('Xem lời giải').closest('details')!;
+    expect(answer.open).toBe(false);
+    expect(answer.textContent).toContain('참석자가 안내를 읽는다고 해요');
+  });
+
+  it('lets the reader decide when to reveal the translation', () => {
+    render(<LessonOverview overview={overviewOf('s3u4-read-before-after')} lang="ko" />);
+    const translation = overviewOf('s3u4-read-before-after').examples[0]!.translations!.vi!;
+    expect(screen.queryByText(translation)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem nghĩa' }));
+    expect(screen.getByText(translation)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mẫu 2' }));
+    expect(screen.queryByText(translation)).toBeNull();
+  });
+
+  it('keeps the dialogue transcript collapsed for the listening example', () => {
+    render(<LessonOverview overview={overviewOf('s2u1-listen-actions')} lang="ko" />);
+    const region = within(screen.getByRole('region', { name: 'Nghe mẫu trước khi xem lời' }));
+    const transcript = region.getByText('Xem lời và nghĩa').closest('details')!;
+    expect(transcript.open).toBe(false);
+    expect(region.getByText('지금 전화할 수 있어요?')).toBeTruthy();
+    expect(region.getByRole('button', { name: 'Nghe' })).toBeTruthy();
+  });
+
+  it('distinguishes written and spoken forms and uses pictures for the right vocabulary meanings', () => {
+    render(<LessonOverview overview={overviewOf('h5-liaison')} lang="ko" />);
+    expect(screen.getByText('Chữ viết')).toBeTruthy();
+    expect(screen.getByText('으막')).toBeTruthy();
+    expect(koreanWordPicture('눈', 'tuyết')).toBe('❄️');
+    expect(koreanWordPicture('눈', 'mắt')).toBeUndefined();
+  });
+});

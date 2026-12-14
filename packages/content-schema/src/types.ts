@@ -68,12 +68,28 @@ export interface Vocab extends ContentRecord {
   readonly levelCode?: string;
 }
 
+export type LessonIllustration =
+  | { readonly kind: 'mouth'; readonly shape: 'wide-open' | 'relaxed' | 'rounded' | 'pursed' | 'flat' | 'stretched' }
+  | { readonly kind: 'assembly'; readonly first: string; readonly direction: 'right' | 'below' };
+
 /**
  * Text, objective, explanation, tip and mistake notes hold instruction text. Example text,
- * transcription and the wrong/right pair of a mistake hold target-language text.
+ * transcription, visual symbols/samples and the wrong/right pair of a mistake hold target-language text.
  */
 export type LessonBlock =
   | { readonly kind: 'table'; readonly caption: LocalizedText; readonly columns: readonly LocalizedText[]; readonly rows: readonly (readonly string[])[] }
+  | {
+    readonly kind: 'visual';
+    readonly title: LocalizedText;
+    readonly text: LocalizedText;
+    readonly choices: readonly {
+      readonly symbol: string;
+      readonly sample: string;
+      readonly description: LocalizedText;
+      readonly reading?: LocalizedText;
+      readonly illustration: LessonIllustration;
+    }[];
+  }
   | { readonly kind: 'text'; readonly text: LocalizedText | string }
   | {
     readonly kind: 'example';
@@ -167,6 +183,17 @@ export interface Unit extends ContentRecord {
   readonly canDo: readonly LocalizedText[];
 }
 
+export interface LessonGuide {
+  readonly purpose: LocalizedText;
+  readonly worked?: {
+    readonly before: { readonly label: LocalizedText; readonly text: string; readonly meaning: LocalizedText };
+    readonly after: { readonly label: LocalizedText; readonly text: string; readonly meaning: LocalizedText; readonly focus?: string };
+    readonly note: LocalizedText;
+  };
+  readonly cases?: readonly { readonly when: LocalizedText; readonly form: string }[];
+  readonly recall?: { readonly prompt: LocalizedText; readonly answer: LocalizedText };
+}
+
 export interface Lesson extends ContentRecord {
   readonly stageId?: string;
   readonly titles?: LocalizedText;
@@ -174,6 +201,7 @@ export interface Lesson extends ContentRecord {
   /** Position within its unit. */
   readonly order?: number;
   readonly skill: string;
+  readonly guide?: LessonGuide;
   readonly blocks: readonly LessonBlock[];
   readonly questions: readonly Question[];
   /** Vocabulary introduced by this lesson. */

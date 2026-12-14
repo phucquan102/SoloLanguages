@@ -86,6 +86,22 @@ export const narrationSegmentSchema = z.strictObject({
 
 export const lessonBlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('table'), caption: localizedTextSchema, columns: z.array(localizedTextSchema).min(1).max(6), rows: z.array(z.array(nonEmpty).min(1).max(6)).min(1).max(30) }).refine(table => table.rows.every(row => row.length === table.columns.length), { message: 'Each table row must match the column count' }),
+  z.strictObject({
+    kind: z.literal('visual'),
+    title: localizedTextSchema,
+    text: localizedTextSchema,
+    choices: z.array(z.strictObject({
+      symbol: nonEmpty,
+      sample: nonEmpty,
+      description: localizedTextSchema,
+      reading: localizedTextSchema.optional(),
+      illustration: z.discriminatedUnion('kind', [
+        z.strictObject({ kind: z.literal('mouth'), shape: z.enum(['wide-open', 'relaxed', 'rounded', 'pursed', 'flat', 'stretched']) }),
+        z.strictObject({ kind: z.literal('assembly'), first: nonEmpty, direction: z.enum(['right', 'below']) }),
+      ]),
+    })).min(2).max(8),
+  }).refine(({ choices }) => new Set(choices.map(({ symbol }) => symbol)).size === choices.length,
+    { message: 'Visual choices must have distinct symbols' }),
   z.strictObject({ kind: z.literal('text'), text: z.union([localizedTextSchema, z.string()]) }),
   z.strictObject({
     kind: z.literal('example'),
@@ -154,6 +170,19 @@ export const unitSchema = z.strictObject({
   canDo: z.array(localizedTextSchema),
 });
 
+const workedLine = { label: localizedTextSchema, text: nonEmpty, meaning: localizedTextSchema };
+const lessonGuideSchema = z.strictObject({
+  purpose: localizedTextSchema,
+  worked: z.strictObject({
+    before: z.strictObject(workedLine),
+    after: z.strictObject({ ...workedLine, focus: nonEmpty.optional() })
+      .refine((line) => !line.focus || line.text.includes(line.focus), { message: 'The focus must be present in the example' }),
+    note: localizedTextSchema,
+  }).optional(),
+  cases: z.array(z.strictObject({ when: localizedTextSchema, form: nonEmpty })).min(2).max(4).optional(),
+  recall: z.strictObject({ prompt: localizedTextSchema, answer: localizedTextSchema }).optional(),
+});
+
 export const lessonSchema = z.strictObject({
   ...contentRecord,
   stageId: nonEmpty.optional(),
@@ -161,6 +190,7 @@ export const lessonSchema = z.strictObject({
   unitId: nonEmpty.optional(),
   order: z.number().int().nonnegative().optional(),
   skill: nonEmpty,
+  guide: lessonGuideSchema.optional(),
   blocks: z.array(lessonBlockSchema),
   questions: z.array(questionSchema),
   vocabIds: z.array(nonEmpty).optional(),

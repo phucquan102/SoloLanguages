@@ -242,6 +242,39 @@ describe('Luyện nghe', () => {
 });
 
 describe('Sổ từ vựng actions', () => {
+  it('recalls only the filtered words, retries missed cards and leaves study progress intact', async () => {
+    const { storage, store } = learn(['v1', 'v2']);
+    const before = saved(store);
+    open(`${base}/vocabulary`, storage);
+    await screen.findByText('alpha');
+    click('Đã thêm');
+    click('Bắt đầu flashcard');
+
+    const deck = within(await screen.findByRole('dialog', { name: 'Học bằng flashcard' }));
+    expect(deck.getByText('Thẻ 1/2')).toBeTruthy();
+    expect(deck.queryByText('chữ đầu')).toBeNull();
+    expect(deck.queryByRole('button', { name: 'Chưa nhớ' })).toBeNull();
+    fireEvent.click(deck.getByRole('button', { name: /alpha.*Lật thẻ xem nghĩa/u }));
+    expect(deck.getByText('chữ đầu')).toBeTruthy();
+    expect(deck.getByText('ví dụ một')).toBeTruthy();
+    expect(deck.getByRole('button', { name: 'Nghe chậm' })).toBeTruthy();
+    fireEvent.click(deck.getByRole('button', { name: 'Chưa nhớ' }));
+
+    expect(deck.getByText('Thẻ 2/2')).toBeTruthy();
+    expect(deck.queryByText('chữ hai')).toBeNull();
+    fireEvent.click(deck.getByRole('button', { name: /beta.*Lật thẻ xem nghĩa/u }));
+    fireEvent.click(deck.getByRole('button', { name: 'Đã nhớ' }));
+    expect(deck.getByText('Đã nhớ 1/2 từ · Cần ôn lại 1 từ')).toBeTruthy();
+    fireEvent.click(deck.getByRole('button', { name: 'Ôn lại 1 từ chưa nhớ' }));
+    expect(deck.getByText('Thẻ 1/1')).toBeTruthy();
+    fireEvent.click(deck.getByRole('button', { name: /alpha.*Lật thẻ xem nghĩa/u }));
+    fireEvent.click(deck.getByRole('button', { name: 'Đã nhớ' }));
+    fireEvent.click(deck.getByRole('button', { name: 'Về sổ từ vựng' }));
+    expect(screen.queryByRole('dialog', { name: 'Học bằng flashcard' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Đã thêm' }).getAttribute('aria-pressed')).toBe('true');
+    expect(saved(store)).toEqual(before);
+  });
+
   it('filters Đang ôn / Tạm bỏ, pauses and restores a word, with Nghe for the word and its example', async () => {
     const { storage, store } = learn(['v1', 'v2'], [{ type: 'vocab-state', vocabId: 'v2', state: 'paused' }]);
     open(`${base}/vocabulary`, storage);

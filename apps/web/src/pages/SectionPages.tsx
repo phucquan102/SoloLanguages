@@ -1,12 +1,11 @@
 import { GoalEditor } from '../components/GoalEditor.tsx';
 import { lazy, useState } from 'react';
-import { isAiDraft, normalizeDisplayName, percentOf, resolveText, checkDisplayName, NAME_MAX, NAME_MIN } from '@solo/core';
-import type { DayState } from '@solo/core';
+import { normalizeDisplayName, percentOf, resolveText, checkDisplayName, NAME_MAX, NAME_MIN } from '@solo/core';
 import type { FormEvent } from 'react';
 import { DraftBadge } from '../components/DraftBadge.tsx';
 import { Notice } from '../components/Notice.tsx';
 import { PageHeading } from '../components/PageHeading.tsx';
-import { skillLabel, stageLabel, unitTitle } from '../components/helpers.ts';
+import { skillLabel, stageLabel } from '../components/helpers.ts';
 import { UI_LOCALE } from '../config.ts';
 import { t, tDynamic } from '../i18n/t.ts';
 import { Link, paths } from '../router.tsx';
@@ -14,11 +13,13 @@ import type { Section } from '../router.tsx';
 import { useCourse, useProfile } from '../state.tsx';
 import { requestMessage, useAccount } from '../account/AccountGate.tsx';
 
+const importRoadmap = () => import('./RoadmapPage.tsx');
 const importPlacement = () => import('./PlacementPage.tsx');
 const importVocabulary = () => import('./VocabularyPage.tsx');
 const importReview = () => import('./ReviewPage.tsx');
 const importErrors = () => import('./ErrorsPage.tsx');
 const FeedbackPage = lazy(() => import('./FeedbackPage.tsx'));
+const RoadmapPage = lazy(importRoadmap);
 const PlacementPage = lazy(() => importPlacement().then((mod) => ({ default: mod.PlacementPage })));
 const VocabularyPage = lazy(() => importVocabulary().then((mod) => ({ default: mod.VocabularyPage })));
 const ReviewPage = lazy(() => importReview().then((mod) => ({ default: mod.ReviewPage })));
@@ -26,6 +27,7 @@ const ErrorsPage = lazy(() => importErrors().then((mod) => ({ default: mod.Error
 
 export function preloadSection(section: Section): Promise<unknown> | undefined {
   switch (section) {
+    case 'roadmap': return importRoadmap();
     case 'placement': return importPlacement();
     case 'vocabulary': return importVocabulary();
     case 'review':
@@ -33,69 +35,6 @@ export function preloadSection(section: Section): Promise<unknown> | undefined {
     case 'errors': return importErrors();
     default: return undefined;
   }
-}
-
-const phaseKey = (state: DayState): string => `roadmap.phase.${state.phase}`;
-
-function PhaseBadge({ state }: { readonly state: DayState }) {
-  const tone = state.phase === 'complete' ? 'passed' : state.phase === 'test-failed' ? 'failed' : state.phase === 'locked' ? 'locked' : 'available';
-  return <span className={`badge badge-${tone}`}>{state.bypassed?t('placement.bypassed'):tDynamic(phaseKey(state))}</span>;
-}
-
-/** Lộ trình học: stages → units → days, with the real status of every day. */
-export function RoadmapPage() {
-  const { entry, stats } = useCourse();
-  const scheduled = stats.stages.filter((summary) => summary.days.length > 0);
-  const upcoming = stats.stages.filter((summary) => summary.days.length === 0);
-  return (
-    <div>
-      <PageHeading title={t('roadmap.title')} subtitle={t('roadmap.subtitle', { stages: scheduled.length, days: stats.totalDays })} />
-      <div className="notice-card">{t('roadmap.note')}</div>
-      <div className="stage-list">
-        {scheduled.map((summary, index) => (
-          <section className={`card phase stage-${summary.status}`} key={summary.stage.id} aria-labelledby={`stage-${index}`}>
-            <div className="card-head">
-              <span className="phase-number">{t('roadmap.stage', { n: String(index + 1).padStart(2, '0') })}</span>
-              <span className={`tag tag-${summary.status}`}>{summary.stage.availability === 'preview' ? t('roadmap.preview') : t(`roadmap.status.${summary.status}` as 'roadmap.status.done')}</span>
-            </div>
-            <h3 id={`stage-${index}`}>{stageLabel(summary.stage)}</h3>
-            <p className="phase-meta">{t('roadmap.stageMeta', { done: summary.completedDays, total: summary.days.length })}</p>
-            <div className="bar" role="progressbar" aria-label={stageLabel(summary.stage)} aria-valuemin={0} aria-valuemax={summary.days.length} aria-valuenow={summary.completedDays}>
-              <i style={{ width: `${percentOf(summary.completedDays, summary.days.length)}%` }} />
-            </div>
-            <details className="stage-details" open={summary.status === 'current'}>
-              <summary>{t('roadmap.showDays', { n: summary.days.length })}</summary>
-              {summary.units.map((unit) => {
-                const record = entry.index.units.get(unit.unitId);
-                return (
-                  <div className="unit" key={unit.unitId}>
-                    <h4>{unitTitle(record, unit.unitId)}{isAiDraft(record) ? <DraftBadge /> : null}</h4>
-                    {record && record.canDo.length > 0 ? <ul className="can-do">{record.canDo.map((item, i) => <li key={i}>{resolveText(item, UI_LOCALE)}</li>)}</ul> : null}
-                    <ul className="day-rows">
-                      {unit.days.map((state) => (
-                        <li key={state.day.id} className={`day-row day-${state.phase}`}>
-                          {state.unlocked
-                            ? <Link to={paths.day(entry.language, entry.course, state.day.id)}>{t('today.day', { n: state.day.day })}</Link>
-                            : <span>{t('today.day', { n: state.day.day })}</span>}
-                          <PhaseBadge state={state} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </details>
-          </section>
-        ))}
-      </div>
-      {upcoming.length > 0 ? (
-        <section className="card roadmap-upcoming" aria-labelledby="roadmap-upcoming-title">
-          <h2 id="roadmap-upcoming-title">{t('roadmap.upcoming')}</h2>
-          <ul>{upcoming.map(({ stage }) => <li key={stage.id} className="tag">{stageLabel(stage)}</li>)}</ul>
-        </section>
-      ) : null}
-    </div>
-  );
 }
 
 /** Kiểm tra: the Daily Test of every day with its real status. The placement entry is independent of Daily Test scores. */

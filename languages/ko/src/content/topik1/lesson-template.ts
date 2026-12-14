@@ -7,7 +7,7 @@ import { t15RequestForms } from '../manifest/topik1-t15.ts';
 import type { SpeechAct } from '../extension-schemas.ts';
 import { t14PurposeForms, t14ProposalForms } from '../manifest/topik1-t14.ts';
 import { t11PastForms } from '../manifest/topik1-t11.ts';
-import type { Lesson, LessonBlock, Question, Unit } from '@solo/content-schema';
+import type { Lesson, LessonBlock, LessonGuide, Question, Unit } from '@solo/content-schema';
 import type { GrammarRow } from '../manifest/topik1.ts';
 import { topik1VocabManifest } from '../manifest/topik1.ts';
 import { hangulVocabManifest } from '../manifest/hangul.ts';
@@ -20,6 +20,7 @@ export type ChoiceSpec=readonly [prompt:string,options:readonly [string,string,s
 export type TypedSpec=readonly [prompt:string,answer:string,explanation:string,speechAct?:SpeechAct|undefined,passage?:string|undefined,mode?:'hangul'|'hangul-strict-spacing'|undefined,alternatives?:readonly string[]|undefined];
 export interface LessonSpec {
  slug:string;title:string;en:string;skill:string;goal:string;rule:string;lecture:string;
+ guide?: LessonGuide;
  table?: {caption:string;columns:readonly string[];rows:readonly (readonly string[])[]};
  examples:readonly (readonly [string,string])[];chat:readonly (readonly [string,string])[];
  mistakes:readonly (readonly [string,string,string])[];choices:readonly ChoiceSpec[];types:readonly TypedSpec[];review:readonly [TypedSpec|ChoiceSpec,TypedSpec|ChoiceSpec];
@@ -100,6 +101,7 @@ export function buildTopikUnit(config:{file:string;authoredAt?:string;icon?:stri
   const segments=[say(`${spec.title.replace(/[가-힣]+/gu,'').trim()}. Nghe mẫu rồi đọc theo.`),hangul(`${opening}, ${opening}`),...chunks.flatMap((text,i)=>[say(text.trim()),hangul(demo(spec.examples[(i+1)%spec.examples.length]![0]))]),say('Đọc lại ví dụ, che mẫu rồi tự viết ba câu. Sau đó làm phần chọn và tự gõ. Nếu sai, đọc lời giải, nghe lại mẫu rồi thử lại sau mười phút.'),hangul(demo(spec.examples[2]![0]))];
   const blocks:LessonBlock[]=spec.examples.map(([text,translation])=>sentence({text,translation,speak:text.split(' / ').map(demo).join(' | '),vocabIds:vocabulary(text).filter(id=>own.includes(id))}));
   return {id:`ko:lesson:${slug}`,stageId:stage,unitId:config.id,order:index+1,skill:spec.skill,titles:{vi:spec.title,en:spec.en},vocabIds:own,
+   ...(spec.guide ? { guide: spec.guide } : {}),
    blocks:[narration({segments}),objective({text:spec.goal}),rule({text:spec.rule,pattern:config.grammar[index]!.pattern}),...(spec.table?[{kind:'table' as const,caption:vi(spec.table.caption),columns:spec.table.columns.map(vi),rows:spec.table.rows}]:[]),...blocks,dialogue({lines:spec.chat.map(([ko,text],i)=>({who:i===0?'A':'B',ko,vi:text})),vocabIds:vocabulary(spec.chat.map(x=>x[0]).join(' ')).filter(id=>own.includes(id))}),...spec.mistakes.map(([wrong,right,text])=>mistake({wrong,right,text})),tip({variant:'pattern',text:spec.rule}),tip({variant:'strategy',text:'Hôm nay làm hai việc:\n• Che mẫu rồi tự đọc và viết ba ví dụ, mở mẫu đối chiếu tiểu từ và vị trí.\n• Làm lại câu sai sau 10 phút; giải thích mốc thời gian, nơi chốn hoặc góc nhìn của câu.'})],
    questions:[...spec.choices.map((q,i)=>C(`${slug}-pick-${i+1}`,q)),...spec.types.map((q,i)=>T(`${slug}-type-${i+1}`,q,i===0)),...spec.review.map((q,i)=>typeof q[2]==='number'?C(`${slug}-review-${i+1}`,q as ChoiceSpec):T(`${slug}-review-${i+1}`,q as TypedSpec))],...meta({declaration:'lessons',item:slug})};
  });

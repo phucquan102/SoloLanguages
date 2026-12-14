@@ -49,7 +49,9 @@ export function lessonRunWithInput(run:LessonRun,input:AnswerInput,lesson:Lesson
 }
 export function createLessonDraftStore(storage:KeyValueStorage|undefined,key:string,lesson:Lesson,grader:Grader):LessonDraftStore {
   const questions=lesson.questions.map(({provenance:_p,review:_r,vocabIds:_v,...question})=>question);
-  const fingerprint=audioKey('lesson-draft-v1',JSON.stringify({id:lesson.id,skill:lesson.skill,blocks:lesson.blocks,questions}));
+  // An illustration has no answers or grading state. Preserve existing attempts when adding one.
+  const blocks = lesson.blocks.filter((block) => block?.kind !== 'visual');
+  const fingerprint=audioKey('lesson-draft-v1',JSON.stringify({id:lesson.id,skill:lesson.skill,blocks,questions}));
   function parse(value:unknown):LessonRun|undefined {
     if(!record(value)||value.version!==1||value.fingerprint!==fingerprint||typeof value.seed!=='string'||!value.seed.length||value.seed.length>200||!Array.isArray(value.events)||value.events.length>MAX_EVENTS)return;
     let run=newLessonRun(lesson,value.seed);

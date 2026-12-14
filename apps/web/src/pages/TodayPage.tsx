@@ -9,7 +9,7 @@ import { QuestList } from '../components/QuestList.tsx';
 import { SystemBox, nextAction } from '../components/SystemBox.tsx';
 import { TestRow } from '../components/TestRow.tsx';
 import { GoalEditor, useGoal } from '../components/GoalEditor.tsx';
-import { skillLabel, stageLabel, unitTitle } from '../components/helpers.ts';
+import { dayTopic, skillLabel, stageLabel, unitTitle } from '../components/helpers.ts';
 import { t } from '../i18n/t.ts';
 import { UI_LOCALE } from '../config.ts';
 import { NavIcon } from '../components/NavIcon.tsx';
@@ -196,18 +196,28 @@ function ReviewCard() {
 }
 
 function DayStrip({ entry, current, showPlacement }: { readonly entry: CatalogEntry; readonly current: DayState; readonly showPlacement: boolean }) {
-  const { course, stats } = useCourse();
-  const index = course.days.findIndex((state) => state.day.id === current.day.id);
-  const start = Math.max(0, Math.min(index - 1, course.days.length - 5));
-  const nearby = course.days.slice(start, start + 5);
+  const { course } = useCourse();
+  const unit = entry.index.units.get(current.day.unitId);
+  const stage = entry.index.stages.find((item) => item.id === current.day.stageId);
+  const unitDays = course.days.filter((state) => state.day.unitId === current.day.unitId);
+  const index = unitDays.findIndex((state) => state.day.id === current.day.id);
+  const start = Math.max(0, Math.min(index - 1, unitDays.length - 5));
+  const nearby = unitDays.slice(start, start + 5);
+  const completed = unitDays.filter((state) => state.phase === 'complete').length;
+  const title = unitTitle(unit, dayTopic(current));
   return (
     <section className="card week-strip" aria-labelledby="strip-title">
       <div className="card-head">
-        <div><h2 id="strip-title">{t('dash.stripTitle')}</h2>
-          {stats.completedDays > 0 ? <p>{t('dash.stripBody', { done: stats.completedDays })}</p> : null}
-        </div>
+        <h2 id="strip-title">{t('dash.stripTitle')}</h2>
         <Link className="link" to={paths.section(entry.language, entry.course, 'roadmap')}>{t('dash.viewRoadmap')}</Link>
       </div>
+      {title ? <div className="dash-journey-unit">
+        <span className="dash-journey-icon"><NavIcon name="roadmap" /></span>
+        <div>{stage ? <small>{stageLabel(stage)}</small> : null}
+          <strong>{title}</strong>
+          <small>{completed > 0 ? t('roadmap.stageMeta', { done: completed, total: unitDays.length }) : t('roadmap.sessions', { n: unitDays.length })}</small>
+        </div>
+      </div> : null}
       <nav aria-label={t('today.days')}>
         <ul className="week-days">
           {nearby.map((item) => {

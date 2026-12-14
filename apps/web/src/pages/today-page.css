@@ -77,7 +77,11 @@
 .dash-review-copy strong { color: var(--ink); }
 .dash-review-copy p { margin: 4px 0 10px; }
 .week-strip .card-head { flex-wrap: wrap; align-items: baseline; margin-bottom: 12px; }
-.week-strip .card-head p { color: var(--muted); margin: 3px 0 0; font-size: 13px; }
+.dash-journey-unit { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #f7f2fc; }
+.dash-journey-unit strong, .dash-journey-unit small { display: block; overflow-wrap: anywhere; }
+.dash-journey-unit strong { font-size: 15px; }
+.dash-journey-unit small { color: var(--muted); font-size: 12px; }
+.dash-journey-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; color: #61429a; border-radius: 8px; background: #ede3f7; }
 .dash-placement { margin-top: 9px; }
 .dash-placement-first { min-height: 44px; margin-top: 3px; }
 .dash-placement-first + .dashboard-body { margin-top: 3px; }

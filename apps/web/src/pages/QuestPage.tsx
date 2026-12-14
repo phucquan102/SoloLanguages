@@ -11,6 +11,7 @@ import { nextAction } from '../components/SystemBox.tsx';
 import { Link, paths } from '../router.tsx';
 import { useCourse, useServices, useStreak } from '../state.tsx';
 import {createLessonDraftStore,lessonDraftKey} from '../lesson/draft.ts';
+import { buildLessonOverview } from '../lesson/overview.ts';
 
 /** Runs the lessons of one quest in order. Quest XP is paid by the reducer when the last lesson completes. */
 export function QuestPage({ questId }: { readonly questId: string }) {
@@ -57,6 +58,7 @@ export function QuestPage({ questId }: { readonly questId: string }) {
   const { lessons, missing } = resolveQuestLessons(entry.index, quest);
   if (missing.length > 0 || lessons.length === 0) return <><Notice tone="error">{t('lesson.missing', { ids: missing.join(', ') })}</Notice>{back}</>;
   const lesson = lessons[Math.min(position, lessons.length - 1)]!;
+  const overview = entry.language === 'ko' ? buildLessonOverview(lesson, entry.pack.vocab, UI_LOCALE) : undefined;
   const last = position >= lessons.length - 1;
   const earned = own(progress.quests, quest.id)?.xp ?? 0;
   const title = resolveText(lesson.titles, UI_LOCALE) || questTitle(quest);
@@ -86,7 +88,7 @@ export function QuestPage({ questId }: { readonly questId: string }) {
         <Link className="back-link" to={paths.day(entry.language, entry.course, access.dayId)}><span aria-hidden="true">← </span>{t('lesson.exit')}</Link>
         {lessons.length > 1 ? <span className="muted">{t('lesson.lessonOf', { n: position + 1, total: lessons.length })}</span> : null}
       </p>
-      <PersistedLessonPlayer key={lesson.id} draftKey={lessonDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,questId:quest.id,lessonId:lesson.id})} lesson={lesson} lang={entry.bcp47} readingAid={entry.readingAid} grader={entry.grader} title={title} onComplete={complete} done={done} />
+      <PersistedLessonPlayer key={lesson.id} draftKey={lessonDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,questId:quest.id,lessonId:lesson.id})} lesson={lesson} lang={entry.bcp47} readingAid={entry.readingAid} grader={entry.grader} title={title} onComplete={complete} done={done} overview={overview} />
       </div>
     </SpeechProvider>
   );

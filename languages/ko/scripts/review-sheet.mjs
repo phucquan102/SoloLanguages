@@ -25,6 +25,9 @@ function block(b) {
     case 'objective': return `Mục tiêu: ${vi(b.text)}`;
     case 'explanation': return `Giải thích${b.pattern ? ` [${b.pattern}]` : ''}: ${vi(b.text)}`;
     case 'example': return `Ví dụ: ${b.text}${b.transcription ? ` ${b.transcription}` : ''} — ${vi(b.translations)}`;
+    case 'visual': return [`Minh họa: ${vi(b.title)} — ${vi(b.text)}`,
+      ...b.choices.map(({ symbol, sample, reading, description }) =>
+        `  ${symbol} → ${sample} ${vi(reading)} — ${vi(description)}`)].join('\n');
     case 'mistake': return `Lỗi: ✗ ${b.wrong} → ✔ ${b.right} — ${vi(b.note)}`;
     case 'tip': return `Mẹo (${b.variant ?? '-'}): ${vi(b.text)}`;
     case 'narration': {
@@ -67,6 +70,16 @@ if (lessons.length === 0) {
 const out = [`# Bản trích kiểm tra ngôn ngữ: ${slugs.join(', ')}`];
 for (const lesson of lessons) {
   out.push(`\n## ${slug(lesson.id)} — ${vi(lesson.titles)}`);
+  const guide = lesson.guide;
+  if (guide) {
+    out.push(`Dùng khi: ${vi(guide.purpose)}`);
+    if (guide.worked) {
+      for (const line of [guide.worked.before, guide.worked.after]) out.push(`${vi(line.label)}: ${line.text} — ${vi(line.meaning)}`);
+      out.push(vi(guide.worked.note));
+    }
+    for (const row of guide.cases ?? []) out.push(`${vi(row.when)}: ${row.form}`);
+    if (guide.recall) out.push(`Tự thử: ${vi(guide.recall.prompt)} — ${vi(guide.recall.answer)}`);
+  }
   out.push(lesson.blocks.map(block).join('\n'));
   out.push(lesson.questions.map((q, i) => question(q, i + 1)).join('\n'));
 }

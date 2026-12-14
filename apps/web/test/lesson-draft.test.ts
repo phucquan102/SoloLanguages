@@ -3,6 +3,7 @@ import {createGrader,createMemoryStorage} from '@solo/core';
 import type {KeyValueStorage} from '@solo/core';
 import {advanceLessonRun,createLessonDraftStore,lessonDraftKey,lessonRunWithInput,newLessonRun} from '../src/lesson/draft.ts';
 import {choice,lesson,typed} from './fixtures.tsx';
+import { lessons as hangulLessons } from '../../../languages/ko/src/content/hangul/h1.ts';
 
 const grader=createGrader({textTools:{compareAnswer:(input,accepted)=>({correct:accepted.includes(input)})}});
 const content=lesson('resume',[{kind:'text',text:'Learn'}],[choice('q1',['a','b','c'],1),typed('q2',['hello'])]);
@@ -35,6 +36,18 @@ describe('lesson draft recovery',()=>{
     const raw=JSON.parse(storage.getItem(key)!) as Record<string,unknown>;
     raw.session={phase:'done',index:99,status:'correct',mistakes:0};storage.setItem(key,JSON.stringify(raw));
     expect(store.load().run?.session).toMatchObject({phase:'practice',index:0,status:'wrong',mistakes:1});
+  });
+  it('preserves the Day 1 draft saved before illustrations were added', () => {
+    const updated = hangulLessons[0]!;
+    const previous = { ...updated, blocks: updated.blocks.filter((block) => block.kind !== 'visual') };
+    const storage = createMemoryStorage();
+    let run = advanceLessonRun(newLessonRun(previous, 'before-visuals'), { type: 'start-practice' }, previous, grader)!;
+    run = advanceLessonRun(run, { type: 'submit', input: 1 }, previous, grader)!;
+    run = advanceLessonRun(run, { type: 'next' }, previous, grader)!;
+    createLessonDraftStore(storage, key, previous, grader).save(run);
+    const resumed = createLessonDraftStore(storage, key, updated, grader).load();
+    expect(resumed.status).toBe('ok');
+    expect(resumed.run?.session).toMatchObject({ phase: 'practice', index: 1, seed: 'before-visuals' });
   });
   it('rejects invalid event order, malformed inputs and changed content',()=>{
     const storage=createMemoryStorage(),store=createLessonDraftStore(storage,key,content,grader);

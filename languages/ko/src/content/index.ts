@@ -9,10 +9,14 @@ import * as topik3 from './topik3/index.ts';
 import * as topik4 from './topik4/index.ts';
 import * as topik5 from './topik5/index.ts';
 import * as topik6 from './topik6/index.ts';
+import { studyGuides } from './study-guides.ts';
 
 const parts = [hangul, topik1, topik2, topik3, topik4, topik5, topik6];
 
-const lessons = parts.flatMap((part) => part.lessons);
+const lessons = parts.flatMap((part) => part.lessons).map((lesson): typeof lesson => {
+  const guide = studyGuides[lesson.id];
+  return guide && !lesson.guide ? { ...lesson, guide } : lesson;
+});
 
 const pack: ContentPack = {
   schemaVersion: 1,

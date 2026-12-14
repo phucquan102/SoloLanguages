@@ -1,9 +1,15 @@
 import type { Question, Quest, Stage, Unit } from '@solo/content-schema';
+import type { DayState } from '@solo/core';
 import { resolveText } from '@solo/core';
 import type { CatalogEntry } from '../catalog.tsx';
 import { UI_LOCALE } from '../config.ts';
 
 export const questTitle = (quest: Quest): string => resolveText(quest.titles, UI_LOCALE) || quest.id;
+
+export function dayTopic(state: DayState): string {
+  const quest = state.mainQuests[0]?.quest;
+  return quest ? questTitle(quest) : resolveText(state.test?.test.exam?.title, UI_LOCALE);
+}
 
 export function skillLabel(entry: CatalogEntry, skill: string): string {
   const key = `skill.${skill}`;

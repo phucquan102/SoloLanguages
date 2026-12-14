@@ -4,12 +4,14 @@ import type { QuizWord } from '@solo/core';
 import type { Vocab } from '@solo/content-schema';
 import { ReadingAid } from '../components/ReadingAid.tsx';
 import type { ReadingAidResolver } from '../components/ReadingAid.tsx';
+import { NavIcon } from '../components/NavIcon.tsx';
 import { Select, SearchableSelect } from '../components/Select.tsx';
 import { DraftBadge } from '../components/DraftBadge.tsx';
 import { UI_LOCALE } from '../config.ts';
 import { PageHeading } from '../components/PageHeading.tsx';
 import { SpeakButton, SpeechNotice } from '../components/SpeakButton.tsx';
 import { t } from '../i18n/t.ts';
+import { FLASHCARD_BATCH_SIZE, FlashcardSession } from '../review/FlashcardSession.tsx';
 import { indexVocabulary, matchesIndexedVocabulary } from '../review/vocabulary-search.ts';
 import { useCourseWords } from '../review/words.ts';
 import { SpeechProvider } from '../speech/SpeechProvider.tsx';
@@ -40,9 +42,11 @@ function VocabularyContent() {
   const [topic, setTopic] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [writing, setWriting] = useState<readonly QuizWord[]>();
+  const [flashcards, setFlashcards] = useState<readonly Vocab[]>();
   const stateOf = (id: string) => own(progress.vocab, id)?.state;
   const learnedCount = Object.keys(progress.vocab).filter((id) => byId.has(id)).length;
-  const needle = useDeferredValue(query).trim().normalize('NFC').toLowerCase();
+  const searchText = query.trim().normalize('NFC').toLowerCase();
+  const needle = useDeferredValue(searchText);
   const stageOptions = useMemo(() => new Map(entry.index.stages.map((stage) => [stage.levelCode, stage.id])), [entry]);
   const levelOf = (word: Vocab) => word.stageId ?? (word.levelCode && (stageOptions.get(word.levelCode) ?? word.levelCode));
   const categories = useMemo(() => vocab.map((word) => ({ word, levelId: word.stageId
@@ -118,6 +122,16 @@ function VocabularyContent() {
                 onChange={(value) => { setTopic(value); setLimit(PAGE); }} />
             ) : null}
           </div>
+          {found.length > 0 ? <section className="flashcards-start" aria-labelledby="flashcards-start-title">
+            <span className="flashcards-start-icon"><NavIcon name="vocabulary" /></span>
+            <div>
+              <h2 id="flashcards-start-title">{t('flashcards.title')}</h2>
+              <p>{t('flashcards.intro', { n: Math.min(FLASHCARD_BATCH_SIZE, found.length) })}</p>
+            </div>
+            <button type="button" className="btn btn-primary" disabled={needle !== searchText} onClick={() => setFlashcards(found)}>
+              {t('flashcards.start')}<NavIcon name="arrow" />
+            </button>
+          </section> : null}
           <div className="vocab-results">
             <p className="muted" role="status">{t('vocab.count', { shown: visible.length, total: found.length })} · {t('vocab.savedCount', { n: learnedCount })}</p>
             {visible.length > 0 ? (
@@ -138,6 +152,7 @@ function VocabularyContent() {
             </ul>
           )}
           {writing ? <WritingPractice words={writing} onClose={() => setWriting(undefined)} /> : null}
+          {flashcards ? <FlashcardSession words={flashcards} onClose={() => setFlashcards(undefined)} /> : null}
           {found.length > limit ? <button type="button" className="btn btn-ghost" onClick={() => setLimit(limit + PAGE)}>{t('vocab.more')}</button> : null}
         </>
       )}

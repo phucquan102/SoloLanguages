@@ -46,6 +46,7 @@ const add = (lang, text, listening = false) => {
   if (Array.isArray(value)) return value.forEach(walk);
   if (value === null || typeof value !== 'object') return;
   if (value.kind === 'narration' && Array.isArray(value.segments)) for (const s of value.segments) add(s.lang, s.text);
+  else if (value.kind === 'visual' && Array.isArray(value.choices)) for (const choice of value.choices) add(DEFAULT_LANG, choice.sample);
   else if (value.kind === 'example' && typeof value.text === 'string') {
     add(DEFAULT_LANG, typeof value.speak === 'string' && value.speak ? value.speak : value.text);
   } else if (value.kind === 'audio' && typeof value.text === 'string') add(value.lang ?? DEFAULT_LANG, value.text, true);

@@ -31,7 +31,7 @@ export function courseOutline(pack: ContentPack, module: LanguageModule): Course
   }
   return {
     questionIds: [...questionIds],
-    pack: { ...pack, lessons: pack.lessons.map((lesson) => ({ ...lesson, blocks: [], questions: [] })),
+    pack: { ...pack, lessons: pack.lessons.map(({ guide: _guide, ...lesson }) => ({ ...lesson, blocks: [], questions: [] })),
       assessments: [], placement: [...placement.values()] },
   };
 }

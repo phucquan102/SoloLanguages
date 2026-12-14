@@ -80,6 +80,20 @@ describe('Day 1 individual sound controls', () => {
   const pair = day1Examples.find((block) => block.kind === 'example' && block.text === '아 / 이')!;
   const row = day1Examples.find((block) => block.kind === 'example' && block.text === '아 어 오 우 으 이')!;
 
+  it('changes the visual mouth cue and plays only the newly selected syllable', () => {
+    const spoken = installSynth('ko-KR');
+    const block = hangulLessons[0]!.blocks.find((item) => item.kind === 'visual')!;
+    const { container } = render(<SpeechProvider speech={{ tags: ['ko-KR'] }}><BlockView block={block} lang="ko" /></SpeechProvider>);
+    expect(container.querySelector('[data-shape="wide-open"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'ㅜ' }));
+    expect(container.querySelector('[data-shape="pursed"]')).toBeTruthy();
+    expect(screen.getByText('Gần “u”')).toBeTruthy();
+    expect(spoken).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Nghe chậm 우' }));
+    expect(spoken.map((item) => item.text)).toEqual(['우']);
+    expect(spoken[0]!.rate).toBeLessThan(1);
+  });
+
   it('plays only the chosen sound, with no automatic continuation, and keeps the other sound available', () => {
     vi.useFakeTimers();
     const spoken = installSynth('ko-KR');
