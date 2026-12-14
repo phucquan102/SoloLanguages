@@ -20,6 +20,7 @@ export type ChoiceSpec=readonly [prompt:string,options:readonly [string,string,s
 export type TypedSpec=readonly [prompt:string,answer:string,explanation:string,speechAct?:SpeechAct|undefined,passage?:string|undefined,mode?:'hangul'|'hangul-strict-spacing'|undefined,alternatives?:readonly string[]|undefined];
 export interface LessonSpec {
  slug:string;title:string;en:string;skill:string;goal:string;rule:string;lecture:string;
+ lectureIntro?: string;
  guide?: LessonGuide;
  table?: {caption:string;columns:readonly string[];rows:readonly (readonly string[])[]};
  examples:readonly (readonly [string,string])[];chat:readonly (readonly [string,string])[];
@@ -98,7 +99,8 @@ export function buildTopikUnit(config:{file:string;authoredAt?:string;icon?:stri
   const chunks=config.narrationChunks?.(spec.lecture)??spec.lecture.match(/.{1,380}(?:\s|$)/gu)??[spec.lecture];
   const firstDemo=demo(spec.examples[0]![0]);
   const opening=firstDemo.length*2+2<=40?firstDemo:spec.examples.flatMap(([text])=>text.split(/[.!?]/u)).map(demo).filter(text=>text.length>0&&text.length*2+2<=40).sort((a,b)=>a.length-b.length)[0]??firstDemo;
-  const segments=[say(`${spec.title.replace(/[가-힣]+/gu,'').trim()}. Nghe mẫu rồi đọc theo.`),hangul(`${opening}, ${opening}`),...chunks.flatMap((text,i)=>[say(text.trim()),hangul(demo(spec.examples[(i+1)%spec.examples.length]![0]))]),say('Đọc lại ví dụ, che mẫu rồi tự viết ba câu. Sau đó làm phần chọn và tự gõ. Nếu sai, đọc lời giải, nghe lại mẫu rồi thử lại sau mười phút.'),hangul(demo(spec.examples[2]![0]))];
+  const intro=spec.lectureIntro??`${spec.title.replace(/[가-힣]+/gu,'').trim()}. Nghe mẫu rồi đọc theo.`;
+  const segments=[say(intro),hangul(`${opening}, ${opening}`),...chunks.flatMap((text,i)=>[say(text.trim()),hangul(demo(spec.examples[(i+1)%spec.examples.length]![0]))]),say('Đọc lại ví dụ, che mẫu rồi tự viết ba câu. Sau đó làm phần chọn và tự gõ. Nếu sai, đọc lời giải, nghe lại mẫu rồi thử lại sau mười phút.'),hangul(demo(spec.examples[2]![0]))];
   const blocks:LessonBlock[]=spec.examples.map(([text,translation])=>sentence({text,translation,speak:text.split(' / ').map(demo).join(' | '),vocabIds:vocabulary(text).filter(id=>own.includes(id))}));
   return {id:`ko:lesson:${slug}`,stageId:stage,unitId:config.id,order:index+1,skill:spec.skill,titles:{vi:spec.title,en:spec.en},vocabIds:own,
    ...(spec.guide ? { guide: spec.guide } : {}),

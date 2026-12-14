@@ -5,6 +5,9 @@ import unit from '../../src/content/topik3/u1.ts';
 import scheduling from '../../src/content/topik3/u2.ts';
 import service from '../../src/content/topik3/u3.ts';
 import health from '../../src/content/topik3/u4.ts';
+import experiences from '../../src/content/topik3/u5.ts';
+import publicNews from '../../src/content/topik3/u6.ts';
+import opinions from '../../src/content/topik3/u7.ts';
 import { gradeAnswer } from '../../src/grading.ts';
 import { topik3VocabManifest } from '../../src/content/manifest/topik3.ts';
 
@@ -226,6 +229,175 @@ describe('TOPIK II grade 3 health and habits unit', () => {
     const previous = service.days.at(-1)!;
     const opening = health.days[0]!;
     const at = '2026-12-13';
+    expect(index.days[index.days.indexOf(previous) + 1]?.id).toBe(opening.id);
+    let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
+    for (const id of previous.mainQuestIds) {
+      const quest = index.quests.get(id)!;
+      for (const lessonId of quest.lessonIds) progress = progressReducer(progress, { type: 'lesson-completed', quest, lessonId, at });
+    }
+    expect(computeCourseState(index, progress).days.find(item => item.day.id === opening.id)?.unlocked).toBe(false);
+    progress = progressReducer(progress, {
+      type: 'test-submitted', testId: previous.testId, correct: 17, total: 20, passed: true, wrongQuestionIds: [], at,
+    });
+    expect(progress.tests[previous.testId]?.passed).toBe(true);
+    expect(computeCourseState(index, progress).current?.day.id).toBe(opening.id);
+  });
+});
+
+describe('TOPIK II grade 3 experiences and mistakes unit', () => {
+  it('tests listening, reading and writing with distinct sources across four days', () => {
+    expect(experiences.days.map(({ day }) => day)).toEqual([17, 18, 19, 20]);
+    expect(experiences.lessons).toHaveLength(8);
+    expect(new Set(experiences.lessons.map(({ skill }) => skill))).toEqual(new Set(['listening', 'reading', 'writing']));
+    const words = topik3VocabManifest.filter(({ unitId }) => unitId === experiences.unit.id);
+    expect(experiences.lessons.flatMap(lesson => lesson.vocabIds ?? [])).toEqual(words.map(({ id }) => id));
+    const byId = new Map(experiences.assessments.map(question => [question.id, question]));
+    const sourceTexts = (questions: typeof experiences.assessments) =>
+      questions.flatMap(question => [question.passage, question.stimulus?.text].filter(Boolean));
+    const earlier = [unit, scheduling, service, health].flatMap(chapter => chapter.assessments);
+    const seen = new Set(sourceTexts([...earlier, ...experiences.lessons.flatMap(({ questions }) => questions)]));
+
+    for (const [day, test] of experiences.tests.entries()) {
+      const items = test.questionIds.map(id => byId.get(id)!);
+      expect(items).toHaveLength(day === 3 ? 20 : 10);
+      expect(items.filter(item => item.kind === 'typed')).toHaveLength(day === 3 ? 6 : 3);
+      expect(items.filter(item => item.stimulus?.kind === 'audio')).toHaveLength([3, 3, 2, 6][day]!);
+      expect(items.filter(item => item.kind === 'choice' && item.passage)).toHaveLength(day === 3 ? 8 : 4);
+      const sources = sourceTexts(items);
+      expect(sources.every(source => !seen.has(source))).toBe(true);
+      sources.forEach(source => seen.add(source));
+    }
+  });
+
+  it('grades the two gaps independently and offers a self-check for the free narrative', () => {
+    const pair = experiences.assessments.filter(question => question.kind === 'typed' && question.passage?.includes('이 일로 파일 이름만 확인해서는'));
+    expect(pair).toHaveLength(2);
+    const [limitation, result] = pair;
+    expect(gradeAnswer('파일에 어떤 내용이 들어 있는지 알 수 없었다.', limitation!).correct).toBe(true);
+    expect(gradeAnswer('이번에는 올바른 자료를 보낼 수 있었다.', result!).correct).toBe(true);
+    expect(gradeAnswer('올바른 자료를 보낼 수 있었다.', limitation!).correct).toBe(false);
+    expect(gradeAnswer('올바른 자료를 보낼 수 없었다.', result!).correct).toBe(false);
+    expect(pack.lessons.find(lesson => lesson.id === 'ko:lesson:s3u5-write-experience')?.guide?.recall?.answer.vi).toContain('제시간에');
+  });
+
+  it('opens day 17 after the health checkpoint with existing test progress', () => {
+    const index = buildCourseIndex(pack, 'topik');
+    const previous = health.days.at(-1)!;
+    const opening = experiences.days[0]!;
+    const at = '2026-12-14';
+    expect(index.days[index.days.indexOf(previous) + 1]?.id).toBe(opening.id);
+    let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
+    for (const id of previous.mainQuestIds) {
+      const quest = index.quests.get(id)!;
+      for (const lessonId of quest.lessonIds) progress = progressReducer(progress, { type: 'lesson-completed', quest, lessonId, at });
+    }
+    expect(computeCourseState(index, progress).days.find(item => item.day.id === opening.id)?.unlocked).toBe(false);
+    progress = progressReducer(progress, {
+      type: 'test-submitted', testId: previous.testId, correct: 17, total: 20, passed: true, wrongQuestionIds: [], at,
+    });
+    expect(progress.tests[previous.testId]?.passed).toBe(true);
+    expect(computeCourseState(index, progress).current?.day.id).toBe(opening.id);
+  });
+});
+
+describe('TOPIK II grade 3 short news and public announcements unit', () => {
+  it('schedules eight lessons and assesses the three skills with new material', () => {
+    expect(publicNews.days.map(({ day }) => day)).toEqual([21, 22, 23, 24]);
+    expect(publicNews.lessons).toHaveLength(8);
+    expect(new Set(publicNews.lessons.map(({ skill }) => skill))).toEqual(new Set(['listening', 'reading', 'writing']));
+    const words = topik3VocabManifest.filter(({ unitId }) => unitId === publicNews.unit.id);
+    expect(publicNews.lessons.flatMap(lesson => lesson.vocabIds ?? [])).toEqual(words.map(({ id }) => id));
+    expect(pack.lessons.find(lesson => lesson.id === 'ko:lesson:s3u6-write-short-brief')?.guide?.recall?.answer.vi).toContain('추산했다');
+    const byId = new Map(publicNews.assessments.map(question => [question.id, question]));
+    const sourceTexts = (questions: typeof publicNews.assessments) =>
+      questions.flatMap(question => [question.passage, question.stimulus?.text].filter(Boolean));
+    const previous = [unit, scheduling, service, health, experiences].flatMap(chapter => chapter.assessments);
+    const seen = new Set(sourceTexts([...previous, ...publicNews.lessons.flatMap(({ questions }) => questions)]));
+    for (const [day, test] of publicNews.tests.entries()) {
+      const items = test.questionIds.map(id => byId.get(id)!);
+      expect(items).toHaveLength(day === 3 ? 20 : 10);
+      expect(items.filter(item => item.kind === 'typed')).toHaveLength(day === 3 ? 6 : 3);
+      expect(items.filter(item => item.stimulus?.kind === 'audio')).toHaveLength([3, 3, 2, 6][day]!);
+      const reading = items.filter(item => item.kind === 'choice' && (item.passage || resolveHeadline(item.prompt)));
+      expect(reading).toHaveLength(day === 3 ? 8 : 4);
+      const sources = sourceTexts(items);
+      expect(sources.every(source => !seen.has(source))).toBe(true);
+      sources.forEach(source => seen.add(source));
+    }
+  });
+
+  it('accepts phrasing variants and rejects a premature claim that an estimate is final', () => {
+    const gaps = publicNews.assessments.filter(question => question.kind === 'typed' && question.passage?.includes('육백 명이라는 숫자를'));
+    expect(gaps).toHaveLength(2);
+    const [status, nextStep] = gaps;
+    expect(gradeAnswer('확정된 수치로 보기 어렵다.', status!).correct).toBe(true);
+    expect(gradeAnswer('확정된 수치로 볼 수 있다.', status!).correct).toBe(false);
+    expect(gradeAnswer('전체 통계가 공개될 때까지 기다려야 한다.', nextStep!).correct).toBe(true);
+    expect(gradeAnswer('이미 나온 숫자를 사용하면 된다.', nextStep!).correct).toBe(false);
+  });
+
+  it('opens day 21 after the experiences checkpoint through the normal progress reducer', () => {
+    const index = buildCourseIndex(pack, 'topik');
+    const previous = experiences.days.at(-1)!;
+    const opening = publicNews.days[0]!;
+    const at = '2026-12-14';
+    expect(index.days[index.days.indexOf(previous) + 1]?.id).toBe(opening.id);
+    let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
+    for (const id of previous.mainQuestIds) {
+      const quest = index.quests.get(id)!;
+      for (const lessonId of quest.lessonIds) progress = progressReducer(progress, { type: 'lesson-completed', quest, lessonId, at });
+    }
+    expect(computeCourseState(index, progress).days.find(item => item.day.id === opening.id)?.unlocked).toBe(false);
+    progress = progressReducer(progress, {
+      type: 'test-submitted', testId: previous.testId, correct: 17, total: 20, passed: true, wrongQuestionIds: [], at,
+    });
+    expect(computeCourseState(index, progress).current?.day.id).toBe(opening.id);
+  });
+});
+
+function resolveHeadline(prompt: typeof publicNews.assessments[number]['prompt']): boolean {
+  return Object.values(prompt).some(value => value.includes('제목과 같은 내용의 기사를 고르십시오.'));
+}
+
+describe('TOPIK II grade 3 opinions unit', () => {
+  it('uses new material for assessments and includes listening, reading and writing every day', () => {
+    expect(opinions.days.map(({ day }) => day)).toEqual([25, 26, 27, 28]);
+    expect(opinions.lessons).toHaveLength(8);
+    expect(new Set(opinions.lessons.map(({ skill }) => skill))).toEqual(new Set(['listening', 'reading', 'writing']));
+    const words = topik3VocabManifest.filter(({ unitId }) => unitId === opinions.unit.id);
+    expect(opinions.lessons.flatMap(lesson => lesson.vocabIds ?? [])).toEqual(words.map(({ id }) => id));
+    const byId = new Map(opinions.assessments.map(question => [question.id, question]));
+    const seen = new Set([unit, scheduling, service, health, experiences, publicNews, opinions]
+      .flatMap(chapter => [...chapter.lessons.flatMap(({ questions }) => questions), ...(chapter === opinions ? [] : chapter.assessments)])
+      .flatMap(question => [question.passage, question.stimulus?.text]).filter(Boolean));
+    for (const [day, test] of opinions.tests.entries()) {
+      const items = test.questionIds.map(id => byId.get(id)!);
+      expect(items).toHaveLength(day === 3 ? 20 : 10);
+      expect(items.filter(item => item.kind === 'typed')).toHaveLength(day === 3 ? 6 : 3);
+      expect(items.filter(item => item.stimulus?.kind === 'audio')).toHaveLength([3, 3, 2, 6][day]!);
+      expect(items.filter(item => item.kind === 'choice' && item.passage)).toHaveLength(day === 3 ? 8 : 4);
+      const sources = items.flatMap(item => [item.passage, item.stimulus?.text]).filter(Boolean);
+      expect(sources.every(source => !seen.has(source))).toBe(true);
+      sources.forEach(source => seen.add(source));
+    }
+  });
+
+  it('accepts an evidence-limited answer and rejects reversed or unsupported claims', () => {
+    const gaps = opinions.assessments.filter(question => question.kind === 'typed' && question.passage?.includes('사진과 짧은 설명이 (㉠)'));
+    expect(gaps).toHaveLength(2);
+    const [benefit, evidence] = gaps;
+    expect(gradeAnswer('학생들이 쓰레기를 분리하는 데 도움이 될 수 있다.', benefit!).correct).toBe(true);
+    expect(gradeAnswer('학생들이 쓰레기를 분리하는 데 항상 도움이 된다.', benefit!).correct).toBe(false);
+    expect(gradeAnswer('다른 반의 결과도 확인해야 한다.', evidence!).correct).toBe(true);
+    expect(gradeAnswer('다른 반의 결과를 확인할 필요가 없다.', evidence!).correct).toBe(false);
+    expect(pack.lessons.find(lesson => lesson.id === 'ko:lesson:s3u7-write-opinion-brief')?.guide?.recall?.answer.vi).toContain('그 이유는');
+  });
+
+  it('opens day 25 after the public news checkpoint without resetting earlier progress', () => {
+    const index = buildCourseIndex(pack, 'topik');
+    const previous = publicNews.days.at(-1)!;
+    const opening = opinions.days[0]!;
+    const at = '2026-12-14';
     expect(index.days[index.days.indexOf(previous) + 1]?.id).toBe(opening.id);
     let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
     for (const id of previous.mainQuestIds) {

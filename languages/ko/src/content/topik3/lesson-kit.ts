@@ -3,6 +3,10 @@ import { topik3VocabManifest } from '../manifest/topik3.ts';
 import type { AssessmentSpec, ChoiceSpec, TypedSpec } from '../topik1/lesson-template.ts';
 import { levelTwoVocabulary } from '../topik2/lesson-kit.ts';
 
+const reviewRoutine = 'Thử kể lại điều mình hiểu bằng một câu ngắn, rồi đối chiếu với ví dụ. Mỗi lần luyện chỉ đổi một chi tiết, chẳng hạn người thực hiện hoặc mốc thời gian, để tự kiểm xem kết luận có cần đổi theo không. Bây giờ nghe từng câu mẫu. Sau đó nhìn mục tiêu ở đầu bài và kiểm lại xem câu trả lời của mình đã đủ ý hay chưa.';
+
+export const lectureWithReview = (explanation: string): string => `${explanation}\n\n${reviewRoutine}`;
+
 export const writing = (prompt: string, answer: string, explanation: string, passage?: string, alternatives?: readonly string[]): TypedSpec =>
   [prompt, answer, explanation, undefined, passage, undefined, alternatives];
 
