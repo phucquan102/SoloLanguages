@@ -61,6 +61,7 @@ export const vocabExampleSchema = z.strictObject({
 
 export const vocabSchema = z.strictObject({
   ...contentRecord,
+  partOfSpeech: localizedTextSchema.optional(),
   headword: nonEmpty,
   glosses: localizedTextSchema,
   examples: z.array(vocabExampleSchema),

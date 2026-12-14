@@ -18,9 +18,36 @@ export interface LessonDraftStore {
   clear(seed:string):boolean;
 }
 const MAX_EVENTS=2000;
+const DRAFT_PREFIX = 'solo:lesson-draft:v1:';
 const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 export function lessonDraftKey(scope:{accountId:string|null;language:string;course:string;questId:string;lessonId:string}):string {
-  return `solo:lesson-draft:v1:${JSON.stringify([scope.accountId===null?['local']:['account',scope.accountId],scope.language,scope.course,scope.questId,scope.lessonId])}`;
+  return `${DRAFT_PREFIX}${JSON.stringify([scope.accountId===null?['local']:['account',scope.accountId],scope.language,scope.course,scope.questId,scope.lessonId])}`;
+}
+
+/** The overview has no question content. Only read the scoped pointer; QuestPage validates and replays the draft. */
+export function recentLessonQuest(scope: { accountId: string | null; language: string; course: string },
+  canResume: (questId: string) => boolean): string | undefined {
+  const account = scope.accountId === null ? ['local'] : ['account', scope.accountId];
+  const prefix = DRAFT_PREFIX + JSON.stringify([account, scope.language, scope.course]).slice(0, -1) + ',';
+  let latest: { id: string; time: number } | undefined;
+  try {
+    const storage = localStorage;
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      const raw = storage.getItem(key);
+      if (!raw || raw.length > 1_000_000) continue;
+      try {
+        const [, , , id] = JSON.parse(key.slice(DRAFT_PREFIX.length));
+        const value: unknown = JSON.parse(raw);
+        if (typeof id !== 'string' || !canResume(id) || !record(value) || value.version !== 1
+          || !Array.isArray(value.events) || (value.events.length === 0 && !(Number(value.scrollY) > 0))) continue;
+        const time = typeof value.updatedAt === 'number' && Number.isFinite(value.updatedAt) ? value.updatedAt : 0;
+        if (!latest || time > latest.time) latest = { id, time };
+      } catch { /* A corrupt storage entry cannot displace a useful pointer. */ }
+    }
+  } catch { /* Learning still starts from the current route if storage is blocked. */ }
+  return latest?.id;
 }
 export function newLessonRun(lesson:Lesson,seed:string):LessonRun {
   return {session:startLesson(lesson.questions.length,seed),events:[],answers:{},scrollY:0};
@@ -86,7 +113,7 @@ export function createLessonDraftStore(storage:KeyValueStorage|undefined,key:str
       if(!storage)return false;
       if(run.session.phase==='done')return this.clear(run.session.seed);
       if(run.events.length>MAX_EVENTS)return false;
-      try{const raw=JSON.stringify({version:1,fingerprint,seed:run.session.seed,events:run.events,input:run.input,scrollY:run.scrollY});if(raw.length>1_000_000)return false;storage.setItem(key,raw);return true;}catch{return false;}
+      try{const raw=JSON.stringify({version:1,fingerprint,seed:run.session.seed,events:run.events,input:run.input,scrollY:run.scrollY,updatedAt:Date.now()});if(raw.length>1_000_000)return false;storage.setItem(key,raw);return true;}catch{return false;}
     },
     clear(seed){
       if(!storage)return false;

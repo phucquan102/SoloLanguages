@@ -16,7 +16,6 @@ async function overview(options: Parameters<typeof renderApp>[1] = {}) {
 }
 
 const desktopLink = (name: string | RegExp) => within(nav()).getByRole('link', { name });
-const desktopGroup = (name: string) => within(nav()).getByRole('button', { name });
 const bottomNav = () => within(screen.getByRole('navigation', { name: 'Điều hướng trên điện thoại' }));
 const sectionNav = () => within(screen.getByRole('navigation', { name: 'Các mục trong nhóm hiện tại' }));
 
@@ -27,46 +26,40 @@ describe('app navigation', () => {
     const catalog = makeCatalog();
     await overview({ catalog: { ...catalog, entries: catalog.entries.map((entry) => ({ ...entry, examFramework: 'TOPIK' })) } });
     const labels = [...nav().querySelectorAll('.app-nav-name')].map((label) => label.firstChild!.textContent);
-    expect(labels).toEqual(['Trang chủ', 'Lộ trình học', 'Từ vựng', 'Luyện tập', 'Ôn tập', 'Thi TOPIK', 'Thành tích', 'Hỗ trợ', 'Cài đặt']);
+    expect(labels).toEqual(['Trang chủ', 'Lộ trình học', 'Từ vựng', 'Luyện tập', 'Ôn tập', 'Thi TOPIK', 'Tiến độ học tập', 'Cài đặt', 'Hỗ trợ']);
     expect(desktopLink('Trang chủ').getAttribute('aria-current')).toBe('page');
-    expect(desktopLink(/Thành tích.*Tiến độ học tập/u).getAttribute('href')).toBe(`${base}/progress`);
-    expect(desktopLink(/Hỗ trợ.*Góp ý/u).getAttribute('href')).toBe(`${base}/feedback`);
+    expect(desktopLink('Tiến độ học tập').getAttribute('href')).toBe(`${base}/progress`);
+    expect(desktopLink('Hỗ trợ').getAttribute('href')).toBe(`${base}/feedback`);
     expect(screen.getAllByRole('link', { name: 'SoloLanguages, trang giới thiệu' })[0]?.getAttribute('href')).toBe('/');
-    fireEvent.click(desktopGroup('Thi TOPIK'));
-    expect(desktopLink('Kiểm tra').getAttribute('href')).toBe(`${base}/tests`);
-    expect(desktopLink('Xếp lớp nhanh').getAttribute('href')).toBe(`${base}/placement`);
+    expect(desktopLink('Thi TOPIK').getAttribute('href')).toBe(`${base}/tests`);
+    expect(within(nav()).getByRole('heading', { name: 'Học tập' })).toBeTruthy();
   });
 
   it('opens the correct group for a deep link and updates the breadcrumb after navigating', async () => {
     renderApp(`${base}/skills`);
-    const group = await screen.findByRole('button', { name: 'Lộ trình học' });
-    expect(group.getAttribute('aria-expanded')).toBe('true');
+    const group = within(await screen.findByRole('navigation', { name: 'Điều hướng chính' })).getByRole('link', { name: 'Lộ trình học' });
+    expect(group.getAttribute('aria-current')).toBe('location');
     expect(group.hasAttribute('data-active')).toBe(true);
-    expect(desktopLink('Cây kỹ năng').getAttribute('aria-current')).toBe('page');
+    expect(sectionNav().getByRole('link', { name: 'Cây kỹ năng' }).getAttribute('aria-current')).toBe('page');
     expect(bottomNav().getByRole('link', { name: 'Lộ trình' }).getAttribute('aria-current')).toBe('location');
-    fireEvent.click(desktopLink('Lộ trình theo buổi'));
+    fireEvent.click(desktopLink('Lộ trình học'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Lộ trình học' })).toBeTruthy();
     expect(document.getElementById('breadcrumb')!.textContent).toBe('Lộ trình học');
-    expect(desktopLink('Lộ trình theo buổi').getAttribute('aria-current')).toBe('page');
+    expect(desktopLink('Lộ trình học').getAttribute('aria-current')).toBe('page');
     fireEvent.click(desktopLink('Cài đặt'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Cài đặt' })).toBeTruthy();
   });
 
-  it('persists the desktop collapse preference and reopens a group from its collapsed icon', async () => {
+  it('persists sidebar collapse and navigates directly from a collapsed icon', async () => {
     const { unmount } = await overview();
     click('Thu gọn thanh bên');
-    expect(document.querySelector('.shell')?.getAttribute('data-sidebar')).toBe('collapsed');
     unmount();
     await overview();
     expect(screen.getByRole('button', { name: 'Mở rộng thanh bên' }).getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(desktopGroup('Ôn tập'));
-    expect(document.querySelector('.shell')?.getAttribute('data-sidebar')).toBe('expanded');
-    expect(desktopGroup('Ôn tập').getAttribute('aria-expanded')).toBe('true');
-    expect(desktopLink('Ôn tập thông minh').getAttribute('href')).toBe(`${base}/review`);
-    fireEvent.click(desktopLink('Sổ lỗi của tôi'));
-    await within(nav()).findByRole('link', { name: 'Sổ lỗi của tôi', current: 'page' });
-    expect(sectionNav().getByRole('link', { name: 'Ôn tập thông minh' }).getAttribute('href')).toBe(`${base}/review`);
-    expect(bottomNav().getByRole('link', { name: 'Ôn tập' }).getAttribute('aria-current')).toBe('location');
+    fireEvent.click(desktopLink('Ôn tập'));
+    expect(await screen.findByRole('heading', {name: 'Ôn tập thông minh'})).toBeTruthy();
+    expect(document.querySelector('.shell')?.getAttribute('data-sidebar')).toBe('collapsed');
+    expect(bottomNav().getByRole('link', { name: 'Ôn tập' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('keeps the course switcher, notifications and profile in the top bar', async () => {
@@ -151,8 +144,7 @@ describe('Tổng quan renders the real course data', () => {
     const skills = within(goal).getByText('Tiến độ theo kỹ năng').closest('details')!;
     expect(skills.open).toBe(false);
     expect(skills.textContent).toContain('0/3 nhiệm vụ');
-    const review = screen.getByRole('region', { name: 'Ôn tập thông minh' });
-    expect(review.textContent).toContain('Chưa có từ để ôn');
+    expect(screen.queryByRole('region', { name: 'Ôn tập thông minh' })).toBeNull();
     expect(screen.queryByText(/bảng xếp hạng/iu)).toBeNull();
   });
 
@@ -202,8 +194,7 @@ describe('other pages', () => {
     renderApp(`${base}/skills`);
     expect(await screen.findByRole('heading', { level: 2, name: 'Đang phát triển' })).toBeTruthy();
     expect(screen.getByText('Trang này sẽ có:')).toBeTruthy();
-    fireEvent.click(desktopGroup('Ôn tập'));
-    fireEvent.click(desktopLink('Ôn tập thông minh'));
+    fireEvent.click(desktopLink(/^Ôn tập/u));
     expect(await screen.findByText('Chưa có từ nào được học')).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 2, name: 'Đang phát triển' })).toBeNull();
   });
@@ -247,9 +238,8 @@ describe('other pages', () => {
     expect(screen.getByText('공공장소')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /thêm.*공공장소/iu }));
     expect(view.store.loadProgress(scope).value.vocab['bank-1']?.state).toBe('reviewing');
-    fireEvent.click(desktopGroup('Ôn tập'));
-    fireEvent.click(desktopLink('Ôn tập thông minh'));
-    expect(await screen.findByText(/1 từ.*đang ôn/iu)).toBeTruthy();
+    fireEvent.click(desktopLink(/^Ôn tập/u));
+    expect(await screen.findByText('1 từ cần ôn hôm nay')).toBeTruthy();
   });
 
   it('Sổ từ vựng says plainly when the course has none', async () => {

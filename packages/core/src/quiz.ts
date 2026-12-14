@@ -27,7 +27,7 @@ export function toQuizWord(vocab: Vocab, locale: string): QuizWord {
   };
 }
 
-export type QuizMode = 'mixed' | 'meaning' | 'typed' | 'listen';
+export type QuizMode = 'mixed' | 'meaning' | 'typed' | 'listen' | 'word' | 'cloze' | 'matching' | 'translation';
 export type QuizType = 'meaning' | 'word' | 'typed' | 'cloze' | 'truefalse' | 'matching' | 'listen' | 'dictation';
 
 /**
@@ -65,6 +65,10 @@ const TYPES_BY_MODE: Readonly<Record<QuizMode, readonly QuizType[]>> = {
   meaning: ['meaning', 'word', 'truefalse', 'matching', 'cloze'],
   typed: ['typed'],
   listen: ['listen', 'dictation'],
+  word: ['word'],
+  cloze: ['cloze'],
+  matching: ['matching'],
+  translation: ['meaning'],
 };
 
 export type QuizBuild =
@@ -88,14 +92,16 @@ export interface BuildQuizOptions {
   /** True when a matching voice can play. Without it audio types are replaced by written ones. */
   readonly canSpeak: boolean;
   readonly size?: number;
+  /** Daily review tests each due word once. Each supported item has a single server-gradable answer. */
+  readonly daily?: boolean;
 }
 
 const norm = (text: string): string => text.trim().toLowerCase();
 
 /** Deterministic: the same pool, targets, mode and seed always give the same session. */
-export function buildQuiz({ pool, targetIds, mode, seed, canSpeak, size = DEFAULT_SIZE }: BuildQuizOptions): QuizBuild {
+export function buildQuiz({ pool, targetIds, mode, seed, canSpeak, size = DEFAULT_SIZE, daily = false }: BuildQuizOptions): QuizBuild {
   const byId = new Map(pool.map((word) => [word.id, word]));
-  if (byId.size < MIN_POOL) return { status: 'too-small', have: byId.size, need: MIN_POOL };
+  if (byId.size < MIN_POOL && !(daily && byId.size > 0)) return { status: 'too-small', have: byId.size, need: MIN_POOL };
   if (mode === 'listen' && !canSpeak) return { status: 'no-voice' };
 
   const random = seededRandom(`${seed}:build`);
@@ -104,9 +110,10 @@ export function buildQuiz({ pool, targetIds, mode, seed, canSpeak, size = DEFAUL
   const limit = Math.max(1, Math.floor(size));
   if (targets.length === 0) return { status: 'ok', items: [] };
   // Few words: ask about each more than once (with a different type), up to twice.
-  const count = Math.min(limit, targets.length * 2);
+  const count = Math.min(limit, targets.length * (daily ? 1 : 2));
 
-  let types = TYPES_BY_MODE[mode];
+  let types: readonly QuizType[] = daily && mode === 'mixed' ? ['meaning', 'word', 'typed', 'cloze', 'listen', 'dictation']
+    : daily && mode === 'meaning' ? ['meaning'] : TYPES_BY_MODE[mode];
   if (!canSpeak) {
     types = [...new Set(types.map((type): QuizType => (type === 'listen' ? 'word' : type === 'dictation' ? 'typed' : type)))];
   }
@@ -180,7 +187,7 @@ export function buildQuiz({ pool, targetIds, mode, seed, canSpeak, size = DEFAUL
     // Try the rotation from this slot on; typed needs nothing, so it is the last resort for written modes.
     const shift = (i + round) % rotation.length; // a repeat of the same word gets a different type
     const order = [...rotation.slice(shift), ...rotation.slice(0, shift)];
-    const fallback: QuizType[] = mode === 'listen' ? [] : ['typed'];
+    const fallback: QuizType[] = mode === 'mixed' || mode === 'meaning' || mode === 'typed' ? ['typed'] : [];
     let item: QuizItem | undefined;
     for (const type of [...order, ...fallback]) {
       item = build(type, id, word, round);

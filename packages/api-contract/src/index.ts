@@ -38,7 +38,9 @@ export const profileUpdate = z.strictObject({
 });
 export const vocabularyUpdate = z.strictObject({ revision, vocabId: identifier, state: z.enum(['reviewing', 'paused']) });
 export const vocabularyAddition = z.strictObject({ revision, vocabId: identifier });
-export const reviewSubmission = z.strictObject({ revision, vocabId: identifier, input: z.string().min(1).max(4000) });
+export const reviewSubmission = z.strictObject({ revision, vocabId: identifier, input: z.string().min(1).max(4000), daily: z.literal(true).optional() });
+export const reviewChoiceSubmission = z.strictObject({ revision, vocabId: identifier, selectedId: identifier });
+export const recallSubmission = z.strictObject({ revision, vocabId: identifier, rating: z.enum(['again', 'hard', 'good', 'easy']) });
 export const writingSubmission = z.strictObject({ revision, vocabId: identifier });
 export const errorDismissal = z.strictObject({ revision, key: z.string().min(1).max(256) });
 export const progressReset = z.strictObject({ revision });

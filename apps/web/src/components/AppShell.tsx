@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { isReviewPending } from '@solo/core';
 import type { CatalogEntry } from '../catalog.tsx';
 import { t } from '../i18n/t.ts';
 import { Link, paths } from '../router.tsx';
 import type { Route } from '../router.tsx';
-import { useProfile } from '../state.tsx';
+import { useCourse, useProfile } from '../state.tsx';
 import { initialOf } from './helpers.ts';
 import { MobileNavigation, MobileSectionLinks, Sidebar, navigationLocation, readSidebarPreference, saveSidebarPreference } from './AppNavigation.tsx';
 import { NavIcon } from './NavIcon.tsx';
@@ -36,12 +37,14 @@ function Bell() {
 /** Study navigation follows the same course paths on desktop and mobile. */
 export function AppShell({ entry, route, children }: { readonly entry: CatalogEntry; readonly route: Route; readonly children: ReactNode }) {
   const { profile } = useProfile();
+  const { progress, today } = useCourse();
+  const due = Object.values(progress.vocab).filter((item) => isReviewPending(item, today)).length;
   const [collapsed, setCollapsed] = useState(readSidebarPreference);
   const location = navigationLocation(route);
 
   return (
     <div className="shell" data-sidebar={collapsed ? 'collapsed' : 'expanded'}>
-      <Sidebar entry={entry} location={location} name={profile.displayName} collapsed={collapsed}
+      <Sidebar entry={entry} location={location} name={profile.displayName} collapsed={collapsed} due={due}
         setCollapsed={(value) => { setCollapsed(value); saveSidebarPreference(value); }} />
       <div className="main">
         <header className="topbar">
@@ -67,7 +70,7 @@ export function AppShell({ entry, route, children }: { readonly entry: CatalogEn
           {children}
         </main>
       </div>
-      <MobileNavigation entry={entry} location={location} name={profile.displayName} />
+      <MobileNavigation entry={entry} location={location} name={profile.displayName} due={due} />
     </div>
   );
 }

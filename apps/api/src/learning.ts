@@ -3,7 +3,7 @@ import type { Question } from '@solo/content-schema';
 import type { StudyCourse } from '@solo/course-catalog';
 import type { Submission } from '@solo/api-contract';
 import type { LearningState } from '@solo/db';
-import { computeCourseState, findQuestAccess, findTestAccess, gradeOutcome, own, progressReducer, recordStudy, resolveQuestLessons, resolveTestQuestions, scoreTest, typedQuestionFor } from '@solo/core';
+import { computeCourseState, findQuestAccess, findTestAccess, gradeOutcome, isReviewPending, own, progressReducer, recordStudy, resolveQuestLessons, resolveTestQuestions, scoreTest, typedQuestionFor } from '@solo/core';
 import { ApiError } from './errors.ts';
 
 export function gradeAnswers(course: StudyCourse, questions: readonly Question[], submission: Submission) {
@@ -52,12 +52,13 @@ export function submitTest(course: StudyCourse, state: LearningState, testId: st
   return { answers, score, state: { ...state, progress, streak: recordStudy(state.streak, today) } };
 }
 
-export function submitReview(course: StudyCourse, state: LearningState, vocabId: string, input: string, today: string) {
+export function submitReview(course: StudyCourse, state: LearningState, vocabId: string, input: string, today: string, daily = false) {
   const word = course.pack.vocab.find((item) => item.id === vocabId);
   const learned = own(state.progress.vocab, vocabId);
   if (!word || !learned) throw new ApiError(404, 'not_found', 'Learned word not found');
   if (learned.state === 'paused') throw new ApiError(409, 'word_paused', 'Resume this word before reviewing');
   const answer = gradeOutcome(course.grader, typedQuestionFor(word.headword), input);
+  if (daily && !isReviewPending(learned, today)) return { answer, state };
   return { answer, state: { ...state,
     progress: progressReducer(state.progress, { type: 'review-answered', vocabId, correct: answer.correct, at: today }),
     streak: recordStudy(state.streak, today),

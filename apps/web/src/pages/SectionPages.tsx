@@ -17,12 +17,14 @@ const importRoadmap = () => import('./RoadmapPage.tsx');
 const importPlacement = () => import('./PlacementPage.tsx');
 const importVocabulary = () => import('./VocabularyPage.tsx');
 const importReview = () => import('./ReviewPage.tsx');
+const importPractice = () => import('./PracticePage.tsx');
 const importErrors = () => import('./ErrorsPage.tsx');
 const FeedbackPage = lazy(() => import('./FeedbackPage.tsx'));
 const RoadmapPage = lazy(importRoadmap);
 const PlacementPage = lazy(() => importPlacement().then((mod) => ({ default: mod.PlacementPage })));
 const VocabularyPage = lazy(() => importVocabulary().then((mod) => ({ default: mod.VocabularyPage })));
 const ReviewPage = lazy(() => importReview().then((mod) => ({ default: mod.ReviewPage })));
+const PracticePage = lazy(() => importPractice().then((mod) => ({ default: mod.PracticePage })));
 const ErrorsPage = lazy(() => importErrors().then((mod) => ({ default: mod.ErrorsPage })));
 
 export function preloadSection(section: Section): Promise<unknown> | undefined {
@@ -30,8 +32,9 @@ export function preloadSection(section: Section): Promise<unknown> | undefined {
     case 'roadmap': return importRoadmap();
     case 'placement': return importPlacement();
     case 'vocabulary': return importVocabulary();
-    case 'review':
-    case 'listening': return importReview();
+    case 'review': return importReview();
+    case 'practice':
+    case 'listening': return importPractice();
     case 'errors': return importErrors();
     default: return undefined;
   }
@@ -240,7 +243,8 @@ export function SectionPage({ section }: { readonly section: Section }) {
     case 'skills': return <SkillsPage />;
     case 'vocabulary': return <VocabularyPage />;
     case 'review': return <ReviewPage key="review" />;
-    case 'listening': return <ReviewPage key="listening" initialMode="listen" />;
+    case 'practice': return <PracticePage key="practice" />;
+    case 'listening': return <PracticePage key="listening" listening />;
     case 'errors': return <ErrorsPage />;
     case 'tests': return <TestsPage />;
     case 'progress': return <ProgressPage />;

@@ -12,6 +12,8 @@ export interface SrsState {
   readonly due: string;
 }
 
+export type RecallRating = 'again' | 'hard' | 'good' | 'easy';
+
 const KEY = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 /** `key` plus `days` calendar days (negative allowed); returns `key` unchanged when it is malformed. */
@@ -33,6 +35,14 @@ export const initialSrs = (at: string): SrsState => ({ box: 1, due: at });
 /** correct -> box + 1 (max 5), wrong -> box 1; next review = `at` + interval of the new box. */
 export function reviewedSrs(state: SrsState, correct: boolean, at: string): SrsState {
   const box = correct ? clampBox(state.box + 1) : 1;
+  return { box, due: addDays(at, intervalDays(box)) };
+}
+
+/** Self-assessment uses the same Leitner boxes as scored exercises. */
+export function ratedSrs(state: SrsState, rating: RecallRating, at: string): SrsState {
+  if (rating === 'again' || rating === 'good') return reviewedSrs(state, rating === 'good', at);
+  if (rating === 'hard') return { box: state.box, due: addDays(at, 1) };
+  const box = clampBox(state.box + 2);
   return { box, due: addDays(at, intervalDays(box)) };
 }
 

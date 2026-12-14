@@ -177,13 +177,9 @@ describe('vocabulary handwriting', () => {
     setup();
     await screen.findByText('가나');
     const menu = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
-    fireEvent.click(menu.getByRole('button', { name: 'Ôn tập' }));
-    fireEvent.click(menu.getByRole('link', { name: 'Ôn tập thông minh' }));
-    await screen.findByRole('group', { name: 'Chế độ ôn' });
+    fireEvent.click(menu.getByRole('link', { name: /^Ôn tập/u }));
+    (await screen.findByText('Tùy chỉnh phiên ôn tập')).closest('details')!.open = true;
     click('Luyện viết');
-    const start = screen.getByRole('button', { name: /Ôn .*từ đến hạn|Bắt đầu ôn/u }) as HTMLButtonElement;
-    expect(start.disabled).toBe(false);
-    act(() => fireEvent.click(start));
     expect(await screen.findByRole('region', { name: 'Bảng luyện viết Hangul' })).toBeTruthy();
   });
 });

@@ -3,16 +3,16 @@ import { typedQuestionFor } from '@solo/core';
 import type { GradeOutcome } from '@solo/core';
 import { t } from '../i18n/t.ts';
 import { useCourse } from '../state.tsx';
-import { useReviewData } from './words.ts';
+import type { ReviewData } from './words.ts';
 import { NearMissNote } from '../components/NearMissNote.tsx';
 import { Notice } from '../components/Notice.tsx';
 import { QuestionView } from '../components/QuestionView.tsx';
 import { UI_LOCALE } from '../config.ts';
 import { WordDetail } from './ItemView.tsx';
+import { SessionProgress } from './SessionProgress.tsx';
 
-export function OnlineReviewRunner({ targetIds, onExit, exitLabel }: { readonly targetIds: readonly string[]; readonly onExit: () => void; readonly exitLabel: string }) {
+export function OnlineReviewRunner({ targetIds, onExit, exitLabel, daily, data }: { readonly targetIds: readonly string[]; readonly onExit: () => void; readonly exitLabel: string; readonly daily?: boolean; readonly data: Pick<ReviewData, 'byId'> }) {
   const { entry, server, sync } = useCourse();
-  const data = useReviewData();
   const [ids] = useState(() => targetIds.filter((id) => data.byId.has(id)));
   const [position, setPosition] = useState(0);
   const [correct, setCorrect] = useState(0);
@@ -27,7 +27,7 @@ export function OnlineReviewRunner({ targetIds, onExit, exitLabel }: { readonly 
     inFlight.current = true;
     setSending(true); setFailed(false);
     try {
-      const response = await server!.review(word.id, input);
+      const response = await server!.review(word.id, input, daily);
       setAnswer(response.answer);
       if (response.answer.correct) setCorrect((value) => value + 1);
     } catch { setFailed(true); }
@@ -36,6 +36,7 @@ export function OnlineReviewRunner({ targetIds, onExit, exitLabel }: { readonly 
   const question = { ...typedQuestionFor(word.text, `online-review:${word.id}`), prompt: { [UI_LOCALE]: word.meaning } };
   return <section aria-label={t('rv.mode.typed')}>
     <p className="progress-line">{t('rv.itemN', { n: position + 1, total: ids.length })}</p>
+    <SessionProgress done={position + Number(Boolean(answer))} total={ids.length} label={t('nav.review')} />
     <QuestionView key={word.id} question={question} lang={entry.bcp47} listening={false} seed="online-review" locked={sending || Boolean(answer) || Boolean(sync?.error)} submitLabel={t(sending ? 'sync.saving' : 'rv.check')} onSubmit={(input) => void submit(input)}>
       {failed ? <Notice tone="warn">{t('sync.uncertain')}</Notice> : null}
       {answer ? <div className={`feedback ${answer.correct ? 'feedback-correct' : 'feedback-wrong'}`} role={answer.correct ? 'status' : 'alert'}><strong>{t(answer.correct ? 'rv.correct' : 'rv.wrong')}</strong><NearMissNote feedback={answer.feedback} /><WordDetail word={word} lang={entry.bcp47} /><p className="muted">{t('onlineReview.saved')}</p><button type="button" className="btn btn-primary" onClick={() => { setAnswer(undefined); setPosition((index) => index + 1); }}>{t(position + 1 === ids.length ? 'rv.seeResult' : 'rv.next')}</button></div> : null}

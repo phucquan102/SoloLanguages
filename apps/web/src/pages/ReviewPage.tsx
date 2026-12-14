@@ -1,93 +1,117 @@
-import { useState } from 'react';
-import { selectReviewIds, DEFAULT_SIZE, MIN_POOL } from '@solo/core';
+import { useEffect, useState } from 'react';
+import { DEFAULT_SIZE, MIN_POOL } from '@solo/core';
 import type { PoolEntry, QuizMode } from '@solo/core';
-import { Notice } from '../components/Notice.tsx';
+import type { CourseIndex } from '@solo/core';
+import { loadAppCatalog } from '../catalog.tsx';
+import { NavIcon } from '../components/NavIcon.tsx';
 import { PageHeading } from '../components/PageHeading.tsx';
-import { SpeechNotice } from '../components/SpeakButton.tsx';
-import { t, tDynamic } from '../i18n/t.ts';
+import { WritingPractice } from '../components/WritingPractice.tsx';
+import { t } from '../i18n/t.ts';
 import { ReviewRunner } from '../review/ReviewRunner.tsx';
-import { useReviewData } from '../review/words.ts';
+import { FlashcardSession } from '../review/FlashcardSession.tsx';
+import { useFlashcardDeck } from '../review/flashcard-draft.ts';
+import { reviewMistakes, useReviewData } from '../review/words.ts';
 import type { ReviewData } from '../review/words.ts';
+import { Link, paths } from '../router.tsx';
 import { SpeechProvider, useSpeech } from '../speech/SpeechProvider.tsx';
 import { useCourse } from '../state.tsx';
-import { WritingPractice } from '../components/WritingPractice.tsx';
+import { ErrorsContent } from './ErrorsPage.tsx';
 
-const MODES = ['mixed', 'meaning', 'typed', 'listen', 'writing'] as const;
-type ReviewMode = typeof MODES[number];
-
-/** Ôn tập thông minh. `initialMode` lets the "Luyện nghe" shortcut open the same page in listening mode. */
-export function ReviewPage({ initialMode = 'mixed' }: { readonly initialMode?: QuizMode }) {
+export function ReviewPage() {
   const { entry } = useCourse();
-  return (
-    <SpeechProvider speech={entry.speech}>
-      <ReviewContent initialMode={initialMode} />
-    </SpeechProvider>
-  );
+  return <SpeechProvider speech={entry.speech}><ReviewContent /></SpeechProvider>;
 }
 
-function ReviewContent({ initialMode }: { readonly initialMode: QuizMode }) {
-  const { progress, today, server } = useCourse();
+function ReviewContent() {
+  const { entry, progress } = useCourse();
   const data = useReviewData();
   const speech = useSpeech();
-  const [mode, setMode] = useState<ReviewMode>(server && initialMode === 'mixed' ? 'typed' : initialMode);
-  const [session, setSession] = useState<{ readonly mode: ReviewMode; readonly ids: readonly string[] } | undefined>(undefined);
-  const listenIds = mode === 'listen' ? new Set(data.pool.filter((word) => speech.canSpeak(word.text)).map((word) => word.id)) : undefined;
-  const canListen = !listenIds || listenIds.size > 0;
-  const dueCount = listenIds?.size ? data.due.filter(({ id }) => listenIds.has(id)).length : data.due.length;
-  const enough = mode === 'writing' ? data.learned.length > 0 : mode === 'typed' && server ? data.pool.length > 0 : data.pool.length >= MIN_POOL;
-  const blockedListen = mode === 'listen' && !canListen;
+  const deck = useFlashcardDeck('review', data.vocabById);
+  const [session, setSession] = useState<{ readonly mode: QuizMode | 'writing'; readonly ids: readonly string[]; readonly daily: boolean }>();
+  const [errorsOpen, setErrorsOpen] = useState(false);
+  const mistakes = reviewMistakes(progress, data, entry.index, entry.outlineQuestionIds);
+  const needsQuestions = mistakes.errors.some((item) => item.kind === 'question' && !entry.index.questions.has(item.ref));
+  const href = (target: 'vocabulary' | 'practice') => paths.section(entry.language, entry.course, target);
+  const due = data.pending.slice(0, DEFAULT_SIZE).map(({ id }) => id);
+  const audible = due.filter((id) => speech.canSpeak(data.byId.get(id)?.text ?? ''));
+  const total = data.pending.length + data.reviewedToday;
+  const start = (mode: QuizMode | 'writing', ids = due, daily = true) => setSession({ mode, ids, daily });
 
-  const start = () => {
-    const ids = mode === 'writing' ? data.learned.map((word) => word.id) : selectReviewIds(progress, today, DEFAULT_SIZE, (id) => listenIds?.has(id) ?? data.byId.has(id));
-    setSession({ mode, ids });
-  };
-
-  if (session) {
-    return (
-      <div>
-        <PageHeading title={t('review.title')} subtitle={t('review.subtitle')} />
-        <section className="card quiz-card">
-          {session.mode === 'writing' ? <><p>{t('writing.guide')}</p><button type="button" className="btn btn-ghost" onClick={() => setSession(undefined)}>{t('rv.backToReview')}</button><WritingPractice words={session.ids.flatMap((id) => data.byId.get(id) ?? [])} onClose={() => setSession(undefined)} /></>
-            : <ReviewRunner mode={session.mode} targetIds={session.ids} onExit={() => setSession(undefined)} exitLabel={t('rv.backToReview')} />}
-        </section>
+  return <div className="learning-page">
+    <PageHeading title={t('review.title')} subtitle={t('review.subtitle')} />
+    {session ? <section className="card learning-session">
+      {session.mode === 'writing'
+        ? <WritingPractice words={session.ids.flatMap((id) => data.byId.get(id) ?? [])} onClose={() => setSession(undefined)} />
+        : <ReviewRunner data={data} mode={session.mode} targetIds={session.ids} daily={session.daily} onExit={() => setSession(undefined)} exitLabel={t('rv.backToReview')} />}
+    </section> : <>
+      <dl className="learning-stat-grid">
+        <div><NavIcon name="clock" /><dt>{t('learning.dueToday')}</dt><dd>{data.pending.length}</dd></div>
+        <div><NavIcon name="review" /><dt>{t('learning.inReview')}</dt><dd>{data.reviewing.length}</dd></div>
+        <div><NavIcon name="vocabulary" /><dt>{t('learning.learned')}</dt><dd>{data.learned.length}</dd></div>
+      </dl>
+      <div className="learning-review-body">
+        <div className="learning-review-column">
+          <section className="card learning-daily" aria-labelledby="rv-start-title">
+            <div><h2 id="rv-start-title">{due.length ? t('rv.due', { n: data.pending.length }) : t(data.learned.length ? 'learning.dailyDone' : 'rv.noneLearned')}</h2>
+              <p className="muted">{t(due.length ? 'learning.smartHint' : data.learned.length ? 'learning.dailyDoneHint' : 'rv.noneLearnedBody')}</p>
+              {total ? <div className="learning-session-progress"><p>{t('learning.dailyProgress', { done: data.reviewedToday, total })}</p>
+                <progress max={total} value={data.reviewedToday} aria-label={t('learning.dueToday')} /></div> : null}
+              {due.length ? <p className="muted">{t('learning.estimate', { n: Math.ceil(due.length / 3) })}</p> : null}
+            </div>
+            <div className="actions">
+              {due.length ? <button type="button" className="btn btn-primary" onClick={() => start('mixed')}>{t('learning.startReview')}</button>
+                : <Link className="btn btn-primary" to={href('vocabulary')}>{t('learning.exploreWords')}</Link>}
+              {deck.resumable ? <button type="button" className="btn btn-ghost" onClick={deck.resume}>{t('flashcards.resume')}</button> : null}
+            </div>
+          </section>
+          {data.bankStatus === 'loading' ? <p className="muted" role="status">{t('vocab.loadingBank')}</p> : null}
+          {due.length || data.learned.length ? <details className="learning-accordion">
+            <summary>{t('learning.customize')}</summary>
+            <div className="actions">
+              <button type="button" className="btn btn-ghost" disabled={!due.length} onClick={() => start('meaning')}>{t('rv.mode.meaning')}</button>
+              <button type="button" className="btn btn-ghost" disabled={!due.length} onClick={() => start('typed')}>{t('rv.mode.typed')}</button>
+              <button type="button" className="btn btn-ghost" disabled={!audible.length} onClick={() => start('listen', audible)}>{t('rv.mode.listen')}</button>
+              <button type="button" className="btn btn-ghost" disabled={!data.learned.length} onClick={() => start('writing', data.learned.map(({ id }) => id), false)}>{t('writing.open')}</button>
+              <button type="button" className="btn btn-ghost" disabled={!due.length}
+                onClick={() => deck.start(due.flatMap((id) => data.vocabById.get(id) ?? []))}>{t('flashcards.start')}</button>
+              <Link className="btn btn-link" to={href('practice')}>{t('nav.practice')}</Link>
+            </div>
+          </details> : null}
+        </div>
+        <div className="learning-review-column">
+          <section className="card learning-mistakes" aria-labelledby="learning-errors-title">
+            <h2 id="learning-errors-title">{t('errors2.title')}</h2>
+            <p className="muted">{mistakes.errors.length ? t('learning.errorCount', { n: mistakes.errors.length }) : t('errors.empty')}</p>
+            {mistakes.targets.length > 0 && data.pool.length >= MIN_POOL ? <button type="button" className="btn btn-ghost"
+              onClick={() => start('mixed', mistakes.targets, false)}>{t('errors2.practice')}</button> : null}
+            {mistakes.errors.length > 0 ? <details className="learning-accordion" open={errorsOpen} onToggle={(event) => setErrorsOpen(event.currentTarget.open)}>
+              <summary>{t('learning.seeMistakes')}</summary>
+              {errorsOpen ? needsQuestions ? <FullErrors data={data} /> : <ErrorsContent data={data} embedded /> : null}
+            </details> : null}
+          </section>
+          {data.learned.length > 0 ? <WordLists data={data} /> : null}
+        </div>
       </div>
-    );
-  }
+    </>}
+    {deck.draft ? <FlashcardSession words={data.vocabById} draft={deck.draft} onSave={deck.save} onClose={deck.close} onFinish={deck.finish} scheduled /> : null}
+  </div>;
+}
 
-  return (
-    <div>
-      <PageHeading title={t('review.title')} subtitle={t('review.subtitle')} />
-      {data.bankStatus === 'loading' ? <p className="muted" role="status">{t('vocab.loadingBank')}</p> : null}
-      {data.learned.length === 0 && data.bankStatus === 'loading' ? null : data.learned.length === 0 ? (
-        <section className="card empty"><h3>{t('rv.noneLearned')}</h3><p>{t('rv.noneLearnedBody')}</p></section>
-      ) : (
-        <section className="card review-start" aria-labelledby="rv-start-title">
-          <div className="card-head">
-            <h2 id="rv-start-title">{data.due.length > 0 ? t('rv.due', { n: data.due.length }) : t('rv.dueNone')}</h2>
-            <span className="tag">{t('rv.learned', { n: data.learned.length, active: data.reviewing.length, paused: data.paused.length })}</span>
-          </div>
-          <div className="mode-chips" role="group" aria-label={t('rv.modeLabel')}>
-            {MODES.map((value) => (
-              <button key={value} type="button" className={`mode-chip${mode === value ? ' on' : ''}`} aria-pressed={mode === value} onClick={() => setMode(value)}>
-                {value === 'writing' ? t('writing.open') : tDynamic(`rv.mode.${value}`)}
-              </button>
-            ))}
-          </div>
-          <p className="sub">{mode === 'writing' ? t('writing.guide') : tDynamic(`rv.modeHint.${mode}`)}</p>
-          {server ? <Notice>{t('writing.typedOnly')}</Notice> : null}
-          {blockedListen ? (speech.availability === 'loading' ? <p className="muted" role="status">{t('rv.listenLoading')}</p>
-            : speech.availability === 'ready' ? <Notice tone="warn">{t('rv.listenNoVoice')}</Notice> : <SpeechNotice />) : null}
-          {!enough ? <Notice tone="warn"><b>{t('rv.tooSmallTitle')}.</b> {t('rv.tooSmallBody', { n: data.pool.length })}</Notice> : null}
-          <div className="actions">
-            <button type="button" className="btn btn-primary btn-lg" disabled={!enough || blockedListen} onClick={start}>
-              {dueCount > 0 ? t('rv.startDue', { n: Math.min(dueCount, DEFAULT_SIZE) }) : t('rv.start')}
-            </button>
-          </div>
-        </section>
-      )}
-      {data.learned.length > 0 ? <WordLists data={data} /> : null}
-    </div>
-  );
+function FullErrors({ data }: { readonly data: ReviewData }) {
+  const { entry } = useCourse();
+  const [index, setIndex] = useState<CourseIndex>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadAppCatalog(entry.language, 'full').then((catalog) => {
+      if (!active) return;
+      const complete = catalog.entries.find(({ language, course }) => language === entry.language && course === entry.course);
+      if (complete) setIndex(complete.index); else setFailed(true);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [entry]);
+  if (failed) return <Link className="btn btn-link" to={paths.section(entry.language, entry.course, 'errors')}>{t('errors2.title')}</Link>;
+  return index ? <ErrorsContent data={data} index={index} embedded /> : <p role="status">{t('common.loading')}</p>;
 }
 
 function WordRow({ word, entry, paused, lang }: { readonly word: ReviewData['words'][number]; readonly entry: PoolEntry; readonly paused: boolean; readonly lang: string }) {
@@ -106,28 +130,17 @@ function WordRow({ word, entry, paused, lang }: { readonly word: ReviewData['wor
   );
 }
 
-/** "Tạm bỏ ôn" list with "Thêm lại", plus the active words with "Tạm bỏ ôn" next to each. */
 function WordLists({ data }: { readonly data: ReviewData }) {
   const { entry } = useCourse();
-  return (
-    <>
-      <section className="card paused-card" aria-labelledby="rv-paused-title">
-        <div className="card-head"><h2 id="rv-paused-title">{t('rv.pausedTitle')}</h2><span className="tag">{data.paused.length}</span></div>
-        <p className="sub">{t('rv.pausedBody')}</p>
-        {data.paused.length === 0 ? <p className="muted">{t('rv.pausedEmpty')}</p> : (
-          <ul className="word-rows">
-            {data.paused.map((item) => <WordRow key={item.id} word={data.byId.get(item.id)!} entry={item} paused lang={entry.bcp47} />)}
-          </ul>
-        )}
-      </section>
-      {data.reviewing.length > 0 ? (
-        <details className="card active-card">
-          <summary>{t('rv.activeTitle', { n: data.reviewing.length })}</summary>
-          <ul className="word-rows">
-            {data.reviewing.map((item) => <WordRow key={item.id} word={data.byId.get(item.id)!} entry={item} paused={false} lang={entry.bcp47} />)}
-          </ul>
-        </details>
-      ) : null}
-    </>
-  );
+  const [limit, setLimit] = useState(25);
+  return <details className="learning-accordion">
+    <summary>{t('learning.manageWords')}</summary>
+    {[{ words: data.reviewing, paused: false }, { words: data.paused, paused: true }].map(({ words, paused }) => words.length ? (
+      <details key={String(paused)} className="learning-accordion">
+        <summary>{t(paused ? 'rv.pausedTitle' : 'rv.activeTitle', { n: words.length })}{paused ? ` (${words.length})` : ''}</summary>
+        <ul className="word-rows">{words.slice(0, limit).map((item) => <WordRow key={item.id} word={data.byId.get(item.id)!} entry={item} paused={paused} lang={entry.bcp47} />)}</ul>
+        {words.length > limit ? <button type="button" className="btn btn-link" onClick={() => setLimit(limit + 25)}>{t('vocab.more')}</button> : null}
+      </details>
+    ) : null)}
+  </details>;
 }

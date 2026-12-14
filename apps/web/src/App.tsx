@@ -130,7 +130,7 @@ export function App(props: AppProps) {
     if (!('language' in route)) return;
     // A direct reload can download public, cacheable course data while the API checks the account.
     preloadCourse(route);
-    if (route.name === 'section' && ['vocabulary', 'review', 'listening', 'errors'].includes(route.section)) {
+    if (route.name === 'section' && ['vocabulary', 'practice', 'listening'].includes(route.section)) {
       void preloadVocabulary(route.language, route.course)?.catch(() => {});
     }
   }, [props.load, props.services]);

@@ -1,6 +1,6 @@
 import { accountContextChanged, accountContextHeader, accountContextRequired } from '@solo/api-contract/account-context';
 import type { AuthResponse, LearningSnapshot, LessonResponse, ProfileUpdate, ReviewResponse, Submission, TestResponse } from '@solo/api-contract';
-import type { Profile, ProgressScope } from '@solo/core';
+import type { Profile, ProgressScope, RecallRating } from '@solo/core';
 
 export class RequestError extends Error {
   readonly status: number;
@@ -92,8 +92,14 @@ export class ApiClient {
   test(scope: ProgressScope, testId: string, revision: number, answers: Answers) {
     return this.request<TestResponse<LearningSnapshot>>(snapshotPath(scope, `tests/${segment(testId)}/submit`), 'POST', { revision, answers });
   }
-  review(scope: ProgressScope, revision: number, vocabId: string, input: string) {
-    return this.request<ReviewResponse<LearningSnapshot>>(snapshotPath(scope, 'reviews'), 'POST', { revision, vocabId, input });
+  review(scope: ProgressScope, revision: number, vocabId: string, input: string, daily?: boolean) {
+    return this.request<ReviewResponse<LearningSnapshot>>(snapshotPath(scope, 'reviews'), 'POST', { revision, vocabId, input, ...(daily ? { daily: true } : {}) });
+  }
+  reviewChoice(scope: ProgressScope, revision: number, vocabId: string, selectedId: string) {
+    return this.request<ReviewResponse<LearningSnapshot>>(snapshotPath(scope, 'review-choices'), 'POST', { revision, vocabId, selectedId });
+  }
+  recall(scope: ProgressScope, revision: number, vocabId: string, rating: RecallRating) {
+    return this.request<LearningSnapshot>(snapshotPath(scope, 'recall'), 'POST', { revision, vocabId, rating });
   }
   vocabulary(scope: ProgressScope, revision: number, vocabId: string, state: 'reviewing' | 'paused') {
     return this.request<LearningSnapshot>(snapshotPath(scope, 'vocabulary'), 'PATCH', { revision, vocabId, state });

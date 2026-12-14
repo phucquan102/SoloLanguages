@@ -93,6 +93,7 @@ export default function RoadmapPage() {
     {active ? <>
       <div className="roadmap-picker-heading">
         <h2 id="roadmap-picker-label">{t('roadmap.pickStage')}</h2>
+        <Link className="link" to={paths.section(entry.language, entry.course, 'skills')}>{t('nav.skills')}</Link>
         <Link className="link" to={placement}>{t('placement.onboarding')}</Link>
       </div>
       <div className="roadmap-picker" role="group" aria-labelledby="roadmap-picker-label">

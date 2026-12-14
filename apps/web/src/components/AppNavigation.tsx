@@ -16,41 +16,27 @@ interface Leaf {
 }
 
 const roadmap = [{ target: 'roadmap', label: 'nav.roadmapDays' }, { target: 'skills', label: 'nav.skills' }] as const satisfies readonly Leaf[];
-const review = [{ target: 'review', label: 'nav.review' }, { target: 'errors', label: 'nav.errors' }] as const satisfies readonly Leaf[];
 const exams = [{ target: 'tests', label: 'nav.tests' }, { target: 'placement', label: 'nav.placement' }] as const satisfies readonly Leaf[];
-
-type GroupId = 'roadmap' | 'review' | 'exams';
-
-interface Group {
-  readonly id: GroupId;
-  readonly children: readonly Leaf[];
-}
-
-interface Direct {
-  readonly id: NavIconName;
-  readonly link: Leaf;
-  readonly detail?: MessageKey;
-}
-
-const desktop = [
-  { id: 'home', link: { target: 'home', label: 'nav.overview' } },
-  { id: 'roadmap', children: roadmap },
-  { id: 'vocabulary', link: { target: 'vocabulary', label: 'nav.words' } },
-  { id: 'practice', link: { target: 'listening', label: 'nav.practice' }, detail: 'nav.listening' },
-  { id: 'review', children: review },
-  { id: 'exams', children: exams },
-  { id: 'achievements', link: { target: 'progress', label: 'nav.achievements' }, detail: 'nav.progress' },
-  { id: 'support', link: { target: 'feedback', label: 'nav.support' }, detail: 'nav.feedback' },
-  { id: 'settings', link: { target: 'settings', label: 'nav.settings' } },
-] as const satisfies readonly (Group | Direct)[];
-
-const groupLabels = { roadmap: 'nav.roadmap', review: 'nav.reviewGroup', exams: 'nav.assessments' } as const;
+interface MainLink extends Leaf { readonly icon: NavIconName }
+const home = { target: 'home', label: 'nav.overview', icon: 'home' } as const satisfies MainLink;
+const study = [
+  { target: 'roadmap', label: 'nav.roadmap', icon: 'roadmap' },
+  { target: 'vocabulary', label: 'nav.words', icon: 'vocabulary' },
+  { target: 'practice', label: 'nav.practice', icon: 'practice' },
+  { target: 'review', label: 'nav.reviewGroup', icon: 'review' },
+] as const satisfies readonly MainLink[];
+const exam = { target: 'tests', label: 'nav.assessments', icon: 'exams' } as const satisfies MainLink;
+const account = [
+  { target: 'progress', label: 'nav.progress', icon: 'achievements' },
+  { target: 'settings', label: 'nav.settings', icon: 'settings' },
+] as const satisfies readonly MainLink[];
+const support = { target: 'feedback', label: 'nav.support', icon: 'support' } as const satisfies MainLink;
 
 const mobile = [
   { id: 'home', label: 'nav.overview', link: 'home' },
   { id: 'roadmap', label: 'nav.roadmapShort', link: 'roadmap' },
   { id: 'review', label: 'nav.reviewGroup', link: 'review' },
-  { id: 'practice', label: 'nav.practice', link: 'listening' },
+  { id: 'practice', label: 'nav.practice', link: 'practice' },
 ] as const;
 
 const personal = [
@@ -60,22 +46,22 @@ const personal = [
   { id: 'settings', target: 'settings', label: 'nav.settings' },
 ] as const satisfies readonly (Leaf & { id: NavIconName })[];
 
-function itemTitle(id: GroupId, entry: CatalogEntry): string {
-  return id === 'exams' && entry.examFramework
-    ? t('nav.certification', { framework: entry.examFramework })
-    : t(groupLabels[id]);
+function examTitle(entry: CatalogEntry): string {
+  return entry.examFramework ? t('nav.certification', { framework: entry.examFramework }) : t('nav.assessments');
 }
 
 function href(entry: CatalogEntry, target: Target): string {
   return target === 'home' ? paths.course(entry.language, entry.course) : paths.section(entry.language, entry.course, target);
 }
 
-const titles = new Map(desktop.flatMap<readonly [Target, MessageKey]>((item) => 'link' in item
-  ? [[item.link.target, 'detail' in item ? item.detail : item.link.label]]
-  : item.children.map((leaf) => [leaf.target, leaf.label])));
+const leaves: readonly Leaf[] = [home, ...study, ...account, support, ...roadmap, ...exams,
+  { target: 'listening', label: 'nav.listening' }, { target: 'errors', label: 'nav.errors' }];
+const titles = new Map<Target, MessageKey>(leaves.map(({ target, label }) => [target, label]));
+const parentOf = (target: Target): Target => target === 'skills' ? 'roadmap' : target === 'errors' ? 'review'
+  : target === 'listening' ? 'practice' : target === 'placement' ? 'tests' : target;
 
 export function navigationLocation(route: Route) {
-  const target = route.name === 'section' ? route.section : route.name === 'quest' ? 'listening' : route.name === 'test' ? 'tests' : 'home';
+  const target: Target = route.name === 'section' ? route.section : route.name === 'quest' ? 'practice' : route.name === 'test' ? 'tests' : 'home';
   const crumb = route.name === 'quest' ? 'shell.crumbQuest' : route.name === 'test' ? 'shell.crumbTest' :
     route.name === 'today' && route.dayId ? 'shell.crumbDay' : target === 'roadmap' ? 'nav.roadmap' :
     target === 'vocabulary' ? 'nav.vocabulary' : titles.get(target) ?? 'nav.overview';
@@ -98,66 +84,43 @@ export function saveSidebarPreference(value: boolean) {
   try { localStorage.setItem(sidebarPreference, String(value)); } catch { /* Navigation still works in private mode. */ }
 }
 
-export function Sidebar({ entry, location, collapsed, setCollapsed, name }: {
+export function Sidebar({ entry, location, collapsed, setCollapsed, name, due }: {
   readonly entry: CatalogEntry;
   readonly location: Location;
   readonly collapsed: boolean;
   readonly setCollapsed: (value: boolean) => void;
   readonly name: string;
+  readonly due: number;
 }) {
-  const path = usePath();
-  const activeGroup = desktop.find((item) => 'children' in item && item.children.some((leaf) => leaf.target === location.target))?.id;
-  const [visit, setVisit] = useState<{ path: string; expanded: GroupId | null }>();
-  const expanded = visit?.path === path ? visit.expanded : activeGroup;
   const label = t(collapsed ? 'shell.expandSidebar' : 'shell.collapseSidebar');
+  const row = (item: MainLink) => {
+    const title = item.target === 'tests' ? examTitle(entry) : t(item.label);
+    const active = current(location, item.target) ?? (parentOf(location.target) === item.target ? 'location' : undefined);
+    const count = item.target === 'review' ? due : 0;
+    return <li key={item.target}><Link className="app-nav-row" data-active={active ? '' : undefined} aria-current={active}
+      title={collapsed ? title : undefined} aria-label={count ? t('learning.reviewBadge', { n: count, title }) : collapsed ? title : undefined}
+      to={href(entry, item.target)}>
+      <NavIcon name={item.icon} /><span className="app-nav-name">{title}</span>
+      {count > 0 ? <span className="app-nav-count" aria-hidden="true">{Math.min(count, 99)}{count > 99 ? '+' : ''}</span> : null}
+    </Link></li>;
+  };
 
   return <aside className="sidebar" id="sidebar">
     <div className="app-sidebar-header">
       <a className="brand app-sidebar-brand" href="/" aria-label={t('shell.publicHome')} title={collapsed ? t('app.name') : undefined}>
-        <span className="logo" aria-hidden="true">S</span>
-        <span className="app-sidebar-name">{t('app.name')}</span>
+        <span className="logo" aria-hidden="true">S</span><span className="app-sidebar-name">{t('app.name')}</span>
       </a>
       <button className="app-sidebar-toggle" type="button" aria-label={label} title={label}
         aria-controls="app-sidebar-navigation" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
         <NavIcon name="sidebar" />
       </button>
     </div>
-    <nav aria-label={t('shell.navLabel')} id="app-sidebar-navigation">
-      <ul className="app-sidebar-list">
-        {desktop.map((item) => {
-          if ('link' in item) {
-            const title = t(item.link.label);
-            const isCurrent = current(location, item.link.target);
-            return <li key={item.id}>
-              <Link className="app-nav-row" data-active={isCurrent ? '' : undefined} aria-current={isCurrent}
-                title={collapsed ? title : undefined} aria-label={collapsed ? title : undefined} to={href(entry, item.link.target)}>
-                <NavIcon name={item.id} />
-                <span className="app-nav-name">{title}{'detail' in item ? <small>{t(item.detail)}</small> : null}</span>
-              </Link>
-            </li>;
-          }
-          const isOpen = !collapsed && expanded === item.id;
-          const title = itemTitle(item.id, entry);
-          return <li key={item.id}>
-            <button type="button" className="app-nav-row" data-active={activeGroup === item.id ? '' : undefined}
-              aria-expanded={isOpen} aria-controls={`app-subnav-${item.id}`}
-              title={collapsed ? title : undefined} aria-label={collapsed ? title : undefined}
-              onClick={() => {
-                if (collapsed) setCollapsed(false);
-                setVisit({ path, expanded: isOpen ? null : item.id });
-              }}>
-              <NavIcon name={item.id} />
-              <span className="app-nav-name">{title}</span>
-              <span className="app-nav-chevron"><NavIcon name="chevron" /></span>
-            </button>
-            <ul className="app-subnav" id={`app-subnav-${item.id}`} hidden={!isOpen}>
-              {item.children.map((leaf) => <li key={leaf.target}>
-                <Link to={href(entry, leaf.target)} aria-current={current(location, leaf.target)}>{t(leaf.label)}</Link>
-              </li>)}
-            </ul>
-          </li>;
-        })}
-      </ul>
+    <nav aria-label={t('shell.navLabel')} id="app-sidebar-navigation" className="app-sidebar-navigation">
+      <ul className="app-sidebar-list">{row(home)}</ul>
+      <div className="app-nav-group"><h2>{t('learning.nav.study')}</h2><ul className="app-sidebar-list">{study.map(row)}</ul></div>
+      <div className="app-nav-group"><h2>{t('learning.nav.check')}</h2><ul className="app-sidebar-list">{row(exam)}</ul></div>
+      <div className="app-nav-group"><h2>{t('nav.personal')}</h2><ul className="app-sidebar-list">{account.map(row)}</ul></div>
+      <ul className="app-sidebar-list app-sidebar-support">{row(support)}</ul>
     </nav>
     <div className="app-sidebar-profile">
       <span className="avatar" aria-hidden="true">{initialOf(name)}</span>
@@ -167,23 +130,24 @@ export function Sidebar({ entry, location, collapsed, setCollapsed, name }: {
 }
 
 export function MobileSectionLinks({ entry, location }: { readonly entry: CatalogEntry; readonly location: Location }) {
-  const group = [roadmap, review, exams].find((links) => links.some((leaf) => leaf.target === location.target));
+  const group = [roadmap, exams].find((links) => links.some((leaf) => leaf.target === location.target));
   if (!group || !location.exact) return null;
   return <nav className="app-mobile-subnav" aria-label={t('shell.sectionNavigation')}>
     {group.map((leaf) => <Link key={leaf.target} to={href(entry, leaf.target)} aria-current={current(location, leaf.target)}>{t(leaf.label)}</Link>)}
   </nav>;
 }
 
-export function MobileNavigation({ entry, location, name }: {
+export function MobileNavigation({ entry, location, name, due }: {
   readonly entry: CatalogEntry;
   readonly location: Location;
   readonly name: string;
+  readonly due: number;
 }) {
   const path = usePath();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const active = location.target === 'skills' ? 'roadmap' : location.target === 'errors' ? 'review' : location.target;
+  const active = parentOf(location.target);
   const isPersonal = !mobile.some((item) => item.link === active);
   const close = useCallback((restoreFocus: boolean) => {
     const panel = dialog.current;
@@ -205,8 +169,10 @@ export function MobileNavigation({ entry, location, name }: {
   return <div className="app-mobile-navigation">
     <nav className="app-bottom-nav" aria-label={t('shell.mobileNavigation')}>
       {mobile.map((item) => <Link key={item.id} to={href(entry, item.link)}
+        aria-label={item.id === 'review' && due > 0 ? t('learning.reviewBadge', { n: due, title: t(item.label) }) : undefined}
         aria-current={active === item.link ? current(location, item.link) ?? 'location' : undefined}>
         <NavIcon name={item.id} /><span>{t(item.label)}</span>
+        {item.id === 'review' && due ? <span className="app-nav-count" aria-hidden="true">{Math.min(99, due)}{due > 99 ? '+' : ''}</span> : null}
       </Link>)}
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-controls="app-personal-menu"
         aria-expanded={open} aria-current={isPersonal ? 'location' : undefined} onClick={() => {
@@ -235,7 +201,7 @@ export function MobileNavigation({ entry, location, name }: {
               <NavIcon name={leaf.id} /><span>{t(leaf.label)}</span><NavIcon name="chevron" />
             </Link></li>)}
           </ul>
-          <h3>{itemTitle('exams', entry)}</h3>
+          <h3>{examTitle(entry)}</h3>
           <ul className="app-personal-links">
             {exams.map((leaf) => <li key={leaf.target}><Link to={href(entry, leaf.target)} aria-current={current(location, leaf.target)} onClick={() => close(false)}>
               <NavIcon name="exams" /><span>{t(leaf.label)}</span><NavIcon name="chevron" />

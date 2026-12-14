@@ -55,6 +55,7 @@ export interface VocabExample {
 }
 
 export interface Vocab extends ContentRecord {
+  readonly partOfSpeech?: LocalizedText;
   readonly headword: string;
   readonly glosses: LocalizedText;
   readonly examples: readonly VocabExample[];

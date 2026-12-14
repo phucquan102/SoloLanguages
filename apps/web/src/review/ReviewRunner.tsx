@@ -1,14 +1,14 @@
-import { useReducer, useState } from 'react';
-import { buildQuiz, quizReducer, quizSummary, startQuiz } from '@solo/core';
+import { useReducer, useRef, useState } from 'react';
+import { buildQuiz, isReviewPending, own, quizReducer, quizSummary, startQuiz } from '@solo/core';
 import type { QuizGrade, QuizItem, QuizMode, QuizSession } from '@solo/core';
 import { Notice } from '../components/Notice.tsx';
 import { t } from '../i18n/t.ts';
-import { randomSeed, useCourse, useServices } from '../state.tsx';
+import { randomSeed, useCourse, useServices, useStreak } from '../state.tsx';
 import { useSpeech } from '../speech/SpeechProvider.tsx';
 import { ItemView } from './ItemView.tsx';
-import { useReviewData } from './words.ts';
 import type { ReviewData } from './words.ts';
 import { OnlineReviewRunner } from './OnlineReviewRunner.tsx';
+import { SessionProgress } from './SessionProgress.tsx';
 
 interface Run {
   readonly id: number;
@@ -17,17 +17,21 @@ interface Run {
 }
 
 /** A review session: builds the questions, runs them, shows the result and offers "Luyện lại câu sai". */
-export function ReviewRunner(props: {
+type RunData = Pick<ReviewData, 'pool' | 'byId'>;
+
+interface RunnerProps {
   readonly mode: QuizMode; readonly targetIds: readonly string[]; readonly onExit: () => void; readonly exitLabel: string;
-}) {
-  const { server } = useCourse();
-  return server && props.mode === 'typed' ? <OnlineReviewRunner {...props} /> : <ClientReviewRunner {...props} />;
+  readonly daily?: boolean;
+  readonly practice?: boolean;
+  readonly data: RunData;
 }
 
-function ClientReviewRunner({ mode, targetIds, onExit, exitLabel }: {
-  readonly mode: QuizMode; readonly targetIds: readonly string[]; readonly onExit: () => void; readonly exitLabel: string;
-}) {
-  const data = useReviewData();
+export function ReviewRunner(props: RunnerProps) {
+  const { server } = useCourse();
+  return server && props.mode === 'typed' && !props.practice ? <OnlineReviewRunner {...props} /> : <ClientReviewRunner {...props} />;
+}
+
+function ClientReviewRunner({ mode, targetIds, onExit, exitLabel, daily, practice, data }: RunnerProps) {
   const { server } = useCourse();
   const services = useServices();
   const speech = useSpeech();
@@ -36,8 +40,9 @@ function ClientReviewRunner({ mode, targetIds, onExit, exitLabel }: {
     return word !== undefined && speech.canSpeak(word.text);
   });
   const [seed] = useState(() => (services.seed ?? randomSeed)());
-  const [built] = useState(() => buildQuiz({ pool: data.pool, targetIds, mode, seed, canSpeak }));
-  const [run, setRun] = useState<Run | undefined>(() => (built.status === 'ok' ? { id: 0, items: built.items, practice: Boolean(server) } : undefined));
+  const [built] = useState(() => buildQuiz({ pool: data.pool, targetIds, mode, seed, canSpeak,
+    daily: Boolean(daily || (practice && mode === 'typed')) }));
+  const [run, setRun] = useState<Run | undefined>(() => (built.status === 'ok' ? { id: 0, items: built.items, practice: Boolean(practice || (server && !daily)) } : undefined));
 
   if (built.status === 'too-small') {
     return <><Notice tone="warn">{t('rv.tooSmallBody', { n: built.have })}</Notice><button type="button" className="btn btn-ghost" onClick={onExit}>{exitLabel}</button></>;
@@ -45,11 +50,11 @@ function ClientReviewRunner({ mode, targetIds, onExit, exitLabel }: {
   if (built.status === 'no-voice') {
     return <><Notice tone="warn">{t('rv.listenNoVoice')}</Notice><button type="button" className="btn btn-ghost" onClick={onExit}>{exitLabel}</button></>;
   }
-  if (!run) return null;
+  if (!run || run.items.length === 0) return <><Notice>{t('learning.noExercises')}</Notice><button type="button" className="btn btn-ghost" onClick={onExit}>{exitLabel}</button></>;
   return (<>
-    {server ? <Notice>{t('writing.practiceOnly')}</Notice> : null}
+    {run.practice ? <Notice>{t('writing.practiceOnly')}</Notice> : null}
     <Session
-      key={run.id} run={run} data={data} noAudio={!canSpeak && mode === 'mixed'}
+      key={run.id} run={run} data={data} noAudio={!canSpeak && mode === 'mixed'} daily={Boolean(daily)}
       onExit={onExit} exitLabel={exitLabel}
       onRetry={(items) => setRun({ id: run.id + 1, items, practice: true })}
       onAgain={onExit}
@@ -57,19 +62,38 @@ function ClientReviewRunner({ mode, targetIds, onExit, exitLabel }: {
   );
 }
 
-function Session({ run, data, noAudio, onExit, exitLabel, onRetry, onAgain }: {
-  readonly run: Run; readonly data: ReviewData; readonly noAudio: boolean; readonly onExit: () => void; readonly exitLabel: string;
+function Session({ run, data, noAudio, daily, onExit, exitLabel, onRetry, onAgain }: {
+  readonly run: Run; readonly data: RunData; readonly noAudio: boolean; readonly daily: boolean; readonly onExit: () => void; readonly exitLabel: string;
   readonly onRetry: (items: readonly QuizItem[]) => void; readonly onAgain: () => void;
 }) {
-  const { entry, dispatch, today } = useCourse();
+  const { entry, dispatch, progress, today, server, sync } = useCourse();
+  const streak = useStreak();
   const [session, act] = useReducer(quizReducer, run, (r: Run): QuizSession => startQuiz(r.items, r.practice));
   const item = session.items[session.index];
 
-  const answered = (grade: QuizGrade, current: QuizItem) => {
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const lock = useRef(false);
+  const answered = async (grade: QuizGrade, current: QuizItem, input?: number | string) => {
+    if (lock.current || session.status !== 'answering') return;
+    if (server && daily && !run.practice) {
+      const selected = typeof input === 'number' ? current.options?.[input] : undefined;
+      if (typeof input !== 'string' && !selected) return;
+      setFailed(false); setSending(true); lock.current = true;
+      try {
+        const { answer } = typeof input === 'string'
+          ? await server.review(current.wordId, input, true) : await server.reviewChoice(current.wordId, selected!);
+        act({ type: 'answer', grade: { ...answer, wrongWordIds: answer.correct ? [] : [current.wordId] } });
+      } catch { setFailed(true); }
+      finally { setSending(false); lock.current = false; }
+      return;
+    }
     act({ type: 'answer', grade });
     if (run.practice) return;
+    if (daily && !isReviewPending(own(progress.vocab, current.wordId), today)) return;
     const involved = current.type === 'matching' ? (current.pairs ?? []) : [current.wordId];
     for (const vocabId of involved) dispatch({ type: 'review-answered', vocabId, correct: !grade.wrongWordIds.includes(vocabId), at: today });
+    if (daily) streak.record();
   };
 
   if (session.finished || !item) {
@@ -83,21 +107,20 @@ function Session({ run, data, noAudio, onExit, exitLabel, onRetry, onAgain }: {
         <p className="progress-line">{t('rv.itemN', { n: session.index + 1, total: session.items.length })}</p>
         <p className="quiz-stats"><span>{t('rv.score', { n: session.score })}</span><span>{t('rv.streak', { n: session.streak })}</span></p>
       </div>
-      <div className="bar test-bar" role="progressbar" aria-label={t('nav.review')} aria-valuemin={0} aria-valuemax={session.items.length} aria-valuenow={session.index}>
-        <i style={{ width: `${(session.index / Math.max(session.items.length, 1)) * 100}%` }} />
-      </div>
+      <SessionProgress done={session.index + Number(session.status === 'feedback')} total={session.items.length} label={t('nav.review')} />
+      {failed ? <Notice tone="warn">{t('sync.uncertain')} {sync?.error ? <button type="button" className="btn btn-link" onClick={sync.reload}>{t('sync.reload')}</button> : null}</Notice> : null}
       <ItemView
-        key={item.id} item={item} data={data} lang={entry.bcp47} locked={session.status === 'feedback'}
+        key={item.id} item={item} data={data} lang={entry.bcp47} locked={session.status === 'feedback' || sending || Boolean(failed && sync?.error)}
         answer={session.status === 'feedback' ? session.answers[session.answers.length - 1] : undefined}
-        last={last} onAnswer={(grade) => answered(grade, item)} onNext={() => act({ type: 'next' })}
+        last={last} onAnswer={(grade, input) => void answered(grade, item, input)} onNext={() => act({ type: 'next' })}
       />
-      <p><button type="button" className="btn btn-link" onClick={onExit}>{t('rv.exit')}</button></p>
+      <p><button type="button" className="btn btn-link" onClick={onExit} disabled={sending}>{t('rv.exit')}</button></p>
     </section>
   );
 }
 
 function Results({ session, data, practice, onRetry, onAgain, onExit, exitLabel }: {
-  readonly session: QuizSession; readonly data: ReviewData; readonly practice: boolean;
+  readonly session: QuizSession; readonly data: RunData; readonly practice: boolean;
   readonly onRetry: (items: readonly QuizItem[]) => void; readonly onAgain: () => void; readonly onExit: () => void; readonly exitLabel: string;
 }) {
   const { entry } = useCourse();

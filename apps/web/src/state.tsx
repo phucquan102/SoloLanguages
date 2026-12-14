@@ -4,7 +4,7 @@ import {
   computeCourseState, computeCourseStats, createProgressStore, currentStreak, getLocalStorage, profileReducer, progressReducer, recordStudy, toDateKey,
 } from '@solo/core';
 import type {
-  CourseState, CourseStats, LoadStatus, Profile, ProfileAction, Progress, ProgressAction, ProgressScope, ProgressStore, Streak,
+  CourseState, CourseStats, LoadStatus, Profile, ProfileAction, Progress, ProgressAction, ProgressScope, ProgressStore, RecallRating, Streak,
 } from '@solo/core';
 import type { CatalogEntry } from './catalog.tsx';
 import type { AuthResponse, LearningSnapshot, LessonResponse, ReviewResponse, TestResponse } from '@solo/api-contract';
@@ -120,7 +120,9 @@ export interface CourseApi {
     placement(testId:string,answers:Answers,usedTranscript:boolean):Promise<LearningSnapshot>;
     lesson(questId: string, lessonId: string, answers: Answers): Promise<LessonResponse<LearningSnapshot>>;
     test(testId: string, answers: Answers): Promise<TestResponse<LearningSnapshot>>;
-    review(vocabId: string, input: string): Promise<ReviewResponse<LearningSnapshot>>;
+    review(vocabId: string, input: string, daily?: boolean): Promise<ReviewResponse<LearningSnapshot>>;
+    reviewChoice(vocabId: string, selectedId: string): Promise<ReviewResponse<LearningSnapshot>>;
+    recall(vocabId: string, rating: RecallRating): Promise<LearningSnapshot>;
     writing(vocabId: string): Promise<LearningSnapshot>;
   };
 }
@@ -273,7 +275,9 @@ function OnlineCourseProvider({ entry, children, loading }: { readonly entry: Ca
       placement:(testId,answers,usedTranscript)=>perform(revision=>remote!.client.placement(scope,revision,testId,answers,usedTranscript)),
       lesson: (questId, lessonId, answers) => perform((revision) => remote!.client.lesson(scope, questId, lessonId, revision, answers)),
       test: (testId, answers) => perform((revision) => remote!.client.test(scope, testId, revision, answers)),
-      review: (vocabId, input) => perform((revision) => remote!.client.review(scope, revision, vocabId, input)),
+      review: (vocabId, input, daily) => perform((revision) => remote!.client.review(scope, revision, vocabId, input, daily)),
+      reviewChoice: (vocabId, selectedId) => perform((revision) => remote!.client.reviewChoice(scope, revision, vocabId, selectedId)),
+      recall: (vocabId, rating) => perform((revision) => remote!.client.recall(scope, revision, vocabId, rating)),
       writing: (vocabId) => perform((revision) => remote!.client.writing(scope, revision, vocabId)),
     },
   };

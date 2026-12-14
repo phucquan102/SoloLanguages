@@ -79,6 +79,34 @@ describe('admin navigation for signed-in users', () => {
 });
 
 describe('server-backed learner experience', () => {
+  it('schedules recall once for a due word and preserves XP and paused vocabulary', async () => {
+    const app = await setup();
+    const scope = { language: LANG, course: COURSE };
+    const start = await app.client.addVocabulary(scope, 0, 'v1');
+    const rated = await app.client.recall(scope, start.revision, 'v1', 'again');
+    expect(rated.progress.vocab.v1).toMatchObject({ box: 1, wrong: 1, right: 0 });
+    expect(rated.progress.errors['w:v1']?.count).toBe(1);
+    await expect(app.client.recall(scope, start.revision, 'v1', 'easy')).rejects.toMatchObject({ status: 409 });
+    const replay = await app.client.recall(scope, rated.revision, 'v1', 'easy');
+    expect(replay.progress).toEqual(rated.progress);
+    const paused = await app.client.vocabulary(scope, replay.revision, 'v1', 'paused');
+    const ignored = await app.client.recall(scope, paused.revision, 'v1', 'good');
+    expect(ignored.progress).toEqual(paused.progress);
+    expect(ignored.progress.xp).toBe(0);
+  });
+
+  it('grades a daily choice on the server and keeps retrying the same word from adding XP or reviews', async () => {
+    const app = await setup();
+    const scope = { language: LANG, course: COURSE };
+    const start = await app.client.addVocabulary(scope, 0, 'v1');
+    const graded = await app.client.reviewChoice(scope, start.revision, 'v1', 'v1');
+    expect(graded.answer).toEqual({ correct: true });
+    expect(graded.progress.vocab.v1).toMatchObject({ box: 2, right: 1 });
+    const duplicate = await app.client.review(scope, graded.revision, 'v1', '가', true);
+    expect(duplicate.progress).toEqual(graded.progress);
+    expect(duplicate.progress.xp).toBe(0);
+  });
+
   it('opens the selected course after registration using the name already entered', async () => {
     const app = await setup();
     app.clearCookie();
@@ -175,10 +203,10 @@ describe('server-backed learner experience', () => {
     await screen.findByRole('heading', { name: 'Đạt' });
     expect((await app.client.progress({ language: LANG, course: COURSE })).progress.tests.t1?.passed).toBe(true);
     const menu = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
-    fireEvent.click(menu.getByRole('button', { name: 'Ôn tập' }));
-    fireEvent.click(menu.getByRole('link', { name: 'Ôn tập thông minh' }));
+    fireEvent.click(menu.getByRole('link', { name: /^Ôn tập/u }));
     await screen.findByText(/từ cần ôn hôm nay/u);
-    click(/Ôn 1 từ đến hạn/u);
+    screen.getByText('Tùy chỉnh phiên ôn tập').closest('details')!.open = true;
+    click('Gõ từ');
     await screen.findByText('từ thử');
     act(() => fireEvent.change(screen.getByRole('textbox'), { target: { value: '가' } })); click('Kiểm tra');
     await screen.findByText('Kết quả đã được lưu và lịch ôn đã cập nhật.');

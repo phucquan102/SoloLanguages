@@ -51,6 +51,7 @@ const shownMeaning = (): string => document.querySelector('.quiz-meaning')!.text
 
 const original = { synth: Object.getOwnPropertyDescriptor(window, 'speechSynthesis'), utter: (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance };
 afterEach(() => {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('solo:flashcards:')) localStorage.removeItem(key);
   if (original.synth) Object.defineProperty(window, 'speechSynthesis', original.synth);
   else delete (window as { speechSynthesis?: unknown }).speechSynthesis;
   (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance = original.utter;
@@ -89,23 +90,22 @@ describe('Ôn tập thông minh page', () => {
     expect(screen.queryByRole('button', { name: /Bắt đầu ôn|Ôn \d/u })).toBeNull();
   });
 
-  it('refuses to build a quiz with fewer than two learned words', async () => {
+  it('starts a daily review even when only one word is due', async () => {
     open(`${base}/review`, learn(['v1']).storage);
-    expect(await screen.findByText(/Chưa đủ từ để ôn/u)).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Ôn 1 từ đến hạn/u }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByText('1 từ cần ôn hôm nay')).toBeTruthy();
+    click('Bắt đầu ôn tập');
+    expect(screen.getByText('Câu 1/1')).toBeTruthy();
   });
 
   it('shows the due count and modes, runs a typed session with feedback, results and "Luyện lại câu sai"', async () => {
     const { storage, store } = learn(['v1', 'v2', 'v3']);
     open(`${base}/review`, storage);
     expect(await screen.findByText('3 từ cần ôn hôm nay')).toBeTruthy();
-    const chips = within(screen.getByRole('group', { name: 'Chế độ ôn' })).getAllByRole('button').map((b) => b.textContent);
-    expect(chips).toEqual(['Hỗn hợp', 'Nghĩa', 'Gõ từ', 'Nghe', 'Luyện viết']);
+    expect(screen.getByRole('button', { name: 'Bắt đầu ôn tập' })).toBeTruthy();
+    screen.getByText('Tùy chỉnh phiên ôn tập').closest('details')!.open = true;
     click('Gõ từ');
-    click(/Ôn 3 từ đến hạn/u);
 
-    // 3 words x 2 = 6 typed questions; the first one is answered wrong, the rest right.
-    expect(screen.getByText('Câu 1/6')).toBeTruthy();
+    expect(screen.getByText('Câu 1/3')).toBeTruthy();
     const firstMeaning = shownMeaning();
     typeAnswer('wrong');
     expect(screen.getByText('Chưa đúng.')).toBeTruthy();
@@ -117,22 +117,22 @@ describe('Ôn tập thông minh page', () => {
     const wrongId = [...WORDS].find(([, , m]) => m === firstMeaning)![0];
     expect(saved(store).errors[`w:${wrongId}`]).toMatchObject({ kind: 'word', sources: ['review'] }); // recorded at once
     next();
-    for (let i = 1; i < 6; i += 1) {
+    for (let i = 1; i < 3; i += 1) {
       typeAnswer(meaningToWord.get(shownMeaning())!);
       expect(screen.getByText('Chính xác!')).toBeTruthy();
       next();
     }
     const results = screen.getByRole('region', { name: 'Kết quả lượt ôn' });
-    expect(results.textContent).toContain('5/6 câu đúng (83%)');
-    expect(results.textContent).toContain('chuỗi đúng dài nhất 5');
-    expect(results.textContent).toContain('Điểm trò chơi 70'); // 10+12+14+16+18 = 70, no XP involved
+    expect(results.textContent).toContain('2/3 câu đúng (67%)');
+    expect(results.textContent).toContain('chuỗi đúng dài nhất 2');
+    expect(results.textContent).toContain('Điểm trò chơi 22');
 
     const afterQuiz = saved(store);
     expect(afterQuiz.xp).toBe(0);
     expect(afterQuiz.vocab[wrongId]!.wrong).toBe(1);
-    expect(afterQuiz.errors[`w:${wrongId}`]).toBeUndefined(); // the same word was answered right later in the session
+    expect(afterQuiz.errors[`w:${wrongId}`]?.count).toBe(1);
     const rightId = WORDS.find(([id]) => id !== wrongId)![0];
-    expect(afterQuiz.vocab[rightId]!.box).toBe(3); // asked twice, right twice: box 1 -> 2 -> 3
+    expect(afterQuiz.vocab[rightId]!.box).toBe(2); // each due word is assessed once in the session
 
     // Luyện lại câu sai: only the missed question, and the schedule is not changed again.
     click('Luyện lại câu sai');
@@ -150,57 +150,61 @@ describe('Ôn tập thông minh page', () => {
     const { storage, store } = learn(['v1', 'v2', 'v3']);
     open(`${base}/review`, storage);
     await screen.findByText('3 từ cần ôn hôm nay');
+    screen.getByText('Quản lý từ đã học').closest('details')!.open = true;
+    screen.getByText(/Từ đang ôn/u, {selector: 'summary'}).closest('details')!.open = true;
     click('Tạm bỏ ôn: alpha');
     expect(saved(store).vocab.v1!.state).toBe('paused');
-    const pausedList = screen.getByRole('region', { name: 'Tạm bỏ ôn' });
-    expect(pausedList.textContent).toContain('alpha');
     expect(screen.getByText('2 từ cần ôn hôm nay')).toBeTruthy();
+    screen.getByText('Tùy chỉnh phiên ôn tập').closest('details')!.open = true;
     click('Gõ từ');
-    click(/Ôn 2 từ đến hạn/u);
     const seen = new Set<string>();
-    for (let i = 0; i < 4; i += 1) { seen.add(shownMeaning()); typeAnswer(meaningToWord.get(shownMeaning())!); next(); }
+    for (let i = 0; i < 2; i += 1) { seen.add(shownMeaning()); typeAnswer(meaningToWord.get(shownMeaning())!); next(); }
     expect(seen.has('chữ đầu')).toBe(false);
-    click('Ôn lượt mới'); // back to the page
+    click('Ôn lượt mới');
+    screen.getByText('Quản lý từ đã học').closest('details')!.open = true;
+    screen.getByText(/Tạm bỏ ôn/u, {selector: 'summary'}).closest('details')!.open = true;
     click('Thêm lại: alpha');
     const progress = saved(store);
     expect(progress.vocab.v1!.state).toBe('reviewing');
     expect(Object.keys(progress.vocab)).toHaveLength(3);
     expect(progress.xp).toBe(0);
-    expect(screen.getByText('Chưa có từ nào đang tạm bỏ ôn.')).toBeTruthy();
+    expect(screen.queryByText(/Tạm bỏ ôn \(0\)/u)).toBeNull();
   });
 
   it('only offers words of this course (another course keeps its own pool)', async () => {
     open(`${base}/review`, learn(['v1', 'v2']).storage);
     await screen.findByText('2 từ cần ôn hôm nay');
-    expect(screen.getByText('2 từ đã học · 2 đang ôn · 0 tạm bỏ ôn')).toBeTruthy();
+    expect(screen.getByText('Đang ghi nhớ').nextElementSibling?.textContent).toBe('2');
   });
 });
 
 describe('Luyện nghe', () => {
-  it('opens Luyện nghe from Luyện tập in Nghe mode', async () => {
-    open(base, learn(['v1', 'v2', 'v3']).storage);
+  it('provides a practice hub and preserves the listening deep link', async () => {
+    const view = open(base, learn(['v1', 'v2', 'v3']).storage);
     await screen.findByText('Nhiệm vụ hôm nay');
     const menu = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
-    const practice = menu.getByRole('link', { name: /Luyện tập.*Luyện nghe/u });
-    expect(practice.getAttribute('href')).toBe(`${base}/listening`);
+    const practice = menu.getByRole('link', { name: 'Luyện tập' });
+    expect(practice.getAttribute('href')).toBe(`${base}/practice`);
     fireEvent.click(practice);
-    const chip = await screen.findByRole('button', { name: 'Nghe', pressed: true });
-    expect(chip).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Flashcard', pressed: true })).toBeTruthy();
+    view.unmount();
+    open(`${base}/listening`, learn(['v1', 'v2', 'v3']).storage);
+    expect(await screen.findByRole('button', { name: 'Luyện nghe', pressed: true })).toBeTruthy();
   });
 
   it('without a voice, listening cannot start and says so (no pretend audio)', async () => {
     open(`${base}/listening`, learn(['v1', 'v2', 'v3']).storage);
-    await screen.findByRole('button', { name: 'Nghe', pressed: true });
-    expect((screen.getByRole('button', { name: /Ôn 3 từ đến hạn/u }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getAllByText(/không hỗ trợ giọng đọc/u).length).toBeGreaterThan(0);
+    await screen.findByRole('button', { name: 'Luyện nghe', pressed: true });
+    expect((screen.getByRole('button', { name: 'Bắt đầu luyện' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText('Chưa đủ từ có âm thanh trong bộ lọc này.').length).toBeGreaterThan(0);
   });
 
   it('with a matching voice: listening questions give Nghe / Nghe chậm and never print the audio word as the prompt', async () => {
     installSynth([{ name: 'Match', lang: 'xx-YY' }]);
     open(`${base}/listening`, learn(['v1', 'v2', 'v3']).storage);
-    await screen.findByRole('button', { name: 'Nghe', pressed: true });
-    await waitFor(() => expect((screen.getByRole('button', { name: /Ôn 3 từ đến hạn/u }) as HTMLButtonElement).disabled).toBe(false));
-    click(/Ôn 3 từ đến hạn/u);
+    await screen.findByRole('button', { name: 'Luyện nghe', pressed: true });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Bắt đầu luyện' }) as HTMLButtonElement).disabled).toBe(false));
+    click('Bắt đầu luyện');
     const item = document.querySelector('.quiz-item') as HTMLElement;
     expect(['listen', 'dictation']).toContain(item.dataset.type);
     expect(within(item).getAllByRole('button', { name: 'Nghe' }).length).toBeGreaterThan(0);
@@ -211,17 +215,17 @@ describe('Luyện nghe', () => {
   it('with only a non-matching voice, the listening mode stays blocked', async () => {
     installSynth([{ name: 'Other', lang: 'zz-ZZ' }]);
     open(`${base}/listening`, learn(['v1', 'v2', 'v3']).storage);
-    await screen.findByRole('button', { name: 'Nghe', pressed: true });
-    expect(await screen.findAllByText(/chưa có giọng đọc cho ngôn ngữ này/u)).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Ôn 3 từ đến hạn/u }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole('button', { name: 'Luyện nghe', pressed: true });
+    expect(await screen.findAllByText('Chưa đủ từ có âm thanh trong bộ lọc này.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Bắt đầu luyện' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('Hỗn hợp without a voice never shows an audio question', async () => {
     open(`${base}/review`, learn(['v1', 'v2', 'v3']).storage);
     await screen.findByText('3 từ cần ôn hôm nay');
-    click(/Ôn 3 từ đến hạn/u);
+    click('Bắt đầu ôn tập');
     expect(screen.getByText(/không có câu hỏi nghe/u)).toBeTruthy();
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       const item = document.querySelector('.quiz-item') as HTMLElement;
       expect(['listen', 'dictation']).not.toContain(item.dataset.type);
       // answer anything: pick the first option or type, then move on
@@ -242,6 +246,25 @@ describe('Luyện nghe', () => {
 });
 
 describe('Sổ từ vựng actions', () => {
+  it('saves a selected flashcard round, then restores its position after reopening', async () => {
+    const { storage } = learn(['v1', 'v2']);
+    const first = open(`${base}/vocabulary`, storage);
+    await screen.findByText('alpha');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn từ alpha' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn từ beta' }));
+    click('Bắt đầu flashcard');
+    const deck = within(await screen.findByRole('dialog', { name: 'Học bằng flashcard' }));
+    fireEvent.click(deck.getByRole('button', { name: /alpha.*Xem đáp án/u }));
+    fireEvent.keyDown(deck.getByRole('button', { name: /alpha.*Lật lại câu hỏi/u }), { key: '3' });
+    expect(deck.getByText('Đã làm 1 · Còn 1')).toBeTruthy();
+    fireEvent.click(deck.getByRole('button', { name: 'Thoát flashcard' }));
+    first.unmount();
+    open(`${base}/vocabulary`, storage);
+    await screen.findByRole('button', { name: 'Tiếp tục flashcard' });
+    click('Tiếp tục flashcard');
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /beta.*Xem đáp án/u })).toBeTruthy();
+  });
+
   it('recalls only the filtered words, retries missed cards and leaves study progress intact', async () => {
     const { storage, store } = learn(['v1', 'v2']);
     const before = saved(store);
@@ -251,25 +274,25 @@ describe('Sổ từ vựng actions', () => {
     click('Bắt đầu flashcard');
 
     const deck = within(await screen.findByRole('dialog', { name: 'Học bằng flashcard' }));
-    expect(deck.getByText('Thẻ 1/2')).toBeTruthy();
+    expect(deck.getByText('Đã làm 0 · Còn 2')).toBeTruthy();
     expect(deck.queryByText('chữ đầu')).toBeNull();
-    expect(deck.queryByRole('button', { name: 'Chưa nhớ' })).toBeNull();
-    fireEvent.click(deck.getByRole('button', { name: /alpha.*Lật thẻ xem nghĩa/u }));
+    expect(deck.queryByRole('button', { name: 'Quên' })).toBeNull();
+    fireEvent.click(deck.getByRole('button', { name: /alpha.*Xem đáp án/u }));
     expect(deck.getByText('chữ đầu')).toBeTruthy();
     expect(deck.getByText('ví dụ một')).toBeTruthy();
     expect(deck.getByRole('button', { name: 'Nghe chậm' })).toBeTruthy();
-    fireEvent.click(deck.getByRole('button', { name: 'Chưa nhớ' }));
+    fireEvent.click(deck.getByRole('button', { name: 'Quên' }));
 
-    expect(deck.getByText('Thẻ 2/2')).toBeTruthy();
+    expect(deck.getByText('Đã làm 1 · Còn 1')).toBeTruthy();
     expect(deck.queryByText('chữ hai')).toBeNull();
-    fireEvent.click(deck.getByRole('button', { name: /beta.*Lật thẻ xem nghĩa/u }));
+    fireEvent.click(deck.getByRole('button', { name: /beta.*Xem đáp án/u }));
     fireEvent.click(deck.getByRole('button', { name: 'Đã nhớ' }));
     expect(deck.getByText('Đã nhớ 1/2 từ · Cần ôn lại 1 từ')).toBeTruthy();
     fireEvent.click(deck.getByRole('button', { name: 'Ôn lại 1 từ chưa nhớ' }));
-    expect(deck.getByText('Thẻ 1/1')).toBeTruthy();
-    fireEvent.click(deck.getByRole('button', { name: /alpha.*Lật thẻ xem nghĩa/u }));
+    expect(deck.getByText('Đã làm 0 · Còn 1')).toBeTruthy();
+    fireEvent.click(deck.getByRole('button', { name: /alpha.*Xem đáp án/u }));
     fireEvent.click(deck.getByRole('button', { name: 'Đã nhớ' }));
-    fireEvent.click(deck.getByRole('button', { name: 'Về sổ từ vựng' }));
+    fireEvent.click(deck.getByRole('button', { name: 'Hoàn thành' }));
     expect(screen.queryByRole('dialog', { name: 'Học bằng flashcard' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Đã thêm' }).getAttribute('aria-pressed')).toBe('true');
     expect(saved(store)).toEqual(before);
@@ -282,6 +305,7 @@ describe('Sổ từ vựng actions', () => {
     expect(screen.getByText('beta', { selector: '.vocab-word' })).toBeTruthy();
     expect(screen.getByText('gamma')).toBeTruthy();
     const card = screen.getByText('alpha').closest('li') as HTMLElement;
+    within(card).getByText('Xem chi tiết từ').closest('details')!.open = true;
     expect(within(card).getAllByRole('button', { name: 'Nghe' })).toHaveLength(2); // word + its example
     expect(within(card).getAllByRole('button', { name: 'Nghe chậm' })).toHaveLength(2);
 

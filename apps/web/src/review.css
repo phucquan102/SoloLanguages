@@ -45,3 +45,59 @@
   .match-grid { grid-template-columns: 1fr; }
   .quiz-word { font-size: 32px; }
 }
+
+/* Shared learning surfaces */
+.learning-page { width: min(100%, 1000px); display: grid; gap: 14px; }
+.learning-page > .heading, .learning-library > .heading { margin-bottom: 3px; }
+.learning-page > .heading h1 { font-size: clamp(1.45rem, 3vw, 1.8rem); }
+.learning-library { max-width: 1160px; }
+.learning-review-body, .learning-review-column { display: grid; align-content: start; gap: 12px; }
+@media (min-width: 1120px) {
+  .learning-review-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.learning-page h2 { margin: 0 0 4px; font-size: 1.125rem; }
+.learning-page p { margin-bottom: 8px; }
+.learning-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.learning-stat-grid > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 3px 7px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.learning-stat-grid svg { color: var(--primary-dark); }
+.learning-stat-grid dt { color: var(--muted); font-size: .825rem; }
+.learning-stat-grid dd { grid-column: 2; margin: 0; color: var(--ink); font-weight: 720; font-size: 1.25rem; }
+.learning-daily { border-left: 3px solid var(--primary); }
+.learning-page .card { padding: clamp(12px, 2.8vw, 21px); }
+.learning-page .card, .learning-accordion { margin: 0; }
+.learning-page .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.learning-session-progress p { margin: 0 0 3px; font-size: .85rem; color: var(--muted); }
+.learning-session-progress progress { appearance: none; display: block; border: 0; width: 100%; height: 6px; border-radius: 5px; background: var(--purple-bg); accent-color: var(--primary); }
+.learning-session-progress progress::-webkit-progress-bar { border-radius: 5px; background: var(--purple-bg); }
+.learning-session-progress progress::-webkit-progress-value { border-radius: 5px; background: var(--primary); }
+.learning-session-progress progress::-moz-progress-bar { border-radius: 5px; background: var(--primary); }
+.learning-session-progress { margin-bottom: 8px; }
+.learning-accordion { border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; }
+.learning-accordion + .learning-accordion, .learning-accordion .learning-accordion, .learning-mistakes > details { margin-top: 7px; }
+.learning-accordion summary, .vocab-details summary { padding-block: 4px; color: var(--primary-dark); cursor: pointer; font-weight: 650; font-size: .875rem; }
+.learning-accordion .vocab-filters { padding: 6px 0; }
+.learning-mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 7px; margin: 10px 0; }
+.learning-mode-grid button { justify-content: flex-start; text-align: left; }
+.learning-mode-grid [aria-pressed="true"] { border-color: var(--primary); background: var(--purple-bg); color: var(--primary-dark); }
+.learning-practice h2 { margin-top: 12px; }
+.learning-session { max-width: 790px; }
+.vocab-card-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.vocab-card-title input { height: 18px; width: 18px; flex: none; accent-color: var(--primary); }
+.vocab-card-title label { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.vocab-card[data-selected] { border-color: var(--primary); }
+.vocab-card { padding: 12px 14px; }
+.vocab-details { margin-top: 4px; }
+@media (max-width: 560px) {
+  .learning-stat-grid > div { padding: 8px; align-content: start; grid-template-columns: 1fr; }
+  .learning-stat-grid dd { grid-column: 1; }
+  .learning-stat-grid dt { min-height: 2.45em; }
+}

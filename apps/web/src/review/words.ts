@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { newVocabularyWords } from '@solo/course-catalog';
 import type { VocabularyBank } from '@solo/course-catalog';
 import type { Vocab } from '@solo/content-schema';
-import { dueWords, learnedWords, pausedWords, reviewingWords, toQuizWord } from '@solo/core';
+import { collectErrors, dueWords, isReviewPending, learnedWords, pausedWords, reviewingWords, toQuizWord } from '@solo/core';
+import type { CourseIndex, Progress } from '@solo/core';
 import type { PoolEntry, QuizWord } from '@solo/core';
 import { UI_LOCALE } from '../config.ts';
 import { useCourse } from '../state.tsx';
@@ -66,23 +67,39 @@ export interface ReviewData extends CourseWords {
   readonly reviewing: readonly PoolEntry[];
   readonly paused: readonly PoolEntry[];
   readonly due: readonly PoolEntry[];
+  readonly pending: readonly PoolEntry[];
+  readonly reviewedToday: number;
   /** Words quizzes may use: learned and "Đang ôn". */
   readonly pool: readonly QuizWord[];
 }
 
 export function useReviewData(): ReviewData {
-  const { progress, today } = useCourse();
-  const course = useCourseWords();
+  const { entry, progress, today } = useCourse();
+  const includeBank = useMemo(() => {
+    const authored = new Set(entry.pack.vocab.map(({ id }) => id));
+    return Object.keys(progress.vocab).some((id) => !authored.has(id));
+  }, [entry, progress.vocab]);
+  const course = useCourseWords(includeBank);
   return useMemo(() => {
     const known = (id: string): boolean => course.byId.has(id);
     const reviewing = reviewingWords(progress, known);
+    const due = dueWords(progress, today, known);
     return {
       ...course,
       learned: learnedWords(progress, known),
       reviewing,
       paused: pausedWords(progress, known),
-      due: dueWords(progress, today, known),
+      due, pending: due.filter((item) => isReviewPending(item, today)),
+      reviewedToday: reviewing.filter(({ lastAt }) => lastAt === today).length,
       pool: reviewing.map((entry) => course.byId.get(entry.id)!),
     };
   }, [progress, today, course]);
+}
+
+export function reviewMistakes(progress: Progress, data: ReviewData, index: CourseIndex, questionIds?: ReadonlySet<string>) {
+  const errors = collectErrors(progress, (item) => item.kind === 'word' ? data.byId.has(item.ref) : (questionIds ?? index.questions).has(item.ref));
+  const active = new Set(data.reviewing.map(({ id }) => id));
+  const targets = [...new Set(errors.flatMap((item) => item.kind === 'word' ? [item.ref] : index.questions.get(item.ref)?.vocabIds ?? []))]
+    .filter((id) => active.has(id));
+  return { errors, targets };
 }

@@ -15,13 +15,13 @@ import { WritingButton } from '../components/WritingPractice.tsx';
 
 interface ItemViewProps {
   readonly item: QuizItem;
-  readonly data: ReviewData;
+  readonly data: Pick<ReviewData, 'byId'>;
   readonly lang: string;
   readonly locked: boolean;
   /** The recorded answer while feedback shows. */
   readonly answer: QuizAnswerRecord | undefined;
   readonly last: boolean;
-  readonly onAnswer: (grade: QuizGrade) => void;
+  readonly onAnswer: (grade: QuizGrade, input?: number | string) => void;
   readonly onNext: () => void;
 }
 
@@ -35,7 +35,7 @@ export function ItemView({ item, data, lang, locked, answer, last, onAnswer, onN
   const { entry } = useCourse();
   const word = data.byId.get(item.wordId);
   if (!word) return null;
-  const grade = (input: number | string): void => onAnswer(gradeQuizItem(item, input, data.byId, entry.grader));
+  const grade = (input: number | string): void => onAnswer(gradeQuizItem(item, input, data.byId, entry.grader), input);
   const textOf = (id: string): string => data.byId.get(id)?.text ?? id;
   const meaningOf = (id: string): string => data.byId.get(id)?.meaning ?? id;
   return (
@@ -128,7 +128,7 @@ function TypedInput({ item, lang, locked, onSubmit }: {
 
 /** Pick a word, then a meaning. A right pair locks; a wrong pair is counted against the word and can be retried. */
 function MatchingInput({ item, data, lang, locked, onDone }: {
-  readonly item: QuizItem; readonly data: ReviewData; readonly lang: string; readonly locked: boolean; readonly onDone: (mistakes: readonly string[]) => void;
+  readonly item: QuizItem; readonly data: Pick<ReviewData, 'byId'>; readonly lang: string; readonly locked: boolean; readonly onDone: (mistakes: readonly string[]) => void;
 }) {
   const pairs = item.pairs ?? [];
   const [picked, setPicked] = useState<string | undefined>(undefined);
@@ -205,7 +205,7 @@ export function WordDetail({ word, lang }: { readonly word: QuizWord; readonly l
 }
 
 function Feedback({ item, word, data, lang, correct, nearMiss, last, onNext }: {
-  readonly item: QuizItem; readonly word: QuizWord; readonly data: ReviewData; readonly lang: string;
+  readonly item: QuizItem; readonly word: QuizWord; readonly data: Pick<ReviewData, 'byId'>; readonly lang: string;
   readonly correct: boolean; readonly nearMiss?: AnswerFeedback | undefined; readonly last: boolean; readonly onNext: () => void;
 }) {
   const involved = item.type === 'matching' ? (item.pairs ?? []).flatMap((id) => data.byId.get(id) ?? []) : [word];

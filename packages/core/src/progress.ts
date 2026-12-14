@@ -1,7 +1,8 @@
 import { DAILY_TEST_XP } from './rules.ts';
 import type {PlacementResult} from './placement.ts';
 import type { ExamSectionScore } from './scoring.ts';
-import { clampBox, initialSrs, reviewedSrs } from './srs.ts';
+import { clampBox, initialSrs, ratedSrs, reviewedSrs } from './srs.ts';
+import type { RecallRating } from './srs.ts';
 
 export const PROGRESS_VERSION = 1;
 
@@ -126,11 +127,16 @@ export type ProgressAction =
   | { readonly type: 'vocab-added'; readonly vocabId: string; readonly at: string }
   /** One scored answer of a review quiz for one word: moves the SRS box and keeps/clears the word's error. Never pays XP. */
   | { readonly type: 'review-answered'; readonly vocabId: string; readonly correct: boolean; readonly at: string }
+  | { readonly type: 'recall-rated'; readonly vocabId: string; readonly rating: RecallRating; readonly at: string }
   | { readonly type: 'error-dismiss'; readonly key: string }
   | { readonly type: 'reset' };
 
 export const own = <T>(record: Readonly<Record<string, T>>, key: string): T | undefined =>
   Object.hasOwn(record, key) ? record[key] : undefined;
+
+export function isReviewPending(entry: VocabEntry | undefined, today: string): boolean {
+  return Boolean(entry && entry.state === 'reviewing' && entry.due <= today && entry.lastAt !== today);
+}
 
 const safeXp = (value: number): number => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
 
@@ -228,18 +234,24 @@ export function progressReducer(state: Progress, action: ProgressAction): Progre
       if (!entry || entry.state === action.state) return state;
       return { ...state, vocab: { ...state.vocab, [action.vocabId]: { ...entry, state: action.state } } };
     }
-    case 'review-answered': {
+    case 'review-answered':
+    case 'recall-rated': {
       const entry = own(state.vocab, action.vocabId);
       // Paused words are never quizzed; an answer for one (or an unknown word) is ignored.
       if (!entry || entry.state === 'paused') return state;
-      const srs = reviewedSrs(entry, action.correct, action.at);
+      if (action.type === 'recall-rated' && !isReviewPending(entry, action.at)) return state;
+      const correct = action.type === 'review-answered' ? action.correct
+        : action.rating === 'hard' ? undefined : action.rating !== 'again';
+      const srs = action.type === 'review-answered' ? reviewedSrs(entry, action.correct, action.at)
+        : ratedSrs(entry, action.rating, action.at);
       const vocab = {
         ...state.vocab,
         [action.vocabId]: {
-          ...entry, ...srs, right: entry.right + (action.correct ? 1 : 0), wrong: entry.wrong + (action.correct ? 0 : 1), lastAt: action.at,
+          ...entry, ...srs, right: entry.right + Number(correct === true), wrong: entry.wrong + Number(correct === false), lastAt: action.at,
         },
       };
-      if (action.correct) {
+      if (correct === undefined) return { ...state, vocab };
+      if (correct) {
         const key = wordErrorKey(action.vocabId);
         if (own(state.errors, key) === undefined) return { ...state, vocab };
         const { [key]: _cleared, ...rest } = state.errors;

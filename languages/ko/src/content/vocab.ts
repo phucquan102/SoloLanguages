@@ -56,13 +56,20 @@ const vocabularyTopics = [
 ] as const;
 const topicByUnit = new Map<string, string>(vocabularyTopics.flatMap(([topic, ...units]) =>
   units.map((unit) => [`ko:unit:${unit}`, topic] as const)));
+const partOfSpeech = new Map([
+  ['noun', 'Danh từ'], ['verb', 'Động từ'], ['adjective', 'Tính từ'], ['adverb', 'Trạng từ'],
+  ['conjunction', 'Liên từ'], ['determiner', 'Định từ'], ['numeral', 'Số từ'], ['pronoun', 'Đại từ'],
+  ['phrase', 'Cụm từ'], ['particle', 'Tiểu từ'], ['suffix', 'Hậu tố'], ['interjection', 'Thán từ'],
+]);
 
 export function buildVocab(rows: readonly Row[], authoredLessons: readonly Lesson[], file: string, declaration = 'hangulVocabManifest'): Vocab[] {
   return rows.map((row) => {
     const owner = authoredLessons.find((lesson) => lesson.id === `ko:lesson:${row.lessonSlug}` && lesson.unitId === row.unitId);
     const topic = topicByUnit.get(row.unitId);
+    const wordClass = partOfSpeech.get(row.pos);
     return {
       id: row.id, headword: row.hangul, glosses: row.gloss, fields: { romanization: row.romanization },
+      ...(wordClass ? { partOfSpeech: { vi: wordClass } } : {}),
       examples: row.example !== undefined ? [{ text: row.example.ko, translations: { vi: row.example.vi } }] : owner?.blocks.flatMap((block) => block.kind === 'example' && block.vocabIds?.includes(row.id)
         && block.translations ? [exampleOf(block, row.id)] : []) ?? [],
       ...(owner?.stageId === undefined ? {} : { stageId: owner.stageId }),

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { collectErrors, computeGoalProgress, dueCount, isAiDraft, learnedWords, percentOf, resolveText } from '@solo/core';
+import { collectErrors, computeGoalProgress, dueWords, isAiDraft, isReviewPending, learnedWords, percentOf, resolveText } from '@solo/core';
 import type { DayState } from '@solo/core';
 import type { CatalogEntry } from '../catalog.tsx';
 import { DraftBadge } from '../components/DraftBadge.tsx';
@@ -15,7 +15,8 @@ import { UI_LOCALE } from '../config.ts';
 import { NavIcon } from '../components/NavIcon.tsx';
 import './today-page.css';
 import { Link, paths } from '../router.tsx';
-import { useCourse, useProfile, useStreak } from '../state.tsx';
+import { useCourse, useProfile, useServices, useStreak } from '../state.tsx';
+import { recentLessonQuest } from '../lesson/draft.ts';
 import { useCourseWords } from '../review/words.ts';
 
 function Welcome({ entry, name, fresh, complete }: {
@@ -33,7 +34,7 @@ function Welcome({ entry, name, fresh, complete }: {
   );
 }
 
-function LessonHero({ entry, state, dayView }: { readonly entry: CatalogEntry; readonly state: DayState; readonly dayView: boolean }) {
+function LessonHero({ entry, state, dayView, resuming }: { readonly entry: CatalogEntry; readonly state: DayState; readonly dayView: boolean; readonly resuming: boolean }) {
   const { title, cta } = nextAction(entry, state);
   const nextQuest = state.mainQuests.find((item) => item.status === 'available');
   const unit = unitTitle(entry.index.units.get(state.day.unitId), '');
@@ -41,7 +42,7 @@ function LessonHero({ entry, state, dayView }: { readonly entry: CatalogEntry; r
   const examTitle = state.next.kind === 'daily-test' ? resolveText(state.test?.test.exam?.title, UI_LOCALE) : '';
   const day = t('today.day', { n: state.day.day });
   const ctaTo = cta?.to ?? paths.section(entry.language, entry.course, 'roadmap');
-  const ctaLabel = lessonOpen ? t(state.mainQuests.some((item) => item.status === 'done') ? 'dash.continueLesson' : 'dash.startLesson') : cta?.label;
+  const ctaLabel = lessonOpen ? t(resuming || state.mainQuests.some((item) => item.status === 'done') ? 'dash.continueLesson' : 'dash.startLesson') : cta?.label;
   const step = state.mainQuests.findIndex((item) => item.status === 'available') + 1;
 
   return (
@@ -180,16 +181,17 @@ function ReviewCard() {
   const { byId } = useCourseWords(Object.keys(progress.vocab).some((id) => !baseIds.has(id)));
   const known = (id: string): boolean => byId.has(id);
   const learned = learnedWords(progress, known).length;
-  const due = dueCount(progress, today, known);
+  const due = dueWords(progress, today, known).filter((item) => isReviewPending(item, today)).length;
   const wrong = new Set(collectErrors(progress, (item) => (item.kind === 'question' ? (entry.outlineQuestionIds ?? entry.index.questions).has(item.ref) : known(item.ref))).map((item) => `${item.kind}:${item.ref}`));
+  if (due === 0 && wrong.size === 0) return null;
   return (
     <section className="card" aria-labelledby="review-title">
       <div className="card-head"><h2 id="review-title">{t('nav.review')}</h2><span className="muted-icon" aria-hidden="true">↻</span></div>
       <div className="dash-review-copy">
         <strong>{learned === 0 ? t('dash.reviewNoLearned') : due > 0 ? t('dash.reviewDue', { n: due }) : t('dash.reviewNoneDue')}</strong>
         <p>{learned === 0 ? t('dash.reviewNoLearnedBody') : due > 0 ? t('dash.reviewDueBody') : t('dash.reviewNoneDueBody')}</p>
-        {learned > 0 ? <Link className="btn btn-primary" to={paths.section(entry.language, entry.course, 'review')}>{t('dash.reviewStart')}</Link> : null}
-        {wrong.size > 0 ? <p><strong>{t('dash.reviewWrong', { n: wrong.size })}</strong><br /><Link className="link" to={paths.section(entry.language, entry.course, 'errors')}>{t('dash.reviewLink')}</Link></p> : null}
+        {due > 0 ? <Link className="btn btn-ghost" to={paths.section(entry.language, entry.course, 'review')}>{t('dash.reviewStart')}</Link> : null}
+        {wrong.size > 0 ? <p><strong>{t('dash.reviewWrong', { n: wrong.size })}</strong><br /><Link className="link" to={paths.section(entry.language, entry.course, 'review')}>{t('dash.reviewLink')}</Link></p> : null}
       </div>
     </section>
   );
@@ -245,25 +247,31 @@ function DayStrip({ entry, current, showPlacement }: { readonly entry: CatalogEn
 export function TodayPage({ dayId }: { readonly dayId?: string | undefined }) {
   const { entry, course, progress, stats } = useCourse();
   const { profile } = useProfile();
+  const { remote } = useServices();
   const state = dayId ? course.days.find((day) => day.day.id === dayId) : course.current;
   if (course.days.length === 0) return <p>{t('today.noDays')}</p>;
   if (!state) return <Notice tone="warn">{t('common.notFound')}</Notice>;
   const fresh = stats.completedDays === 0 && stats.earnedXp === 0;
   const offerPlacement = !dayId && fresh && !progress.startingPoint;
+  const available = new Map(course.days.flatMap((item) => item.next.kind === 'quest' ? [[item.next.questId, item] as const] : []));
+  const recent = !dayId ? recentLessonQuest({ accountId: remote?.initial.user.id ?? null, language: entry.language, course: entry.course },
+    (id) => available.has(id)) : undefined;
+  const resume = recent ? available.get(recent) : undefined;
   return (
     <div className="dashboard">
       <Welcome entry={entry} name={profile.displayName} fresh={fresh} complete={course.complete} />
-      <LessonHero entry={entry} state={state} dayView={Boolean(dayId)} />
+      <LessonHero entry={entry} state={resume ?? state} dayView={Boolean(dayId)} resuming={Boolean(resume)} />
       {offerPlacement ? <Link className="link dash-placement dash-placement-first" to={paths.section(entry.language, entry.course, 'placement')}>{t('placement.onboarding')}</Link> : null}
       <div className="dashboard-body">
         <div className="dashboard-stack">
+          {!dayId ? <ReviewCard /> : null}
           <TodayCard entry={entry} state={state} detailed={Boolean(dayId)} />
           <DayStrip entry={entry} current={state} showPlacement={!offerPlacement} />
         </div>
         <aside className="dashboard-stack dashboard-aside" aria-label={t('dash.rail')}>
           <MomentumCard />
           <GoalCard />
-          <ReviewCard />
+          {dayId ? <ReviewCard /> : null}
         </aside>
       </div>
     </div>

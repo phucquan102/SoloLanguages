@@ -1,8 +1,8 @@
 import { publicAccount } from '../sessions.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { courseParams, errorDismissal, profileUpdate, progressReset, reviewSubmission, submission, vocabularyAddition, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
-import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, goalStages, own, profileReducer, progressReducer, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
+import { courseParams, errorDismissal, profileUpdate, progressReset, recallSubmission, reviewChoiceSubmission, reviewSubmission, submission, vocabularyAddition, vocabularyUpdate, writingSubmission } from '@solo/api-contract';
+import { checkDisplayName, computeCourseState, computeCourseStats, findQuestAccess, findTestAccess, goalStages, isReviewPending, own, profileReducer, progressReducer, recordStudy, resolveQuestLessons, resolveTestQuestions } from '@solo/core';
 import type { StudyCourse } from '@solo/course-catalog';
 import type { LearningState } from '@solo/db';
 import { ApiError } from '../errors.ts';
@@ -163,11 +163,39 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
     const input = await body(c, reviewSubmission);
     let result: ReturnType<typeof submitReview> | undefined;
     const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
-      result = submitReview(course, previous, input.vocabId, input.input, currentDate());
+      result = submitReview(course, previous, input.vocabId, input.input, currentDate(), input.daily);
       return result.state;
     });
     if (!state) throw conflict();
     return c.json({ answer: result!.answer, ...describeState(c, course, state) });
+  });
+  app.post('/courses/:language/:course/review-choices', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, reviewChoiceSubmission);
+    const today = currentDate();
+    const correct = input.selectedId === input.vocabId;
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
+      const word = own(previous.progress.vocab, input.vocabId);
+      if (!word || word.state !== 'reviewing' || !own(previous.progress.vocab, input.selectedId)) {
+        throw new ApiError(422, 'invalid_review_word', 'Choose a word from the active review session');
+      }
+      if (!isReviewPending(word, today)) return previous;
+      return { ...previous, progress: progressReducer(previous.progress, { type: 'review-answered', vocabId: input.vocabId, correct, at: today }),
+        streak: recordStudy(previous.streak, today) };
+    });
+    if (!state) throw conflict();
+    return c.json({ answer: { correct }, ...describeState(c, course, state) });
+  });
+  app.post('/courses/:language/:course/recall', async (c) => {
+    const course = courseOf(c.req.param());
+    const input = await body(c, recallSubmission);
+    const today = currentDate();
+    const state = await repository.updateLearning(c.get('account').id, course, input.revision, (previous) => {
+      const progress = progressReducer(previous.progress, { type: 'recall-rated', vocabId: input.vocabId, rating: input.rating, at: today });
+      return progress === previous.progress ? previous : { ...previous, progress, streak: recordStudy(previous.streak, today) };
+    });
+    if (!state) throw conflict();
+    return c.json(describeState(c, course, state));
   });
   app.post('/courses/:language/:course/writing', async (c) => {
     const course = courseOf(c.req.param());

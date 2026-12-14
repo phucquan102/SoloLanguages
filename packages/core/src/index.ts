@@ -9,7 +9,7 @@ export type { CourseIndex, ResolvedLessons, ResolvedQuestions } from './content.
 export { DAILY_TEST_XP, DEFAULT_PASS_RATIO } from './rules.ts';
 export { examScoreRecord, requiredCorrect, resolveThreshold, scoreTest } from './scoring.ts';
 export type { ExamSectionScore, TestAnswer, TestScore } from './scoring.ts';
-export { emptyProgress, own, PROGRESS_VERSION, progressReducer, sanitizeProgress } from './progress.ts';
+export { emptyProgress, isReviewPending, own, PROGRESS_VERSION, progressReducer, sanitizeProgress } from './progress.ts';
 export type { Progress, ProgressAction, QuestCompletion, TestRecord } from './progress.ts';
 export { currentStreak, daysBetween, emptyStreak, recordStudy, sanitizeStreak, toDateKey } from './streak.ts';
 export type { Streak } from './streak.ts';
@@ -31,7 +31,7 @@ export type { KeyValueStorage, LoadResult, LoadStatus, ProgressScope, ProgressSt
 export { selectVoice } from './speech.ts';
 export { seededRandom } from './shuffle.ts';
 export { addDays, BOX_COUNT, BOX_INTERVAL_DAYS, clampBox, initialSrs, intervalDays, isDue, reviewedSrs } from './srs.ts';
-export type { SrsState } from './srs.ts';
+export type { RecallRating, SrsState } from './srs.ts';
 export { questionErrorKey, wordErrorKey } from './progress.ts';
 export type { ErrorEntry, ErrorSource, VocabEntry, VocabState } from './progress.ts';
 export { dueCount, dueWords, learnedWords, pausedWords, reviewingWords, selectReviewIds } from './pool.ts';
