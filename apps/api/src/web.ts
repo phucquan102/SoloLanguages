@@ -12,7 +12,7 @@ import { getMimeType } from 'hono/utils/mime';
 import type { createApp } from './app.ts';
 
 // Keep these history paths aligned with the browser router.
-const courseRoute = /^\/learn\/[a-z]{2,3}\/[a-z0-9][a-z0-9:_-]*(?:\/(?:placement|roadmap|skills|vocabulary|review|listening|errors|tests|progress|settings|feedback)|\/(?:day|quest|test)\/[a-z0-9][a-z0-9:_-]*)?\/?$/iu;
+const courseRoute = /^\/learn\/[a-z]{2,3}\/[a-z0-9][a-z0-9:_-]*(?:\/(?:placement|roadmap|skills|vocabulary|practice|review|listening|errors|tests|progress|settings|feedback)|\/(?:day|quest|test)\/[a-z0-9][a-z0-9:_-]*)?\/?$/iu;
 const publicPages = new Map([['/', 'landing.html'], ['/terms', 'terms.html'], ['/privacy', 'privacy.html']]);
 const publicAsset = /^\/(?:assets|audio)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.[a-z0-9]+$/iu;
 const hashedAsset = /^\/assets\/.*-[\w-]{8}\.[a-z0-9]+$/iu;
