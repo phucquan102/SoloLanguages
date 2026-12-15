@@ -36,6 +36,7 @@ export interface LessonPlayerProps {
   /** Rendered in the "Hoàn thành" step (XP note, next-step buttons). */
   readonly done: ReactNode;
   readonly draftStore?: LessonDraftStore | undefined;
+  readonly writingDraftKey?: string | undefined;
   readonly overview?: Overview | undefined;
 }
 
@@ -47,7 +48,7 @@ const newSessionId = (): string => `${Date.now().toString(36)}-${Math.random().t
 const STEPS = ['lesson.learn', 'lesson.practice', 'lesson.done'] as const;
 
 /** Học -> Luyện -> Hoàn thành. A wrong answer shows its explanation and must be retried; XP is decided by the caller. */
-export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComplete, done, draftStore, overview }: LessonPlayerProps) {
+export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComplete, done, draftStore, overview, writingDraftKey }: LessonPlayerProps) {
   const [loaded] = useState(()=>draftStore?.load());
   const [recovery,setRecovery]=useState(loaded?.status);
   const [run,setRun] = useState(()=>loaded?.run??newLessonRun(lesson,newSessionId()));
@@ -141,7 +142,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
             <button type="button" className="btn btn-ghost lesson-quick-practice" onClick={() => dispatch({ type: 'start-practice' })}>{t('lesson.jumpToPractice')}</button>
           ) : null}
           {hasAudio ? <SpeechNotice /> : null}
-          {overview ? <LessonOverview overview={overview} lang={lang} readingAid={readingAid} /> : null}
+          {overview ? <LessonOverview overview={overview} lang={lang} readingAid={readingAid} writingDraftKey={writingDraftKey} /> : null}
           {lesson.blocks.map((block, i) => block?.kind === 'visual' || (!hasVisual && block?.kind !== 'objective')
             ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}
           <button type="button" className="btn btn-primary btn-lg" onClick={() => dispatch({ type: 'start-practice' })}>
@@ -212,7 +213,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
 }
 
 /** A separate keyed frame prevents one account or content revision from inheriting another in-memory run. */
-export function PersistedLessonPlayer({draftKey,...props}:Omit<LessonPlayerProps,'draftStore'>&{readonly draftKey:string}){
+export function PersistedLessonPlayer({draftKey,...props}:Omit<LessonPlayerProps,'draftStore'|'writingDraftKey'>&{readonly draftKey:string}){
   const store=useMemo(()=>createLessonDraftStore(getLocalStorage(),draftKey,props.lesson,props.grader),[draftKey,props.lesson,props.grader]);
-  return <LessonPlayer key={`${draftKey}:${store.fingerprint}`} {...props} draftStore={store}/>;
+  return <LessonPlayer key={`${draftKey}:${store.fingerprint}`} {...props} draftStore={store} writingDraftKey={draftKey}/>;
 }

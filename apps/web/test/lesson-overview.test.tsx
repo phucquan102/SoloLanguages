@@ -8,6 +8,25 @@ import { koreanWordPicture } from '../src/lesson/korean-word-pictures.ts';
 const overviewOf = (slug: string) => buildLessonOverview(pack.lessons.find((lesson) => lesson.id === `ko:lesson:${slug}`)!, pack.vocab, 'vi')!;
 
 describe('Korean lesson overviews', () => {
+  it('shows the chart and keeps an open writing draft scoped when the overview is reopened', () => {
+    const overview = overviewOf('s3u8-write-data-summary');
+    const first = render(<LessonOverview overview={overview} lang="ko" writingDraftKey="survey-draft-account-a" />);
+    expect(screen.getByText('Giáo trình giấy · 2023')).toBeTruthy();
+    expect(screen.getByText('62%')).toBeTruthy();
+    const field = screen.getByRole('textbox', { name: 'Bản nháp của bạn' }) as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: '안녕하세요' } });
+    expect(screen.getByText(/5 ký tự.*200–300/u)).toBeTruthy();
+    first.unmount();
+
+    const second = render(<LessonOverview overview={overview} lang="ko" writingDraftKey="survey-draft-account-a" />);
+    expect((screen.getByRole('textbox', { name: 'Bản nháp của bạn' }) as HTMLTextAreaElement).value).toBe('안녕하세요');
+    second.rerender(<LessonOverview overview={overview} lang="ko" writingDraftKey="survey-draft-account-b" />);
+    expect((screen.getByRole('textbox', { name: 'Bản nháp của bạn' }) as HTMLTextAreaElement).value).toBe('');
+    fireEvent.click(screen.getByText('Xem bài mẫu và tiêu chí tự rà'));
+    expect(screen.getByText(/22퍼센트포인트씩/u)).toBeTruthy();
+    window.localStorage.removeItem('solo:lesson-writing:v1:survey-draft-account-a');
+  });
+
   it('gives every available lesson an authored illustration or an overview built from its teaching content', () => {
     for (const lesson of pack.lessons) {
       const authored = lesson.blocks.some((block) => block.kind === 'visual');

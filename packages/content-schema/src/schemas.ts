@@ -182,6 +182,20 @@ const lessonGuideSchema = z.strictObject({
   }).optional(),
   cases: z.array(z.strictObject({ when: localizedTextSchema, form: nonEmpty })).min(2).max(4).optional(),
   recall: z.strictObject({ prompt: localizedTextSchema, answer: localizedTextSchema }).optional(),
+  writing: z.strictObject({
+    prompt: localizedTextSchema,
+    minLength: z.number().int().positive(),
+    maxLength: z.number().int().positive().max(1000),
+    model: nonEmpty,
+    checklist: z.array(localizedTextSchema).min(1).max(6),
+    percentages: z.strictObject({
+      caption: localizedTextSchema,
+      rows: z.array(z.strictObject({ label: localizedTextSchema, value: z.number().min(0).max(100) })).min(2).max(8),
+    }).optional(),
+  }).refine(({ model, minLength, maxLength }) => {
+    const count = [...model.trim().normalize('NFC').replace(/\r?\n/gu, '')].length;
+    return count >= minLength && count <= maxLength;
+  }, { message: 'The model must fit the writing length range' }).optional(),
 });
 
 export const lessonSchema = z.strictObject({

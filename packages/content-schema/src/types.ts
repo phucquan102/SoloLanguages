@@ -193,6 +193,17 @@ export interface LessonGuide {
   };
   readonly cases?: readonly { readonly when: LocalizedText; readonly form: string }[];
   readonly recall?: { readonly prompt: LocalizedText; readonly answer: LocalizedText };
+  readonly writing?: {
+    readonly prompt: LocalizedText;
+    readonly minLength: number;
+    readonly maxLength: number;
+    readonly model: string;
+    readonly checklist: readonly LocalizedText[];
+    readonly percentages?: {
+      readonly caption: LocalizedText;
+      readonly rows: readonly { readonly label: LocalizedText; readonly value: number }[];
+    };
+  };
 }
 
 export interface Lesson extends ContentRecord {

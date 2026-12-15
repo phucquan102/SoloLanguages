@@ -59,6 +59,17 @@
 .lesson-overview-rule > p { margin: 6px 0 0; font-size: .875rem; }
 .lesson-overview-recall { padding: 10px 12px; border: 1px solid var(--green-line); border-radius: 9px; background: var(--green-bg); }
 .lesson-overview-recall > p { margin: 0 0 6px; }
+.lesson-writing-task { display: grid; gap: 8px; min-width: 0; }
+.lesson-writing-task h3, .lesson-writing-task p { margin: 0; }
+.lesson-writing-task textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.lesson-writing-task textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lesson-writing-chart { margin: 4px 0; }
+.lesson-writing-chart figcaption { font-weight: 650; }
+.lesson-writing-chart ul { display: grid; gap: 7px; padding: 0; margin: 6px 0 0; list-style: none; }
+.lesson-writing-chart li { display: grid; grid-template-columns: minmax(0, 9rem) minmax(1rem, 1fr) auto; align-items: center; gap: 8px; }
+.lesson-writing-track { height: 8px; border-radius: 4px; background: var(--purple-bg); overflow: hidden; }
+.lesson-writing-track i { display: block; height: 100%; background: var(--primary); }
+.lesson-writing-task .lesson-writing-model { margin-top: 8px; white-space: pre-wrap; }
 .lesson-overview-word-study { display: grid; gap: 8px; justify-items: start; }
 .lesson-overview-word-study > button[aria-pressed="true"], .lesson-overview-sample > button[aria-pressed="true"] {
   border-color: var(--primary); color: var(--primary-dark); background: var(--purple-bg);
@@ -182,4 +193,7 @@
   .lesson-overview-picker .btn { flex: 1 1 64px; padding-inline: 6px; }
   .lesson-overview .example-sounds { grid-template-columns: repeat(auto-fit, minmax(min(100%, 94px), 1fr)); gap: 6px; }
   .lesson-overview .example-sound { padding: 8px 4px; }
+  .lesson-writing-chart li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .lesson-writing-chart li > strong { grid-column: 2; grid-row: 1; }
+  .lesson-writing-track { grid-column: 1 / -1; grid-row: 2; }
 }

@@ -9,6 +9,7 @@ import type { LessonOverview as Overview } from '../lesson/overview.ts';
 import { BlockView } from './BlockView.tsx';
 import { ExampleSounds, exampleAudioItems } from './ExampleSounds.tsx';
 import { Inline } from './Inline.tsx';
+import { LessonWritingTask } from './LessonWritingTask.tsx';
 import type { ReadingAidResolver } from './ReadingAid.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
 import './lesson-overview.css';
@@ -164,8 +165,9 @@ function WordTiles({ words, lang, showMeaning }: { readonly words: readonly Voca
   </ul>;
 }
 
-export function LessonOverview({ overview, lang, readingAid }: {
+export function LessonOverview({ overview, lang, readingAid, writingDraftKey }: {
   readonly overview: Overview; readonly lang: string; readonly readingAid?: ReadingAidResolver | undefined;
+  readonly writingDraftKey?: string | undefined;
 }) {
   const id = useId();
   const [selected, setSelected] = useState(0);
@@ -231,6 +233,7 @@ export function LessonOverview({ overview, lang, readingAid }: {
       {ruleNote ? <p><Inline text={ruleNote} /></p> : null}
       {table ? <BlockView block={table} lang={lang} /> : null}
     </details> : null}
+    {guide?.writing ? <LessonWritingTask key={writingDraftKey} task={guide.writing} lang={lang} draftKey={writingDraftKey} /> : null}
     {guide?.recall ? <div className="lesson-overview-recall">
       <p><strong>{t('overview.recall')}</strong> <Inline text={text(guide.recall.prompt)} /></p>
       <details className="lesson-overview-detail"><summary>{t('overview.checkYourself')}</summary><p><Inline text={text(guide.recall.answer)} /></p></details>

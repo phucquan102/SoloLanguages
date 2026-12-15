@@ -108,6 +108,54 @@ const groups: readonly (readonly [unit: number, slug: string, words: readonly Wo
     ['ballon', '반론', 'ý kiến phản bác hoặc lập luận ngược lại', '제안에 대한 반론도 함께 들었어요.', 'Tôi cũng nghe ý kiến phản bác đề xuất.'],
     ['jeolchungan', '절충안', 'phương án dung hòa các ý kiến khác nhau', '두 팀이 받아들일 수 있는 절충안을 찾았어요.', 'Chúng tôi tìm được phương án dung hòa mà hai đội đều có thể chấp nhận.'],
   ]],
+  [8, 'hear-survey-scope', [
+    ['eungdapja', '응답자', 'người trả lời khảo sát', '응답자가 모두 백 명이었어요.', 'Có tổng cộng một trăm người trả lời.'],
+    ['danwi', '단위', 'đơn vị dùng để đếm hoặc đo', '숫자 옆의 단위를 먼저 확인하세요.', 'Hãy kiểm tra đơn vị bên cạnh con số trước.'],
+  ]],
+  [8, 'read-compare-rates', [
+    ['biyul', '비율', 'tỷ lệ của một phần so với toàn bộ', '전자 자료를 고른 비율이 높았어요.', 'Tỷ lệ chọn tài liệu điện tử cao.'],
+    ['gyeokcha', '격차', 'chênh lệch giữa các nhóm hoặc giá trị', '두 집단의 격차가 줄었어요.', 'Chênh lệch giữa hai nhóm đã giảm.'],
+  ]],
+  [8, 'hear-change', [
+    ['hangmok', '항목', 'mục trong bảng, khảo sát hoặc danh sách', '이 항목은 이용 시간을 묻습니다.', 'Mục này hỏi về thời gian sử dụng.'],
+    ['pyobon', '표본', 'mẫu được chọn để khảo sát', '이번 조사는 성인 백 명을 표본으로 삼았습니다.', 'Khảo sát này chọn một trăm người trưởng thành làm mẫu.'],
+  ]],
+  [8, 'read-rate-of-change', [
+    ['jeunggayul', '증가율', 'tỷ lệ tăng so với giá trị ban đầu', '작년보다 올해의 증가율이 낮았어요.', 'Tỷ lệ tăng năm nay thấp hơn năm ngoái.'],
+    ['suchi', '수치', 'trị số, con số thể hiện một giá trị', '표에 나온 수치를 다시 확인했어요.', 'Tôi kiểm tra lại con số trong bảng.'],
+  ]],
+  [9, 'hear-event-route', [
+    ['juchoe', '주최', 'việc đứng ra tổ chức sự kiện', '도서관 주최로 행사가 열립니다.', 'Sự kiện do thư viện đứng ra tổ chức.'],
+    ['dongseon', '동선', 'tuyến di chuyển qua các điểm', '행사장 안의 동선을 확인했어요.', 'Tôi đã kiểm tra tuyến di chuyển trong khu sự kiện.'],
+  ]],
+  [9, 'read-event-order', [
+    ['baechi', '배치', 'việc bố trí người hoặc vật ở vị trí nhất định', '입구에 안내판을 배치했어요.', 'Họ đã bố trí bảng chỉ dẫn ở lối vào.'],
+    ['gyoryu', '교류', 'việc giao lưu, trao đổi', '이 행사는 주민 간의 교류를 돕습니다.', 'Sự kiện giúp cư dân giao lưu với nhau.'],
+  ]],
+  [9, 'hear-event-impression', [
+    ['sogam', '소감', 'cảm nghĩ sau khi trải nghiệm', '참가자에게 소감을 물었어요.', 'Tôi hỏi người tham gia về cảm nghĩ.'],
+    ['sangyeong', '상영', 'việc chiếu phim hoặc video', '영화 상영은 저녁 일곱 시에 시작해요.', 'Buổi chiếu phim bắt đầu lúc bảy giờ tối.'],
+  ]],
+  [9, 'read-custom-context', [
+    ['pungseup', '풍습', 'phong tục, cách sinh hoạt được duy trì trong cộng đồng', '명절 풍습을 소개했습니다.', 'Họ đã giới thiệu phong tục ngày lễ.'],
+    ['deokdam', '덕담', 'lời chúc tốt lành dành cho người khác', '어른들이 아이들에게 덕담을 해 주셨어요.', 'Người lớn đã gửi lời chúc tốt lành tới các em.'],
+  ]],
+  [10, 'hear-report-purpose', [
+    ['minwon', '민원', 'đề nghị hoặc phản ánh gửi cơ quan, đơn vị phụ trách', '주차 문제로 민원이 들어왔어요.', 'Đã có phản ánh về vấn đề đỗ xe.'],
+    ['daeeung', '대응', 'sự ứng phó, cách phản ứng trước tình huống', '빠른 대응이 필요합니다.', 'Cần ứng phó nhanh.'],
+  ]],
+  [10, 'read-action-sequence', [
+    ['jochi', '조치', 'việc làm cụ thể để xử lý một tình huống', '담당자가 필요한 조치를 했습니다.', 'Người phụ trách đã thực hiện biện pháp cần thiết.'],
+    ['daechaek', '대책', 'biện pháp hoặc kế hoạch để giải quyết một vấn đề', '다음 회의에서 대책을 논의합니다.', 'Cuộc họp tới sẽ bàn biện pháp giải quyết.'],
+  ]],
+  [10, 'hear-cause-clue', [
+    ['husok', '후속', 'việc tiếp theo sau một hành động hoặc sự kiện', '후속 안내는 메일로 보내 드리겠습니다.', 'Chúng tôi sẽ gửi hướng dẫn tiếp theo qua email.'],
+    ['jaegeomto', '재검토', 'việc xem xét lại', '결과를 보고 재검토가 필요한지 판단해요.', 'Xem kết quả rồi quyết định có cần xem xét lại hay không.'],
+  ]],
+  [10, 'read-evidence-boundary', [
+    ['danmalgi', '단말기', 'thiết bị đầu cuối dùng để nhập, tra cứu hoặc xử lý thông tin', '창구 앞에 단말기를 설치했어요.', 'Họ đã lắp thiết bị đầu cuối trước quầy.'],
+    ['useonsunwi', '우선순위', 'thứ tự ưu tiên', '할 일의 우선순위를 먼저 정합니다.', 'Trước tiên hãy xác định thứ tự ưu tiên của các việc cần làm.'],
+  ]],
 ];
 
 export const topik3VocabManifest: readonly Topik1VocabRow[] = groups.flatMap(([unit, slug, words]) =>

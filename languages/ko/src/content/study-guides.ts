@@ -157,4 +157,97 @@ export const studyGuides: Readonly<Partial<Record<string, LessonGuide>>> = {
       prompt: vi('Viết ba câu nêu ý kiến nên đọc trước tài liệu họp. Giải thích lợi ích, rồi lấy ví dụ nhóm bạn đọc trước nên buổi trước còn đủ thời gian bàn hai phương án.'),
       answer: vi('나는 모임 전에 자료를 읽어 두는 편이 좋다고 생각한다. 그 이유는 토론 시간을 더 잘 쓸 수 있기 때문이다. 예를 들어 지난 모임에서는 자료를 미리 읽어서 두 가지 방법을 모두 이야기할 수 있었다.') },
   },
+  'ko:lesson:s3u8-read-compare-rates': {
+    purpose: vi('Xem tên hàng, cột và đơn vị trước khi lấy số để so sánh.'),
+    worked: {
+      before: { label: vi('Giá trị đầu và cuối'), text: '50% → 60%', meaning: vi('Tỷ lệ tăng từ 50% lên 60%.') },
+      after: { label: vi('Chênh lệch'), text: '두 비율의 차이는 십 퍼센트포인트입니다', focus: '퍼센트포인트', meaning: vi('Hai tỷ lệ chênh nhau 10 điểm phần trăm.') },
+      note: vi('60 trừ 50 là 10 điểm phần trăm. Nếu hỏi tỷ lệ tăng so với số ban đầu, lấy 10 chia 50, ra 20%.'),
+    },
+  },
+  'ko:lesson:s3u8-write-data-summary': {
+    purpose: vi('Đọc biểu đồ, chọn số cần so sánh rồi viết một đoạn mô tả thống nhất về đơn vị và văn phong.'),
+    writing: {
+      prompt: vi('Từ biểu đồ luyện tập, viết 200–300 ký tự tiếng Hàn về lựa chọn tài liệu năm 2023 và 2025. Nêu thay đổi ở cả hai nhóm rồi cho biết lựa chọn dẫn đầu đã đổi thế nào. Viết liền thành đoạn, dùng văn phong -다.'),
+      minLength: 200,
+      maxLength: 300,
+      model: '2023년과 2025년에 학습자들이 주로 선택한 자료를 조사하였다. 2023년에는 종이 교재를 선택한 응답자가 60%로 전자 자료를 선택한 응답자보다 많았다. 2025년에는 종이 교재의 비율이 38%로 낮아진 반면 전자 자료의 비율은 40%에서 62%로 높아졌다. 두 자료의 비율은 각각 22퍼센트포인트씩 반대 방향으로 변하였다. 조사 결과, 두 해 사이에 가장 많이 선택한 자료가 종이 교재에서 전자 자료로 바뀌었음을 알 수 있다.',
+      checklist: [
+        vi('Giới thiệu đã khảo sát điều gì, vào hai năm nào.'),
+        vi('So sánh đúng cả hai nhóm. Nếu nêu độ chênh, viết 22 điểm phần trăm.'),
+        vi('Kết bằng việc nhóm dẫn đầu thay đổi. Chỉ nêu nguyên nhân nếu nguồn có cung cấp.'),
+        vi('Dùng văn phong -다 xuyên suốt và kiểm tra độ dài trước khi đối chiếu mẫu.'),
+      ],
+      percentages: {
+        caption: vi('Lựa chọn chính của người trả lời, dữ liệu mô phỏng, đơn vị %'),
+        rows: [
+          { label: vi('Giáo trình giấy · 2023'), value: 60 },
+          { label: vi('Giáo trình giấy · 2025'), value: 38 },
+          { label: vi('Tài liệu điện tử · 2023'), value: 40 },
+          { label: vi('Tài liệu điện tử · 2025'), value: 62 },
+        ],
+      },
+    },
+  },
+  'ko:lesson:s3u9-read-sentence-placement': {
+    purpose: vi('Thử đọc liền câu trước, câu cần chèn và câu sau. Kiểm tra từ chỉ đối tượng và thứ tự sự việc.'),
+    worked: {
+      before: { label: vi('Câu giới thiệu đối tượng'), text: '참가자들이 책을 가져옵니다', meaning: vi('Người tham gia mang sách tới.') },
+      after: { label: vi('Câu nhắc lại đối tượng'), text: '이렇게 모인 책을 종류별로 정리합니다', focus: '이렇게 모인 책', meaning: vi('Họ xếp những cuốn sách được gom như vậy theo thể loại.') },
+      note: vi('이렇게 모인 책 là số sách được mang tới ở câu trước. Đặt câu này sau bước mang sách và trước những việc dùng sách đã phân loại.'),
+    },
+  },
+  'ko:lesson:s3u9-write-custom-guide': {
+    purpose: vi('Viết cho người chưa biết phong tục. Giới thiệu cách chào, lời chúc đáp lại và điểm có thể thay đổi theo gia đình.'),
+    writing: {
+      prompt: vi('Một người bạn lần đầu đón Seollal hỏi về sebae. Viết 120–180 ký tự tiếng Hàn để giới thiệu dịp thực hiện, cách chào, lời chúc của người lớn và lưu ý khi tới một gia đình khác.'),
+      minLength: 120,
+      maxLength: 180,
+      model: '세배는 설날에 어른께 새해 인사를 드리는 풍습이다. 먼저 어른 앞에서 절을 하며 새해 인사를 드린다. 어른은 건강이나 행복을 비는 덕담을 해 주기도 한다. 세배는 서로 존중하며 새해를 맞는 인사다. 집마다 인사하는 방식이 조금 다르므로 처음이라면 가족에게 먼저 물어보는 것이 좋다.',
+      checklist: [
+        vi('Nêu tên sebae, dịp Seollal và người được chúc.'),
+        vi('Mô tả đúng ai cúi lạy và ai gửi lời chúc đáp lại.'),
+        vi('Giữ cách nói có thể khác tùy gia đình. Viết nhất quán bằng văn phong -다.'),
+      ],
+    },
+  },
+  'ko:lesson:s3u10-read-evidence-boundary': {
+    purpose: vi('Đọc phần nói nơi thử trước khi đọc kết quả. Từ chỉ phạm vi ở câu đầu vẫn áp dụng cho câu sau.'),
+    worked: {
+      before: { label: vi('Phạm vi thử'), text: '일 층에서만 새 기기를 써 봤습니다', meaning: vi('Chỉ thử thiết bị mới ở tầng một.') },
+      after: { label: vi('Kết quả đã thấy'), text: '그곳에서는 입력 오류가 줄었습니다', focus: '그곳에서는', meaning: vi('Lỗi nhập liệu giảm tại nơi đó.') },
+      note: vi('그곳 trỏ về tầng một. Khi tóm tắt, giữ cả nơi thử và loại lỗi được đo.'),
+    },
+  },
+  'ko:lesson:s3u10-write-message-gaps': {
+    purpose: vi('Trước khi điền, xác định mỗi câu cần làm gì trong lời nhắn. Đọc lại câu ngay trước và sau mỗi chỗ trống.'),
+    worked: {
+      before: { label: vi('Lý do gửi thư'), text: '확인을 위해 예약 번호가 필요합니다', meaning: vi('Cần mã đặt chỗ để xác minh.') },
+      after: { label: vi('Yêu cầu cụ thể'), text: '이 메일에 예약 번호를 적어 주십시오', focus: '적어 주십시오', meaning: vi('Vui lòng ghi mã đặt chỗ khi trả lời email này.') },
+      note: vi('Câu yêu cầu nhắc lại đúng thông tin đang thiếu và chỉ cách gửi. Giữ đuôi lịch sự xuyên suốt lời nhắn.'),
+    },
+  },
+  'ko:lesson:s3u10-write-solution-report': {
+    purpose: vi('Tính mức tăng ở từng quầy trước. Sau đó so riêng hai tỷ lệ ở mốc sau áp dụng để viết kết luận.'),
+    writing: {
+      minLength: 200, maxLength: 300,
+      prompt: { vi: 'Dựa vào biểu đồ này, viết 200–300 ký tự tiếng Hàn về tỷ lệ xử lý xong yêu cầu trước và sau khi hai quầy thư viện áp dụng cách hướng dẫn mới. Nêu kết quả của từng quầy, so mức tăng và tỷ lệ sau áp dụng. Viết thành một đoạn bằng đuôi -다, không đặt tiêu đề.' },
+      model: '두 도서관 안내 데스크의 요청 처리 결과를 새 안내 방식을 쓰기 전과 후로 나누어 살펴보았다. 가 데스크의 처리 완료 비율은 적용 전 48%에서 적용 후 68%로 높아져 20퍼센트포인트 증가했다. 나 데스크도 같은 기간 65%에서 70%로 높아졌으나 상승 폭은 5퍼센트포인트였다. 가 데스크의 변화가 더 컸지만 적용 후에도 완료 비율은 나 데스크가 2퍼센트포인트 더 높았다. 제시된 자료만으로는 이러한 차이가 생긴 이유를 알 수 없다.',
+      checklist: [
+        { vi: 'Mở đoạn bằng đối tượng, tỷ lệ được đo và hai mốc so sánh.' },
+        { vi: 'Nêu đủ số liệu trước và sau của cả hai quầy. A tăng 20, B tăng 5 điểm phần trăm.' },
+        { vi: 'Tách mức tăng khỏi tỷ lệ sau áp dụng. A tăng nhiều hơn, B cao hơn 2 điểm phần trăm ở mốc cuối.' },
+        { vi: 'Giữ văn phong -다, độ dài 200–300 ký tự và chỉ dùng thông tin có căn cứ từ dữ liệu.' },
+      ],
+      percentages: {
+        caption: { vi: 'Tỷ lệ xử lý xong yêu cầu ở hai quầy thư viện · Dữ liệu mô phỏng (%)' },
+        rows: [
+          { label: { vi: 'Quầy A · Trước áp dụng' }, value: 48 },
+          { label: { vi: 'Quầy A · Sau áp dụng' }, value: 68 },
+          { label: { vi: 'Quầy B · Trước áp dụng' }, value: 65 },
+          { label: { vi: 'Quầy B · Sau áp dụng' }, value: 70 },
+        ],
+      },
+    },
+  },
 };
