@@ -105,6 +105,21 @@
 .review p { margin: 4px 0; font-size: 15px; }
 .review [lang] { font-family: var(--font-target); font-weight: 600; }
 .day-status .review { margin-top: 12px; background: #fff; }
+.daily-test-review { margin-top: 24px; text-align: left; }
+.daily-test-review h3 { margin: 0 0 10px; }
+.daily-test-review ol { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.daily-test-review details { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.daily-test-review summary { padding: 12px 14px; min-height: 44px; cursor: pointer; font-weight: 650; }
+.daily-test-review summary span { margin-inline-start: 6px; }
+.daily-review-correct { color: var(--green); }
+.daily-review-wrong { color: var(--orange); }
+.daily-review-body { padding: 0 14px 14px; overflow-wrap: anywhere; }
+.daily-review-body dl { margin: 12px 0; }
+.daily-review-body dt { font-weight: 650; }
+.daily-review-body dd { margin: 2px 0 10px; }
+.daily-review-body p { margin: 0 0 8px; }
+.daily-review-body .passage, .review-answer-text { white-space: pre-wrap; }
+.daily-review-body img, .review img { display: block; max-width: min(100%, 12rem); height: auto; }
 
 @media (max-width: 640px) {
   .card-lg { padding: 22px 16px; border-radius: 14px; }

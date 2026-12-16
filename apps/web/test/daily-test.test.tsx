@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStorage, createProgressStore, progressReducer } from '@solo/core';
 import type { Progress } from '@solo/core';
@@ -48,6 +48,10 @@ describe('Daily Test', () => {
     fireEvent.click(screen.getByLabelText('p'));click('Câu tiếp theo');fireEvent.change(screen.getByRole('textbox'),{target:{value:'o'}});view.unmount();
     view=renderApp(`${base}/test/t1`,{storage,catalog});await screen.findByText('Câu 4/4');expect((screen.getByRole('textbox')as HTMLInputElement).value).toBe('o');
     fireEvent.change(screen.getByRole('textbox'),{target:{value:'ok'}});click('Nộp bài');await screen.findByText('Kết quả: 3/4 câu đúng (75%)');
+    const review = within(screen.getByRole('region', { name: 'Xem lại bài làm' }));
+    const firstQuestion = review.getByText('Câu 1', { selector: 'summary span' }).closest('details')!;
+    expect(firstQuestion.open).toBe(true);
+    expect(firstQuestion.querySelector('dd')?.textContent).toBe('q');
     expect(store.loadProgress(scope).value.tests.t1?.attempts).toBe(1);expect(store.loadProgress(scope).value.xp).toBe(25);
     expect(localStorage.getItem(dailyTestDraftKey({accountId:null,...scope,testId:'t1'}))).toBeNull();
     view.unmount();renderApp(`${base}/test/t1`,{storage,catalog});await screen.findByText('Câu 1/4');expect(store.loadProgress(scope).value.tests.t1?.attempts).toBe(1);
@@ -95,9 +99,21 @@ describe('Daily Test', () => {
     expect(screen.getByText('Kết quả: 2/4 câu đúng (50%)')).toBeTruthy();
     expect(screen.getByText(/Ngưỡng đạt: 85%/u)).toBeTruthy();
     expect(screen.getByText('Làm lại không cộng thêm XP.')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Mục cần ôn' })).toBeTruthy();
+    const review = within(screen.getByRole('region', { name: 'Xem lại bài làm' }));
+    const items = review.getAllByRole('listitem');
+    expect(items).toHaveLength(4);
+    const [correctChoice, , wrongChoice, wrongTyped] = items.map(item => item.querySelector('details')!);
+    expect(correctChoice?.open).toBe(false);
+    expect(wrongChoice?.open).toBe(true);
+    expect(wrongChoice?.querySelector('summary')?.textContent).toContain('Sai');
+    expect(Array.from(wrongChoice!.querySelectorAll('dd'), answer => answer.textContent)).toEqual(['q', 'p']);
+    expect(wrongChoice?.textContent).toContain('Giải thích a3');
+    expect(wrongTyped?.open).toBe(true);
+    expect(Array.from(wrongTyped!.querySelectorAll('dd'), answer => answer.textContent)).toEqual(['no', 'ok']);
+    expect(wrongTyped?.textContent).toContain('Giải thích a4');
     click('Làm lại test');
     expect(screen.getByText('Câu 1/4')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Xem lại bài làm' })).toBeNull();
     first.unmount();
     renderApp(base, { storage });
     expect(await screen.findByText('Đã xong nhiệm vụ chính, còn bước củng cố')).toBeTruthy();
@@ -111,6 +127,8 @@ describe('Daily Test', () => {
     await screen.findByText('Trả lời từng câu một', { exact: false });
     takeTest(4);
     expect(await screen.findByText('Đạt')).toBeTruthy();
+    const review = within(screen.getByRole('region', { name: 'Xem lại bài làm' }));
+    expect(review.getAllByText('Đúng', { selector: 'summary span' })).toHaveLength(4);
     expect(screen.getByText('Bạn nhận +20 XP cho lần đạt đầu tiên.')).toBeTruthy();
     click('Làm lại test');
     takeTest(4);
@@ -129,6 +147,7 @@ describe('Daily Test', () => {
     click('Câu tiếp theo');
     expect(screen.getByText('Câu 2/4')).toBeTruthy();
     expect(document.querySelector('.feedback')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Xem lại bài làm' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
   });
 });

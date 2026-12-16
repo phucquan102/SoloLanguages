@@ -13,7 +13,7 @@ import { NearMissNote } from '../components/NearMissNote.tsx';
 import { Notice } from '../components/Notice.tsx';
 import {PracticeExamRunner} from '../components/PracticeExamRunner.tsx';
 import { QuestionView } from '../components/QuestionView.tsx';
-import { ReviewList } from '../components/ReviewList.tsx';
+import { DailyTestReview } from '../components/ReviewList.tsx';
 import { t } from '../i18n/t.ts';
 import { SpeechProvider } from '../speech/SpeechProvider.tsx';
 import { Link, paths } from '../router.tsx';
@@ -154,7 +154,7 @@ function Attempt({ passRatio, questions, paysXp, dayId, nextDayId, onSubmitted, 
         <Notice tone={score.passed ? 'info' : 'warn'}>
           {score.passed && paysXp ? t('test.xpFirst', { n: DAILY_TEST_XP }) : t('test.xpNone')}
         </Notice>
-        <ReviewList entry={entry} questionIds={score.wrongQuestionIds} />
+        <DailyTestReview entry={entry} questions={questions} answers={run.answers} wrongQuestionIds={score.wrongQuestionIds} />
         <div className="actions">
           <button type="button" className="btn btn-ghost" onClick={() => onRetake(score)}>{t('test.retake')}</button>
           {score.passed && nextDay?.unlocked ? <Link className="btn btn-ghost" to={paths.day(entry.language, entry.course, nextDay.day.id)}>{t('test.nextDay')}</Link> : null}

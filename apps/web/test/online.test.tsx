@@ -199,8 +199,14 @@ describe('server-backed learner experience', () => {
       click('Câu tiếp theo');
     }
     act(() => fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ok' } }));
+    app.pause();
     click('Nộp bài');
+    await screen.findAllByText('Đang lưu lên server…');
+    expect(screen.queryByRole('region', { name: 'Xem lại bài làm' })).toBeNull();
+    await act(async () => app.release());
     await screen.findByRole('heading', { name: 'Đạt' });
+    const review = within(screen.getByRole('region', { name: 'Xem lại bài làm' }));
+    expect(review.getAllByText('Đúng', { selector: 'summary span' })).toHaveLength(4);
     expect((await app.client.progress({ language: LANG, course: COURSE })).progress.tests.t1?.passed).toBe(true);
     const menu = within(screen.getByRole('navigation', { name: 'Điều hướng chính' }));
     fireEvent.click(menu.getByRole('link', { name: /^Ôn tập/u }));
