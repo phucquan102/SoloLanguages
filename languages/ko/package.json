@@ -11,6 +11,8 @@
     "test": "vitest run",
     "audio": "node scripts/gen-audio.mjs",
     "audio:dictionary": "node scripts/gen-dictionary-audio.mjs",
+    "audio:conversation": "node scripts/gen-conversation-audio.mjs",
+    "conversation:build": "node scripts/build-conversations.mjs",
     "review-sheet": "node scripts/review-sheet.mjs",
     "curriculum:audit": "node scripts/audit-curriculum.mjs",
     "curriculum:release-check": "node scripts/audit-curriculum.mjs --release",

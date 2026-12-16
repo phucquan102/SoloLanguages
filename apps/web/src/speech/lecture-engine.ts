@@ -42,6 +42,7 @@ export class LectureEngine {
   private listeners = new Set<() => void>();
   private token = 0;
   private audio: HTMLAudioElement | undefined;
+  private speaking = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private release: (() => void) | undefined;
 
@@ -60,7 +61,10 @@ export class LectureEngine {
     this.token++;
     if (this.timer) { clearTimeout(this.timer); this.timer = undefined; }
     if (this.audio) { this.audio.onended = null; this.audio.onerror = null; this.audio.ontimeupdate = null; this.audio.pause(); this.audio = undefined; }
-    synth()?.cancel();
+    if (this.speaking) {
+      this.speaking = false;
+      synth()?.cancel();
+    }
   }
 
   private stopFromOutside = (): void => {
@@ -124,6 +128,7 @@ export class LectureEngine {
 
     const done = (): void => {
       if (!live()) return;
+      this.speaking = false;
       this.audio = undefined;
       const next = index + 1;
       if (next >= this.segments.length) {
@@ -147,7 +152,12 @@ export class LectureEngine {
       utterance.lang = voice.lang;
       utterance.rate = this.state.rate;
       utterance.onend = done;
-      utterance.onerror = (event?: { error?: string }) => { if (live() && !benign(event?.error)) this.fail(index); };
+      utterance.onerror = (event?: { error?: string }) => {
+        if (!live()) return;
+        this.speaking = false;
+        if (!benign(event?.error)) this.fail(index);
+      };
+      this.speaking = true;
       s.speak(utterance);
       return true;
     };
@@ -164,7 +174,15 @@ export class LectureEngine {
           this.set({ progress: (index + Math.min(1, audio.currentTime / audio.duration)) / this.segments.length });
         }
       };
-      const fallback = (): void => { if (live()) { this.audio = undefined; if (!useVoice()) this.fail(index); } };
+      const fallback = (): void => {
+        if (!live() || this.audio !== audio) return;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.ontimeupdate = null;
+        audio.pause();
+        this.audio = undefined;
+        if (!useVoice()) this.fail(index);
+      };
       audio.onerror = fallback;
       try {
         const started = audio.play();

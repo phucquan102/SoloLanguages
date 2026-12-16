@@ -1,9 +1,11 @@
+@import '../brand.css';
+
 :root {
   color-scheme: light;
   --ink: #23173f;
   --muted: #5d5570;
-  --violet: #603bd2;
-  --violet-deep: #4930a5;
+  --violet: var(--brand-purple);
+  --violet-deep: var(--brand-purple-hover);
   --violet-ink: #5235aa;
   --line: #e5def2;
   --mist: #f7f3ff;
@@ -22,7 +24,7 @@ a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
 button { cursor: pointer; }
 a:focus-visible, button:focus-visible, summary:focus-visible, .quiz-option:has(input:focus-visible) {
-  outline: 3px solid #744ce3;
+  outline: 2px solid var(--brand-focus);
   outline-offset: 4px;
 }
 section[id] { scroll-margin-top: 90px; }

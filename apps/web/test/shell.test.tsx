@@ -62,6 +62,18 @@ describe('app navigation', () => {
     expect(bottomNav().getByRole('link', { name: 'Ôn tập' }).getAttribute('aria-current')).toBe('page');
   });
 
+  it('offers direct links from practice to listening and from review to the error notebook', async () => {
+    renderApp(`${base}/practice`);
+    await screen.findByRole('heading', { level: 1, name: 'Luyện tập' });
+    fireEvent.click(sectionNav().getByRole('link', { name: 'Luyện nghe' }));
+    await screen.findByRole('heading', { level: 1, name: 'Luyện nghe' });
+    expect(sectionNav().getByRole('link', { name: 'Luyện nghe' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(bottomNav().getByRole('link', { name: 'Ôn tập' }));
+    await screen.findByRole('heading', { level: 1, name: 'Ôn tập thông minh' });
+    fireEvent.click(sectionNav().getByRole('link', { name: 'Sổ lỗi của tôi' }));
+    expect(sectionNav().getByRole('link', { name: 'Sổ lỗi của tôi' }).getAttribute('aria-current')).toBe('page');
+  });
+
   it('keeps the course switcher, notifications and profile in the top bar', async () => {
     await overview();
     expect(screen.getByText('Không gian học tập')).toBeTruthy();

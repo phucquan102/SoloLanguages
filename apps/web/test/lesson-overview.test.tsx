@@ -54,13 +54,14 @@ describe('Korean lesson overviews', () => {
   it('works through reported speech before asking the learner to apply it', () => {
     const { container } = render(<LessonOverview overview={overviewOf('s3u1-report-updates')} lang="ko" />);
     const worked = container.querySelector('.lesson-worked')!;
-    expect(worked.textContent).toContain('동문이 와요');
-    expect(worked.querySelector('mark')?.textContent).toBe('온다고 해요');
+    expect(worked.textContent).toContain('내일 가요.');
+    expect(worked.textContent).toContain('민수가 내일 간다고 해요.');
+    expect(worked.querySelector('mark')?.textContent).toBe('간다고 해요');
     expect(screen.getByText('Có phụ âm cuối khác ㄹ')).toBeTruthy();
     expect(screen.getByText('살다 → 산다고 해요')).toBeTruthy();
     const answer = screen.getByText('Xem lời giải').closest('details')!;
     expect(answer.open).toBe(false);
-    expect(answer.textContent).toContain('참석자가 안내를 읽는다고 해요');
+    expect(answer.textContent).toContain('지은 씨가 저녁에 쉰다고 해요');
   });
 
   it('lets the reader decide when to reveal the translation', () => {

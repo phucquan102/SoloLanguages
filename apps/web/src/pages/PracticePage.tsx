@@ -58,7 +58,7 @@ function PracticeContent({ listening }: { readonly listening: boolean }) {
   };
 
   return <div className="learning-page">
-    <PageHeading title={t('nav.practice')} subtitle={t('learning.practiceHint')} />
+    <PageHeading title={t(listening ? 'nav.listening' : 'nav.practice')} subtitle={t('learning.practiceHint')} />
     {session ? <section className="card learning-session">
       {session.mode === 'writing'
         ? <WritingPractice words={session.pool.slice(0, DEFAULT_SIZE)} onClose={() => setSession(undefined)} />

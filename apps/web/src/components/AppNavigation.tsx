@@ -17,12 +17,16 @@ interface Leaf {
 
 const roadmap = [{ target: 'roadmap', label: 'nav.roadmapDays' }, { target: 'skills', label: 'nav.skills' }] as const satisfies readonly Leaf[];
 const exams = [{ target: 'tests', label: 'nav.tests' }, { target: 'placement', label: 'nav.placement' }] as const satisfies readonly Leaf[];
+const reviewLinks = [{ target: 'review', label: 'nav.reviewGroup' }, { target: 'errors', label: 'nav.errors' }] as const satisfies readonly Leaf[];
 interface MainLink extends Leaf { readonly icon: NavIconName }
 const home = { target: 'home', label: 'nav.overview', icon: 'home' } as const satisfies MainLink;
+const conversation = { target: 'conversation', label: 'conversation.nav', icon: 'practice' } as const satisfies MainLink;
+const practiceLinks = [{ target: 'practice', label: 'nav.practice' }, { target: 'listening', label: 'nav.listening' }, conversation] as const satisfies readonly Leaf[];
 const study = [
   { target: 'roadmap', label: 'nav.roadmap', icon: 'roadmap' },
   { target: 'vocabulary', label: 'nav.words', icon: 'vocabulary' },
   { target: 'practice', label: 'nav.practice', icon: 'practice' },
+  conversation,
   { target: 'review', label: 'nav.reviewGroup', icon: 'review' },
 ] as const satisfies readonly MainLink[];
 const exam = { target: 'tests', label: 'nav.assessments', icon: 'exams' } as const satisfies MainLink;
@@ -58,7 +62,7 @@ const leaves: readonly Leaf[] = [home, ...study, ...account, support, ...roadmap
   { target: 'listening', label: 'nav.listening' }, { target: 'errors', label: 'nav.errors' }];
 const titles = new Map<Target, MessageKey>(leaves.map(({ target, label }) => [target, label]));
 const parentOf = (target: Target): Target => target === 'skills' ? 'roadmap' : target === 'errors' ? 'review'
-  : target === 'listening' ? 'practice' : target === 'placement' ? 'tests' : target;
+  : target === 'listening' || target === 'conversation' ? 'practice' : target === 'placement' ? 'tests' : target;
 
 export function navigationLocation(route: Route) {
   const target: Target = route.name === 'section' ? route.section : route.name === 'quest' ? 'practice' : route.name === 'test' ? 'tests' : 'home';
@@ -117,7 +121,7 @@ export function Sidebar({ entry, location, collapsed, setCollapsed, name, due }:
     </div>
     <nav aria-label={t('shell.navLabel')} id="app-sidebar-navigation" className="app-sidebar-navigation">
       <ul className="app-sidebar-list">{row(home)}</ul>
-      <div className="app-nav-group"><h2>{t('learning.nav.study')}</h2><ul className="app-sidebar-list">{study.map(row)}</ul></div>
+      <div className="app-nav-group"><h2>{t('learning.nav.study')}</h2><ul className="app-sidebar-list">{study.filter(item => item.target !== 'conversation' || entry.loadConversationBank).map(row)}</ul></div>
       <div className="app-nav-group"><h2>{t('learning.nav.check')}</h2><ul className="app-sidebar-list">{row(exam)}</ul></div>
       <div className="app-nav-group"><h2>{t('nav.personal')}</h2><ul className="app-sidebar-list">{account.map(row)}</ul></div>
       <ul className="app-sidebar-list app-sidebar-support">{row(support)}</ul>
@@ -129,11 +133,12 @@ export function Sidebar({ entry, location, collapsed, setCollapsed, name, due }:
   </aside>;
 }
 
-export function MobileSectionLinks({ entry, location }: { readonly entry: CatalogEntry; readonly location: Location }) {
-  const group = [roadmap, exams].find((links) => links.some((leaf) => leaf.target === location.target));
+export function SectionLinks({ entry, location }: { readonly entry: CatalogEntry; readonly location: Location }) {
+  const group = [roadmap, exams, practiceLinks, reviewLinks].find((links) => links.some((leaf) => leaf.target === location.target));
   if (!group || !location.exact) return null;
-  return <nav className="app-mobile-subnav" aria-label={t('shell.sectionNavigation')}>
-    {group.map((leaf) => <Link key={leaf.target} to={href(entry, leaf.target)} aria-current={current(location, leaf.target)}>{t(leaf.label)}</Link>)}
+  return <nav className="app-section-nav" aria-label={t('shell.sectionNavigation')}>
+    {group.filter(leaf => leaf.target !== 'conversation' || entry.loadConversationBank).map((leaf) =>
+      <Link key={leaf.target} to={href(entry, leaf.target)} aria-current={current(location, leaf.target)}>{t(leaf.label)}</Link>)}
   </nav>;
 }
 

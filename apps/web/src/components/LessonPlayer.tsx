@@ -4,6 +4,8 @@ import type { Lesson, Question } from '@solo/content-schema';
 import { explanationVisible, getLocalStorage, isAiDraft, resolveText } from '@solo/core';
 import type { AnswerInput, Grader } from '@solo/core';
 import { UI_LOCALE } from '../config.ts';
+import { stopCurrentSound } from '../speech/sound-bus.ts';
+import { AnswerValue } from './AnswerValue.tsx';
 import { t } from '../i18n/t.ts';
 import { DraftBadge } from './DraftBadge.tsx';
 import type { ReadingAidResolver } from './ReadingAid.tsx';
@@ -47,11 +49,42 @@ const newSessionId = (): string => `${Date.now().toString(36)}-${Math.random().t
 
 const STEPS = ['lesson.learn', 'lesson.practice', 'lesson.done'] as const;
 
+function RetryReview({ question, input, lang, explanation, visibleExplanation }: {
+  readonly question: Question;
+  readonly input: AnswerInput;
+  readonly lang: string;
+  readonly explanation: string;
+  readonly visibleExplanation: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <dl className="lesson-retry-answers">
+      <dt>{t('test.yourAnswer')}</dt>
+      <dd><AnswerValue question={question} input={input} lang={lang} /></dd>
+    </dl>
+    {visibleExplanation}
+    <details className="lesson-retry-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{t('lesson.compareAnswer')}</summary>
+      {open ? <>
+        <dl className="lesson-retry-answers">
+          <dt>{t(question.kind === 'choice' ? 'test.correctAnswer' : 'test.sampleAnswer')}</dt>
+          {question.kind === 'choice'
+            ? <dd><AnswerValue question={question} input={question.correctIndex} lang={lang} /></dd>
+            : [...new Set(question.acceptedAnswers)].slice(0, 3).map((answer) =>
+              <dd key={answer}><AnswerValue question={question} input={answer} lang={lang} /></dd>)}
+        </dl>
+        {!visibleExplanation && explanation ? <p><strong>{t('lesson.explanation')}</strong> <Inline text={explanation} /></p> : null}
+      </> : null}
+    </details>
+  </>;
+}
+
 /** Học -> Luyện -> Hoàn thành. A wrong answer shows its explanation and must be retried; XP is decided by the caller. */
 export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComplete, done, draftStore, overview, writingDraftKey }: LessonPlayerProps) {
   const [loaded] = useState(()=>draftStore?.load());
   const [recovery,setRecovery]=useState(loaded?.status);
   const [run,setRun] = useState(()=>loaded?.run??newLessonRun(lesson,newSessionId()));
+  const [lectureOpen, setLectureOpen] = useState(false);
   const [referencesOpen, setReferencesOpen] = useState(false);
   const live=useRef(run);
   const session=run.session;
@@ -60,7 +93,9 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
   const reported = useRef(false);
   const articleRef = useRef<HTMLElement>(null);
   const practiceRef = useRef<HTMLElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const moveToNewStep = useRef(false);
+  const moveToFeedback = useRef(false);
   const question = lesson.questions[session.index];
   const stepIndex = session.phase === 'learn' ? 0 : session.phase === 'practice' ? 1 : 2;
   const persist=useCallback((next:LessonRun)=>{if(draftStore)setSaveFailed(!draftStore.save(next));},[draftStore]);
@@ -68,18 +103,22 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
     const next=advanceLessonRun(live.current,event,lesson,grader);
     if(!next)return;
     if(recovery==='invalid')setRecovery('missing');
-    moveToNewStep.current = next.session.phase !== live.current.session.phase || next.session.index !== live.current.session.index;
+    moveToNewStep.current = next.session.phase !== live.current.session.phase || next.session.index !== live.current.session.index || event.type === 'retry';
+    moveToFeedback.current = event.type === 'submit';
+    if (moveToNewStep.current || moveToFeedback.current) stopCurrentSound();
     live.current=next;setRun(next);
     if(next.session.phase!=='done')persist(next);
   };
 
   useLayoutEffect(() => {
-    if (!moveToNewStep.current) return;
+    if (!moveToNewStep.current && !moveToFeedback.current) return;
+    const toFeedback = moveToFeedback.current;
+    const target = toFeedback ? feedbackRef.current : practiceRef.current ?? articleRef.current;
     moveToNewStep.current = false;
-    const target = practiceRef.current ?? articleRef.current;
+    moveToFeedback.current = false;
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView?.({ block: 'start' });
-  }, [session.phase, session.index]);
+    target?.scrollIntoView?.({ block: toFeedback ? 'nearest' : 'start' });
+  }, [session.phase, session.index, session.status]);
 
   useEffect(()=>{
     if(!draftStore)return;
@@ -105,6 +144,8 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
   }, [session.phase, session.mistakes, session.wrongIds, session.seed, lesson.id, onComplete,draftStore]);
 
   const hasVisual = Boolean(overview) || lesson.blocks.some((block) => block?.kind === 'visual');
+  const hasLecture = lesson.blocks.some((block) => block?.kind === 'narration');
+  const hasNotes = lesson.blocks.some((block) => block?.kind !== 'visual' && block?.kind !== 'narration');
   const hasAudio = hasVisual || lesson.blocks.some((block) => block?.kind === 'example') || lesson.questions.some((q) => !q.stimulus && isListening(lesson, q));
   const explanation = question && explanationVisible(session.status, session.attempts) ? resolveText(question.explanations, UI_LOCALE) : '';
   const explanationNode = explanation ? <p><span className="label">{t('lesson.explanation')}</span> <Inline text={explanation} /></p> : null;
@@ -142,19 +183,27 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
             <button type="button" className="btn btn-ghost lesson-quick-practice" onClick={() => dispatch({ type: 'start-practice' })}>{t('lesson.jumpToPractice')}</button>
           ) : null}
           {hasAudio ? <SpeechNotice /> : null}
-          {overview ? <LessonOverview overview={overview} lang={lang} readingAid={readingAid} writingDraftKey={writingDraftKey} /> : null}
           {lesson.blocks.map((block, i) => block?.kind === 'visual' || (!hasVisual && block?.kind !== 'objective')
             ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}
-          <button type="button" className="btn btn-primary btn-lg" onClick={() => dispatch({ type: 'start-practice' })}>
-            {lesson.questions.length > 0 ? t(run.events.some(event=>event.type==='start-practice')?'lesson.continuePractice':'lesson.startPractice') : t('lesson.finish')}
-          </button>
-          {hasVisual ? <details className="lesson-visual-reference" open={referencesOpen} onToggle={(event) => setReferencesOpen(event.currentTarget.open)}>
-            <summary>{t('visual.reference')}</summary>
-            {referencesOpen ? <div>
-              {lesson.blocks.map((block, i) => block?.kind !== 'visual'
-                ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}
-            </div> : null}
-          </details> : null}
+          {overview ? <LessonOverview overview={overview} lang={lang} readingAid={readingAid} writingDraftKey={writingDraftKey} /> : null}
+          <div className="lesson-learn-actions">
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => dispatch({ type: 'start-practice' })}>
+              {lesson.questions.length > 0 ? t(run.events.some(event=>event.type==='start-practice')?'lesson.continuePractice':'lesson.startPractice') : t('lesson.finish')}
+            </button>
+            {hasVisual && hasLecture ? <details className="lesson-visual-reference" open={lectureOpen} onToggle={(event) => setLectureOpen(event.currentTarget.open)}>
+              <summary>{t('visual.listenLecture')}</summary>
+              {lectureOpen ? <div>{lesson.blocks.map((block, i) => block?.kind === 'narration'
+                ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}</div> : null}
+            </details> : null}
+            {hasVisual && hasNotes ? <details className="lesson-visual-reference" open={referencesOpen} onToggle={(event) => {
+              if (!event.currentTarget.open && referencesOpen) stopCurrentSound();
+              setReferencesOpen(event.currentTarget.open);
+            }}>
+              <summary>{t('visual.reviewNotes')}</summary>
+              {referencesOpen ? <div>{lesson.blocks.map((block, i) => block?.kind !== 'visual' && block?.kind !== 'narration'
+                ? <BlockView key={i} block={block} lang={lang} readingAid={readingAid} /> : null)}</div> : null}
+            </details> : null}
+          </div>
         </section>
       ) : null}
 
@@ -165,16 +214,18 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
           <QuestionView
             key={question.id}
             question={question} lang={lang} listening={isListening(lesson, question)} seed={session.seed}
+            allowAudioFallback
             locked={session.status !== 'answering'} submitLabel={t('lesson.check')} onSubmit={submit}
             initialInput={live.current.input} onInput={(input)=>{
               const next=lessonRunWithInput(live.current,input,lesson);if(next){live.current=next;persist(next);}
             }}
           >
             {session.status === 'wrong' ? (
-              <div className="feedback feedback-wrong" role="alert">
+              <div className="feedback feedback-wrong" role="alert" ref={feedbackRef} tabIndex={-1}>
                 <p><strong>{explanation ? t('lesson.wrongExplained') : t('lesson.wrong')}</strong></p>
                 <NearMissNote feedback={session.feedback} />
-                {explanationNode}
+                {run.input !== undefined ? <RetryReview question={question} input={run.input} lang={lang}
+                  explanation={resolveText(question.explanations, UI_LOCALE)} visibleExplanation={explanationNode} /> : explanationNode}
                 <div className="actions">
                   <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'retry' })}>{t('lesson.retry')}</button>
                   <button type="button" className="btn btn-link" onClick={() => dispatch({ type: 'back-to-learn' })}>{t('lesson.backToLearn')}</button>
@@ -182,7 +233,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
               </div>
             ) : null}
             {session.status === 'correct' ? (
-              <div className="feedback feedback-correct" role="status">
+              <div className="feedback feedback-correct" role="status" ref={feedbackRef} tabIndex={-1}>
                 <p><strong>{t('lesson.correct')}</strong></p>
                 <NearMissNote feedback={session.feedback} />
                 {explanationNode}

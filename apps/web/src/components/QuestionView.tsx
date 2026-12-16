@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Question } from '@solo/content-schema';
 import { originalIndex, questionSeed, resolveText, shuffleOrder } from '@solo/core';
@@ -20,6 +20,7 @@ export interface QuestionViewProps {
   /** Legacy heuristic: read `passage` aloud. Ignored when the question has a `stimulus`. */
   readonly listening: boolean;
   readonly requireAudio?: boolean;
+  readonly allowAudioFallback?: boolean;
   /** Session/attempt id; with the question id it seeds the option order. */
   readonly seed: string;
   readonly onSubmit: (input: AnswerInput) => void;
@@ -50,7 +51,7 @@ function ListeningPrompt({ passage, lang }: { readonly passage: string | undefin
 }
 
 /** Listening stimulus: the audio is never shown as text. Without a matching voice the fallback prompt replaces it. */
-function StimulusPrompt({ stimulus, lang, strict }: { readonly stimulus: NonNullable<Question['stimulus']>; readonly lang: string; readonly strict?: boolean | undefined }) {
+function StimulusPrompt({ stimulus, lang, strict, onPlaybackFailure }: { readonly stimulus: NonNullable<Question['stimulus']>; readonly lang: string; readonly strict?: boolean | undefined; readonly onPlaybackFailure?: (() => void) | undefined }) {
   const speech = useSpeech();
   const [played, setPlayed] = useState(false);
   const target = stimulus.lang;
@@ -61,15 +62,18 @@ function StimulusPrompt({ stimulus, lang, strict }: { readonly stimulus: NonNull
   }
   return (
     <div className="stimulus" lang={target ?? lang}>
-      <span onClick={() => setPlayed(true)}><SpeakButton text={stimulus.text} lang={target} label={played ? t('speech.replay') : t('speech.listen')} slow={!strict} audioOnly /></span>
+      <span onClick={() => setPlayed(true)}><SpeakButton text={stimulus.text} lang={target} label={played ? t('speech.replay') : t('speech.listen')} slow={!strict} audioOnly onPlaybackFailure={onPlaybackFailure} /></span>
     </div>
   );
 }
 
-export function QuestionView({ question, lang, locked, submitLabel, listening, requireAudio, seed, onSubmit, initialInput, onInput, children }: QuestionViewProps) {
+export function QuestionView({ question, lang, locked, submitLabel, listening, requireAudio, allowAudioFallback, seed, onSubmit, initialInput, onInput, children }: QuestionViewProps) {
   const speech = useSpeech();
   const readingAid = useReadingAid();
   const stimulus = question.stimulus;
+  const [failed, setFailed] = useState(false);
+  const [readInstead, setReadInstead] = useState(false);
+  const recordFailure = useCallback(() => setFailed(true), []);
   const audioOk = !stimulus || speech.canSpeak(stimulus.text, stimulus.lang);
   const audioBlocked = Boolean(requireAudio && stimulus && !speech.canSpeak(stimulus.text, stimulus.lang));
   const order = useMemo(
@@ -83,7 +87,8 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, r
   // True while an OS input method (IME) is composing; Enter then confirms the composition, not the answer.
   const composing = useRef(false);
   // With a stimulus, the audio prompt shows only when audio can play; otherwise the same-objective fallback does.
-  const prompt = resolveText(stimulus && !requireAudio && !audioOk && speech.availability !== 'loading' ? stimulus.fallback.prompt : question.prompt, UI_LOCALE);
+  const showFallback = stimulus && !requireAudio && (readInstead || (!audioOk && speech.availability !== 'loading'));
+  const prompt = resolveText(showFallback ? stimulus.fallback.prompt : question.prompt, UI_LOCALE);
   // Retry (locked -> unlocked) starts from a clean answer.
   useEffect(() => {
     const previous=previousInput.current,next={locked,initialInput,questionId:question.id,order:order.join(',')};
@@ -114,7 +119,9 @@ export function QuestionView({ question, lang, locked, submitLabel, listening, r
 
   return (
     <form className="question" onSubmit={submit}>
-      {audioBlocked ? <Notice tone="warn">{t('exam.audioRequired')}</Notice> : stimulus ? <StimulusPrompt stimulus={stimulus} lang={lang} strict={requireAudio} /> : listening ? <ListeningPrompt passage={question.passage} lang={lang} /> : question.passage ? <div><p className="passage" lang={lang}>{question.passage}</p>{requireAudio ? null : <SpeakButton text={question.passage} />}</div> : null}
+      {audioBlocked ? <Notice tone="warn">{t('exam.audioRequired')}</Notice> : stimulus ? <StimulusPrompt stimulus={stimulus} lang={lang} strict={requireAudio}
+        onPlaybackFailure={allowAudioFallback && !requireAudio ? recordFailure : undefined} /> : listening ? <ListeningPrompt passage={question.passage} lang={lang} /> : question.passage ? <div><p className="passage" lang={lang}>{question.passage}</p>{requireAudio ? null : <SpeakButton text={question.passage} />}</div> : null}
+      {failed && !showFallback && !locked ? <button type="button" className="btn btn-ghost" onClick={() => setReadInstead(true)}>{t('speech.readInstead')}</button> : null}
       {question.kind === 'choice' ? (
         <fieldset className={`options${question.optionImages?' options-visual':''}`} role="radiogroup" disabled={locked || audioBlocked}>
           <legend className="prompt"><Inline text={prompt} /></legend>

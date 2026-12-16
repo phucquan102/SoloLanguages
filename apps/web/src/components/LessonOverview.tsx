@@ -12,6 +12,7 @@ import { Inline } from './Inline.tsx';
 import { LessonWritingTask } from './LessonWritingTask.tsx';
 import type { ReadingAidResolver } from './ReadingAid.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
+import { stopCurrentSound } from '../speech/sound-bus.ts';
 import './lesson-overview.css';
 
 type Example = Extract<LessonBlock, { kind: 'example' }>;
@@ -198,7 +199,11 @@ export function LessonOverview({ overview, lang, readingAid, writingDraftKey }: 
     </div> : null}
     {examples.length > 1 || (worked && sample) ? <div className="lesson-overview-picker" role="group" aria-label={t('overview.examples')}>
       {examples.map((example, index) => <button className="btn" type="button" key={index} aria-controls={`${id}-sample`}
-        aria-pressed={index === selected} onClick={() => { setSelected(index); setShowAnswer(false); }}>
+        aria-pressed={index === selected} onClick={() => {
+          if (index !== selected) stopCurrentSound();
+          setSelected(index);
+          setShowAnswer(false);
+        }}>
         {skill === 'sound' && /^[가-힣]{1,6}$/u.test(example.text) ? <span lang={lang}>{example.text}</span>
           : dialogueLines(example.text).length > 1 ? t('overview.dialogue') : t('overview.sample', { n: index + (worked ? 2 : 1) })}
       </button>)}

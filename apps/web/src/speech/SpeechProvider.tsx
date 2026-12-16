@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { selectVoice } from '@solo/core';
 import type { SpeechConfig } from '@solo/language-sdk';
-import { audioUrl, hasAnyAudio } from './audio-library.ts';
-import { claimSound } from './sound-bus.ts';
+import { audioIndexLoading, audioUrl, hasAnyAudio, preloadAudioIndex, subscribeAudioIndex } from './audio-library.ts';
+import { claimSound, stopCurrentSound } from './sound-bus.ts';
 
 /**
  * Honest speech state. Audio is only reported as playing after the browser fires `start`;
@@ -91,7 +91,6 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
     return () => {
       synth.removeEventListener?.('voiceschanged', onChange);
       if (timer) clearTimeout(timer);
-      synth.cancel?.();
     };
   }, [speech]);
 
@@ -101,7 +100,9 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
     return synth ? selectVoice(synth.getVoices(), { ...speech, tags: [lang] } as SpeechConfig) : undefined;
   }, [speech]);
 
-  const anyAudio = hasAnyAudio();
+  const indexLoading = useSyncExternalStore(subscribeAudioIndex, audioIndexLoading, audioIndexLoading);
+  useEffect(() => { if (speech) void preloadAudioIndex(); }, [speech]);
+  const effectiveAvailability = hasAnyAudio() ? 'ready' : indexLoading && speech ? 'loading' : availability;
   const hasVoice = useCallback((lang?: string): boolean => hasAnyAudio() || pick(lang) !== undefined, [pick]);
   const primaryTag = speech?.tags[0] ?? '';
   const canSpeak = useCallback((text: string, lang?: string): boolean => {
@@ -112,16 +113,25 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
 
   const run = useRef(0);
   const audioRef = useRef<HTMLAudioElement | undefined>(undefined);
+  const speaking = useRef(false);
   const releaseRef = useRef<(() => void) | undefined>(undefined);
   const stopSound = useCallback(() => {
     run.current += 1;
     const audio = audioRef.current;
     if (audio) { audio.onplaying = null; audio.onended = null; audio.onerror = null; audio.pause(); }
-    synthesis()?.cancel();
+    if (speaking.current) {
+      speaking.current = false;
+      synthesis()?.cancel();
+    }
     setPlaying(false);
     setPlayingOwner(undefined);
   }, []);
   useEffect(() => () => { stopSound(); releaseRef.current?.(); }, [stopSound]);
+  useEffect(() => {
+    const pauseWhenHidden = () => { if (document.hidden) stopCurrentSound(); };
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+    return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
+  }, []);
 
   const speak = useCallback((text: string, lang?: string, options?: SpeakOptions) => {
     const synth = synthesis();
@@ -148,13 +158,15 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
       utterance.lang = chosen.lang;
       if (options?.rate !== undefined) utterance.rate = options.rate;
       utterance.onstart = () => { if (current()) { setPlayingOwner(options?.owner); setPlaying(true); } };
-      utterance.onend = () => { if (current()) next(index); };
+      utterance.onend = () => { if (current()) { speaking.current = false; next(index); } };
       utterance.onerror = (event?: { error?: string }) => {
         if (!current()) return;
+        speaking.current = false;
         setPlaying(false);
         setPlayingOwner(undefined);
         if (!isBenignSpeechError(event?.error)) setFailedOwner(options?.owner ?? '');
       };
+      speaking.current = true;
       synth.speak(utterance);
     };
     const say = (index: number): void => {
@@ -188,8 +200,8 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
   }, [pick, primaryTag, stopSound]);
 
   const api = useMemo<SpeechApi>(
-    () => ({ availability: anyAudio ? 'ready' : availability, tags: speech?.tags ?? [], playing, playingOwner, failedOwner, speak, hasVoice, canSpeak }),
-    [availability, anyAudio, speech, playing, playingOwner, failedOwner, speak, hasVoice, canSpeak],
+    () => ({ availability: effectiveAvailability, tags: speech?.tags ?? [], playing, playingOwner, failedOwner, speak, hasVoice, canSpeak }),
+    [effectiveAvailability, speech, playing, playingOwner, failedOwner, speak, hasVoice, canSpeak],
   );
   return <SpeechContext.Provider value={api}>{children}</SpeechContext.Provider>;
 }

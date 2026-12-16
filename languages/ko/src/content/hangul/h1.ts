@@ -151,7 +151,7 @@ export const lessons: readonly Lesson[] = [
           'ㅡ gần “ư”, môi dẹt; ㅣ gần “i”. Chữ ㅇ ở đầu khối là chữ im lặng, chỉ giữ chỗ: 아 đọc gần “a”, 어 đọc gần “ơ”. ' +
           'Mỗi chữ nguyên âm chỉ là một âm. Nghe mẫu Hàn để chỉnh miệng, không thêm thanh điệu Việt. Cách viết Latin gốc chỉ để tra cứu trong mục phiên âm mở rộng.',
       }),
-      example({ text: '아 / 이', translation: 'Hai âm dễ nhất: ㅏ gần “a”, ㅣ gần “i”.', transcription: '[아 이] a i' }),
+      example({ text: '아 / 이', translation: 'Bấm nghe từng âm. 아 có ㅏ với nét ngắn bên phải và miệng mở rộng. 이 có ㅣ là nét dọc, miệng hẹp hơn. Khi tắt tiếng, nhìn nét để tự phân biệt hai khối.', transcription: '[아 이] a i' }),
       example({
         text: '어 / 오', translation: 'ㅓ gần “ơ” (môi không tròn, miệng mở hơn); ㅗ gần “ô” (môi tròn).',
         transcription: '[어 오] eo o',
@@ -250,6 +250,12 @@ export const lessons: readonly Lesson[] = [
         options: ['이', '아', '우'], correctIndex: 1,
         listen: { speak: '아', fallback: 'Chọn khối đọc là `a`.' },
         explanation: 'Khối là 아 (a): miệng mở rộng, môi không tròn. 이 (i) miệng hẹp, môi kéo ngang; 우 (u) môi chụm tròn.',
+      }),
+      choice({
+        key: `${vowelsBasic}-new-order`,
+        prompt: 'Tự đọc hai khối 이아 từ trái sang phải. Chọn thứ tự gợi đọc gần đúng.',
+        options: [vi('i rồi a'), vi('a rồi i'), vi('i rồi i')], correctIndex: 0,
+        explanation: '이 đứng trước và có ㅣ (gần “i”). 아 đứng sau và có ㅏ (gần “a”). Cả hai chữ ㅇ ở đầu đều im lặng.',
       }),
       typed({
         key: `${vowelsBasic}-rr-o`, prompt: 'Gõ RR (chữ La-tinh) của khối 오.',

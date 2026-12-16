@@ -18,6 +18,7 @@ const importPlacement = () => import('./PlacementPage.tsx');
 const importVocabulary = () => import('./VocabularyPage.tsx');
 const importReview = () => import('./ReviewPage.tsx');
 const importPractice = () => import('./PracticePage.tsx');
+const importConversation = () => import('./ConversationPage.tsx');
 const importErrors = () => import('./ErrorsPage.tsx');
 const FeedbackPage = lazy(() => import('./FeedbackPage.tsx'));
 const RoadmapPage = lazy(importRoadmap);
@@ -25,6 +26,7 @@ const PlacementPage = lazy(() => importPlacement().then((mod) => ({ default: mod
 const VocabularyPage = lazy(() => importVocabulary().then((mod) => ({ default: mod.VocabularyPage })));
 const ReviewPage = lazy(() => importReview().then((mod) => ({ default: mod.ReviewPage })));
 const PracticePage = lazy(() => importPractice().then((mod) => ({ default: mod.PracticePage })));
+const ConversationPage = lazy(importConversation);
 const ErrorsPage = lazy(() => importErrors().then((mod) => ({ default: mod.ErrorsPage })));
 
 export function preloadSection(section: Section): Promise<unknown> | undefined {
@@ -35,6 +37,7 @@ export function preloadSection(section: Section): Promise<unknown> | undefined {
     case 'review': return importReview();
     case 'practice':
     case 'listening': return importPractice();
+    case 'conversation': return importConversation();
     case 'errors': return importErrors();
     default: return undefined;
   }
@@ -245,6 +248,7 @@ export function SectionPage({ section }: { readonly section: Section }) {
     case 'review': return <ReviewPage key="review" />;
     case 'practice': return <PracticePage key="practice" />;
     case 'listening': return <PracticePage key="listening" listening />;
+    case 'conversation': return <ConversationPage />;
     case 'errors': return <ErrorsPage />;
     case 'tests': return <TestsPage />;
     case 'progress': return <ProgressPage />;

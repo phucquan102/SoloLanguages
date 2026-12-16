@@ -25,6 +25,18 @@ export const studyGuides: Readonly<Partial<Record<string, LessonGuide>>> = {
     },
     recall: { prompt: vi('Dùng 정리하다 để nói “Tôi đang dọn phòng”.'), answer: vi('방을 정리하고 있어요. Giữ thân 정리하 và nối 고 있어요.') },
   },
+  'ko:lesson:t10-home': {
+    purpose: vi('Hỏi mình đang nói một người ở đâu hay đang nói họ làm gì ở đó. Hai câu có thể cùng dùng một địa điểm nhưng cần tiểu từ khác nhau.'),
+    worked: {
+      before: { label: vi('Có mặt ở đâu?'), text: '집에 있어요', meaning: vi('Tôi đang ở nhà.') },
+      after: { label: vi('Làm gì ở đó?'), text: '집에서 청소해요', focus: '에서', meaning: vi('Tôi dọn dẹp ở nhà.') },
+      note: vi('Với 있어요 trong ví dụ này, 집에 nêu vị trí. Với 청소해요, 집에서 nêu nơi hành động dọn dẹp diễn ra.'),
+    },
+    recall: {
+      prompt: vi('Bạn nghỉ ngơi ở công viên. Hoàn thành 공원___ 쉬어요 bằng 에 hoặc 에서.'),
+      answer: vi('공원에서 쉬어요. 쉬어요 là hành động nghỉ ngơi nên dùng 에서. 공원에 있어요 chỉ cho biết bạn đang ở công viên.'),
+    },
+  },
   'ko:lesson:s2u1-before-after': {
     purpose: vi('Dùng khi cần nói rõ việc nào xảy ra trước và việc nào xảy ra sau.'),
     worked: {
@@ -37,9 +49,9 @@ export const studyGuides: Readonly<Partial<Record<string, LessonGuide>>> = {
   'ko:lesson:s3u1-report-updates': {
     purpose: vi('Dùng khi kể lại điều người khác nói về một hành động. Có thể hiểu là “người ta nói rằng…” hoặc “nghe nói…”.'),
     worked: {
-      before: { label: vi('Tin bạn nghe'), text: '동문이 와요', meaning: vi('Một người từng học cùng trường sẽ đến.') },
-      after: { label: vi('Khi kể lại'), text: '동문이 온다고 해요', focus: '온다고 해요', meaning: vi('Nghe nói một người từng học cùng trường sẽ đến.') },
-      note: vi('Thân 오 của 오다 không có phụ âm cuối. Thêm -ㄴ다고 thành 온다고, rồi thêm 해요 để kể lại.'),
+      before: { label: vi('Minsu nói'), text: '내일 가요.', meaning: vi('Mai mình đi.') },
+      after: { label: vi('Bạn kể lại ngay hôm đó'), text: '민수가 내일 간다고 해요.', focus: '간다고 해요', meaning: vi('Minsu nói mai bạn ấy đi.') },
+      note: vi('Bạn nói lại trong cùng ngày nên 내일 vẫn là “mai”. Bỏ 다 trong 가다 để lấy thân 가. Thân 가 không có phụ âm cuối nên nối -ㄴ다고 thành 간다고. 해요 đánh dấu đây là lời được kể lại.'),
     },
     cases: [
       { when: vi('Thân động từ không có phụ âm cuối'), form: '가다 → 간다고 해요' },
@@ -47,8 +59,8 @@ export const studyGuides: Readonly<Partial<Record<string, LessonGuide>>> = {
       { when: vi('Có phụ âm cuối ㄹ: bỏ ㄹ rồi dùng -ㄴ다고'), form: '살다 → 산다고 해요' },
     ],
     recall: {
-      prompt: vi('Kể lại việc “người tham dự đọc hướng dẫn”. Động từ 읽다 cần dùng dạng nào?'),
-      answer: vi('참석자가 안내를 읽는다고 해요. Thân 읽 có phụ âm cuối, nên dùng -는다고.'),
+      prompt: vi('Jieun nói “저는 저녁에 쉬어요.” (Tối mình nghỉ). Kể lại lời Jieun bằng mẫu vừa học.'),
+      answer: vi('지은 씨가 저녁에 쉰다고 해요. Thân 쉬 không có phụ âm cuối nên nối -ㄴ다고. Khi kể lại, bỏ 저는 và nêu tên Jieun để giữ đúng người nói.'),
     },
   },
   'ko:lesson:s3u1-report-details': {

@@ -15,6 +15,10 @@ export async function loadVocabularyBank(course: string) {
   if (course === 'topik') return (await import('./content/bank/index.ts')).vocabularyBank;
 }
 
+export async function loadConversationBank(course: string) {
+  if (course === 'topik') return (await import('./conversations/index.ts')).conversationBank;
+}
+
 export default defineLanguage({
   sdk: '^0.1.0', manifest, levelFrameworks: [topik], courses, skills,
   vocabFields, textTools, speech, placement,

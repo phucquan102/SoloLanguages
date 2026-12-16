@@ -1,18 +1,20 @@
+@import './brand.css';
+
 /*
  * App shell and pages. Tokens, radii and spacing follow mockup/index.html + mockup/interface-polish.css:
  * white surfaces, purple identity, dark text, green = done, orange = needs review.
  */
 :root {
   color-scheme: light;
-  --primary: #6b50d4;
-  --primary-dark: #5940bb;
+  --primary: var(--brand-purple);
+  --primary-dark: var(--brand-purple-hover);
   --purple-bg: #f1edfc;
   --purple-line: #ded3f1;
   --ink: #2e2942;
   --muted: #6b647a;
-  --border: #e6e1ee;
-  --bg: #f7f6fb;
-  --surface: #fff;
+  --border: var(--brand-line);
+  --bg: var(--brand-canvas);
+  --surface: var(--brand-surface);
   --green: #267450;
   --green-bg: #eef8f3;
   --green-line: #cfe9dc;
@@ -22,8 +24,8 @@
   --orange-icon: #d9893f;
   --red: #9e4b5b;
   --red-bg: #fff3f3;
-  --radius: 15px;
-  --focus: #b7b0ff;
+  --radius: var(--brand-radius);
+  --focus: var(--brand-focus);
   --font: Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --font-target: "Noto Sans", "Noto Sans CJK SC", "Noto Sans CJK KR", "Microsoft YaHei", "PingFang SC", "Malgun Gothic", var(--font);
 }
@@ -36,7 +38,9 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 button:disabled { cursor: not-allowed; opacity: .5; }
 a { color: var(--primary); }
-button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+:is(button, a, input, textarea, summary, select, main):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.skip-link { position: fixed; inset: 8px auto auto 8px; z-index: 90; clip-path: inset(50%); }
+.skip-link:focus { clip-path: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .muted { color: var(--muted); }
 .untyped { visibility: hidden; }
@@ -45,6 +49,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 .btn, .primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 18px; border-radius: 9px; border: 1px solid var(--border); background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; line-height: 1.2; }
 .btn-primary, .primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 10px #6b50d41a; }
 .btn-primary:hover, .primary:hover { background: var(--primary-dark); }
+.btn, .primary { min-height: var(--brand-touch); border-radius: var(--brand-control-radius); }
 .btn-ghost:hover { background: #faf8ff; border-color: #cfc5ee; }
 .btn-lg { min-height: 50px; padding: 12px 26px; font-size: 16px; }
 .btn-link, .link { background: none; border: 0; padding: 4px 0; min-height: 0; color: #5e43ad; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; }
@@ -81,10 +86,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 .plain-content { max-width: 1000px; }
 
 /* ---------- headings, cards ---------- */
-.heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 26px; }
+.heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 16px; margin-bottom: clamp(18px, 3vw, 26px); }
+.heading > * { min-width: 0; max-width: 100%; }
 .eyebrow { font-size: 11px; letter-spacing: 1.2px; font-weight: 700; color: #716782; text-transform: uppercase; }
 .eyebrow.small { font-size: 10px; }
-h1 { font-size: 28px; line-height: 1.35; letter-spacing: -.9px; margin: 8px 0; font-weight: 700; color: var(--ink); }
+h1 { font-size: clamp(1.5rem, 1.13rem + 1.2vw, 2.125rem); line-height: 1.25; letter-spacing: -.025em; margin: 6px 0 8px; font-weight: 740; color: var(--ink); overflow-wrap: anywhere; }
 .sub { font-size: 14px; color: var(--muted); margin: 0; line-height: 1.7; }
 .card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -251,7 +257,7 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
   .two-col { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  h1 { font-size: 23px; }
+  input:not([type="checkbox"], [type="radio"], [type="range"]), textarea { font-size: max(1rem, 16px); }
   .lang-pill { padding: 4px; }
   .lang-pill-text { display: none; }
   .top-right { gap: 10px; }
@@ -314,7 +320,7 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 .account-intro .brand { width: fit-content; padding: 0; }
 .account-pitch { color: var(--ink); font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 730; line-height: 1.16; letter-spacing: -.04em; margin: 24px 0; }
 .account-pitch-body { color: var(--muted); line-height: 1.8; }
-.account-card { padding: 28px; }
+.account-card { padding: clamp(20px, 4vw, 32px); box-shadow: 0 8px 28px #30204f0a; }
 .account-card h1 { margin: 0 0 8px; font-size: 1.5rem; }
 .account-card h1 + p { margin: 0; }
 .account-card fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -333,6 +339,7 @@ a.chip:hover { border-color: #cfc5ee; background: #faf8ff; }
 .account-local { border-top: 1px solid var(--border); padding-top: 22px; }
 .account-local p { margin: 12px 0 0; }
 .account-local > .btn-link { margin-top: 12px; }
+.account-card .btn-link { min-height: var(--brand-touch); }
 .writing-dialog { width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow: auto; border: 1px solid var(--border); border-radius: 18px; background: white; color: var(--ink); padding: 24px; box-shadow: 0 24px 80px #211c3a33; font-size: 1rem; }
 .writing-dialog::backdrop { background: #211c3a80; }
 .writing-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }

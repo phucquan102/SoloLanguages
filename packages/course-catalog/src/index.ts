@@ -17,11 +17,27 @@ export interface VocabularyBank {
 
 type VocabularyBankLoader = (course: string) => Promise<VocabularyBank | undefined>;
 
+export interface ConversationSentence {
+  readonly id: string;
+  readonly topic: string;
+  readonly text: string;
+  readonly meaning: string;
+  readonly speak?: string | undefined;
+}
+
+export interface ConversationBank {
+  readonly sentences: readonly ConversationSentence[];
+  readonly topics: Readonly<Record<string, string>>;
+}
+
+type ConversationBankLoader = (course: string) => Promise<ConversationBank | undefined>;
+
 /** A language package: default export is the module, `gradeAnswer` is the optional per-question grader. */
 interface ModuleNamespace {
   readonly default: LanguageModule;
   readonly gradeAnswer?: ModuleGrade;
   readonly loadVocabularyBank?: VocabularyBankLoader;
+  readonly loadConversationBank?: ConversationBankLoader;
 }
 
 /**
@@ -39,6 +55,10 @@ export const graders: Readonly<Record<string, ModuleGrade | undefined>> = Object
 
 export const vocabularyBanks: Readonly<Record<string, VocabularyBankLoader | undefined>> = Object.fromEntries(
   namespaces.map((ns) => [ns.default.manifest.code, ns.loadVocabularyBank]),
+);
+
+export const conversationBanks: Readonly<Record<string, ConversationBankLoader | undefined>> = Object.fromEntries(
+  namespaces.map((ns) => [ns.default.manifest.code, ns.loadConversationBank]),
 );
 
 export function newVocabularyWords(base: readonly Vocab[], bank: VocabularyBank): readonly Vocab[] {

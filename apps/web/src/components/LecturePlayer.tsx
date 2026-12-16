@@ -15,8 +15,15 @@ export function LecturePlayer({ title, segments }: { readonly title: string; rea
   const playing = state.status === 'playing';
 
   useEffect(() => {
-    const item = listRef.current?.children[state.index] as HTMLElement | undefined;
-    if (playing) item?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    const list = listRef.current;
+    const item = list?.children[state.index];
+    if (!playing || !list || !item) return;
+    const frame = list.getBoundingClientRect();
+    const segment = item.getBoundingClientRect();
+    if (segment.top < frame.top || segment.bottom > frame.bottom) {
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      list.scrollTo?.({ top: list.scrollTop + segment.top - frame.top, behavior: reduceMotion ? 'instant' : 'smooth' });
+    }
   }, [state.index, playing]);
 
   const percent = Math.round(state.progress * 100);

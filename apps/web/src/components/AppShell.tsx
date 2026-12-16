@@ -7,17 +7,24 @@ import { Link, paths } from '../router.tsx';
 import type { Route } from '../router.tsx';
 import { useCourse, useProfile } from '../state.tsx';
 import { initialOf } from './helpers.ts';
-import { MobileNavigation, MobileSectionLinks, Sidebar, navigationLocation, readSidebarPreference, saveSidebarPreference } from './AppNavigation.tsx';
+import { MobileNavigation, SectionLinks, Sidebar, navigationLocation, readSidebarPreference, saveSidebarPreference } from './AppNavigation.tsx';
 import { NavIcon } from './NavIcon.tsx';
 import './app-navigation.css';
 
 function Bell() {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return undefined;
     const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent) { if (event.key === 'Escape') setOpen(false); return; }
+      if (event instanceof KeyboardEvent) {
+        if (event.key === 'Escape' && ref.current?.contains(document.activeElement)) {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+        return;
+      }
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
@@ -25,8 +32,8 @@ function Bell() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [open]);
   return (
-    <div className="bell" ref={ref}>
-      <button type="button" className="icon-btn" aria-label={t('shell.bell')} aria-expanded={open} aria-controls="bell-panel" onClick={() => setOpen(!open)}>
+    <div className="bell" ref={ref} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+      <button ref={trigger} type="button" className="icon-btn" aria-label={t('shell.bell')} aria-expanded={open} aria-controls={open ? 'bell-panel' : undefined} onClick={() => setOpen(!open)}>
         <NavIcon name="bell" />
       </button>
       {open ? <div className="bell-panel" id="bell-panel" role="status"><b>{t('shell.bell')}</b><p>{t('shell.bellEmpty')}</p></div> : null}
@@ -44,6 +51,7 @@ export function AppShell({ entry, route, children }: { readonly entry: CatalogEn
 
   return (
     <div className="shell" data-sidebar={collapsed ? 'collapsed' : 'expanded'}>
+      <a href="#content" className="btn btn-primary skip-link">{t('shell.skipToContent')}</a>
       <Sidebar entry={entry} location={location} name={profile.displayName} collapsed={collapsed} due={due}
         setCollapsed={(value) => { setCollapsed(value); saveSidebarPreference(value); }} />
       <div className="main">
@@ -65,8 +73,8 @@ export function AppShell({ entry, route, children }: { readonly entry: CatalogEn
             </span>
           </div>
         </header>
-        <main className="content" id="content">
-          <MobileSectionLinks entry={entry} location={location} />
+        <main className="content" id="content" tabIndex={-1}>
+          <SectionLinks entry={entry} location={location} />
           {children}
         </main>
       </div>

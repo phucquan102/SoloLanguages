@@ -51,6 +51,14 @@ describe('LessonPlayer: Luyện -> Hoàn thành', () => {
     answerChoice('a'); // wrong, first attempt: no explanation (it may reveal the answer)
     expect(feedback().textContent).toContain('Chưa đúng');
     expect(feedback().textContent).not.toContain('Giải thích q1');
+    expect(feedback().textContent).toContain('Câu trả lời của bạn');
+    expect(feedback().querySelector('dd')?.textContent).toBe('a');
+    expect(document.activeElement).toBe(feedback());
+    const comparison = screen.getByText('Xem đáp án và đối chiếu').closest('details')!;
+    comparison.open = true;
+    fireEvent(comparison, new Event('toggle'));
+    expect(feedback().textContent).toContain('Giải thích q1');
+    expect([...feedback().querySelectorAll('dd')].map((answer) => answer.textContent)).toEqual(['a', 'b']);
     expect(screen.getByRole('button', { name: 'Xem lại bài học' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Câu tiếp theo/u })).toBeNull();
     click('Thử lại');

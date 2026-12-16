@@ -1,0 +1,12 @@
+:root {
+  --brand-purple: #603bd2;
+  --brand-purple-hover: #4930a5;
+  --brand-focus: #6944cc;
+  --brand-surface: #fff;
+  --brand-canvas: #f7f7fa;
+  --brand-line: #e2ddeb;
+  --brand-radius: 16px;
+  --brand-control-radius: 10px;
+  --brand-touch: 44px;
+  --brand-popover-shadow: 0 12px 28px #30204f24, 0 2px 6px #30204f0d;
+}

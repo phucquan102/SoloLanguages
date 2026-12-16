@@ -5,6 +5,7 @@ import { UI_LOCALE } from '../config.ts';
 import { t } from '../i18n/t.ts';
 import { NavIcon } from './NavIcon.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
+import { stopCurrentSound } from '../speech/sound-bus.ts';
 import './lesson-visual.css';
 
 export function LessonVisual({ block, lang }: {
@@ -21,7 +22,10 @@ export function LessonVisual({ block, lang }: {
     <p className="lesson-visual-intro">{localize(block.text)}</p>
     <div className="lesson-visual-picker" role="group" aria-label={t('visual.choose')}>
       {block.choices.map((choice, index) => <button key={choice.symbol} type="button" className="btn"
-        lang={lang} aria-pressed={index === selected} onClick={() => setSelected(index)}>{choice.symbol}</button>)}
+        lang={lang} aria-pressed={index === selected} onClick={() => {
+          if (index !== selected) stopCurrentSound();
+          setSelected(index);
+        }}>{choice.symbol}</button>)}
     </div>
     <div className="lesson-visual-demo" data-assembly={assembly}>
       <div key={symbol} className="lesson-visual-art" aria-hidden="true">

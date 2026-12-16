@@ -114,6 +114,19 @@ describe('LecturePlayer', () => {
     expect(screen.getByText('아')).toBeTruthy();
   });
 
+  it('stops a failed media file and keeps the transcript available without a fallback voice', () => {
+    setAudioLibrary(files);
+    delete (window as { speechSynthesis?: unknown }).speechSynthesis;
+    render(<LecturePlayer title="G" segments={segments} />);
+    act(() => { fireEvent.click(screen.getByRole('button', { name: '▶ Phát' })); });
+    const failed = last();
+    act(() => failed.onerror?.());
+    expect(failed.paused).toBe(true);
+    expect(failed.onended).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('chưa phát được');
+    expect(screen.getByText('Chào bạn')).toBeTruthy();
+  });
+
   it('falls back to a browser voice for a segment without a file, at the chosen speed', () => {
     setAudioLibrary({});
     const spoken: { text: string; rate: number; onend?: () => void }[] = [];

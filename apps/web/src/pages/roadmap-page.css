@@ -1,4 +1,4 @@
-.course-roadmap { max-width: 1100px; margin-inline: auto; }
+.course-roadmap, .app-section-nav:has(+ .course-roadmap) { max-width: 1100px; margin-inline: auto; }
 .course-roadmap > .heading { margin-bottom: 20px; }
 .roadmap-resume {
   display: grid;

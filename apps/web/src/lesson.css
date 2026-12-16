@@ -168,3 +168,12 @@
 .option-image { display: block; width: 100%; max-width: 360px; height: auto; aspect-ratio: 3 / 2; object-fit: contain; }
 .options-visual .option-text { flex: 1; }
 @media (max-width: 420px) { .options-visual .option-letter { width: 24px; height: 24px; } }
+.lesson-learn-actions { display: grid; justify-items: start; gap: 12px; }
+.lesson-learn-actions > details { width: 100%; margin: 0; }
+.lesson-retry-details { margin-block: 12px; }
+.lesson-retry-details summary { color: var(--ink); cursor: pointer; font-weight: 650; padding-block: 10px; }
+.lesson-retry-answers { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--brand-control-radius); background: var(--surface); }
+.lesson-retry-answers dt { font-weight: 650; }
+.lesson-retry-answers dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.lesson .feedback[tabindex] { scroll-margin-block: 12px; }
+.lesson .feedback[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }

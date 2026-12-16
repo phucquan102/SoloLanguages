@@ -29,6 +29,8 @@ function findAudio(): Map<string, string> {
 export function speechAssets(): Plugin {
   let files: Map<string, string>;
   let prefix: string;
+  let indexPath: string;
+  let index: Buffer;
   let config: ResolvedConfig;
   return {
     name: 'solo-speech-assets',
@@ -47,18 +49,29 @@ export function speechAssets(): Plugin {
         version = hash.digest('hex').slice(0, 16);
       }
       prefix = `/audio/${version}/`;
-      const encoded = Buffer.from(keys.join(''), 'hex').toString('base64');
-      return { define: { __SOLO_SPEECH_KEYS__: JSON.stringify(encoded), __SOLO_SPEECH_PREFIX__: JSON.stringify(prefix) } };
+      index = Buffer.from(keys.join(''), 'hex');
+      indexPath = command === 'build' ? `/assets/speech-index-${version.slice(0, 8)}.bin` : '/audio/dev/index.bin';
+      return { define: {
+        __SOLO_SPEECH_INDEX__: JSON.stringify(index.length ? indexPath : ''),
+        __SOLO_SPEECH_PREFIX__: JSON.stringify(prefix),
+      } };
     },
     configResolved(resolved) { config = resolved; },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
+        if (req.url === indexPath) {
+          res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' }).end(index);
+          return;
+        }
         const key = /^\/audio\/dev\/([0-9a-f]{16})\.m4a$/u.exec(req.url ?? '')?.[1];
         const file = key ? files.get(key) : undefined;
         if (!file) { next(); return; }
         // Vite's own file server handles audio MIME types and Range requests.
         res.writeHead(307, { Location: `/@fs${file}`, 'Cache-Control': 'no-cache' }).end();
       });
+    },
+    generateBundle() {
+      if (index.length) this.emitFile({ type: 'asset', fileName: indexPath.slice(1), source: index });
     },
     async writeBundle() {
       if (files.size === 0) return;

@@ -8,8 +8,8 @@ import { UI_LOCALE } from './config.ts';
 import {quickPlacement} from '@solo/core';
 import type {QuickPlacement} from '@solo/core';
 import { t } from './i18n/t.ts';
-import { createAppRegistry, graders, vocabularyBanks } from './modules.ts';
-import type { VocabularyBank } from '@solo/course-catalog';
+import { conversationBanks, createAppRegistry, graders, vocabularyBanks } from './modules.ts';
+import type { ConversationBank, VocabularyBank } from '@solo/course-catalog';
 import type { CourseOutline, CoursePart } from '../outline-assets.ts';
 import type { CourseContent, CourseDetail } from './router.tsx';
 
@@ -33,6 +33,7 @@ export interface CatalogEntry {
   readonly outlineQuestionIds?: ReadonlySet<string>;
   readonly detail?: CourseDetail;
   readonly loadVocabularyBank?: (() => Promise<VocabularyBank | undefined>) | undefined;
+  readonly loadConversationBank?: (() => Promise<ConversationBank | undefined>) | undefined;
   /** Some lesson of the course is an AI draft. */
   readonly draft: boolean;
 }
@@ -65,6 +66,7 @@ export function buildEntries(mod: LanguageModule, pack: ContentPack, messages: M
     const placement=quickPlacement(index,mod.placement);
     if(mod.placement?.course===course.code&&mod.placement.checkpoints&&!placement)throw new Error('Invalid placement plan');
     const loadBank = vocabularyBanks[manifest.code];
+    const loadConversation = conversationBanks[manifest.code];
     const framework = mod.levelFrameworks.find((item) => item.code === course.framework && item.certification);
     const examFramework = framework ? messages[`framework.${framework.code}`] : undefined;
     entries.push({
@@ -85,6 +87,7 @@ export function buildEntries(mod: LanguageModule, pack: ContentPack, messages: M
       lessonCount: index.lessons.size,
       ...(outline ? { outlineQuestionIds: outline.questionIds, ...(outline.detail ? { detail: outline.detail } : {}) } : {}),
       ...(loadBank ? { loadVocabularyBank: () => loadBank(course.code) } : {}),
+      ...(loadConversation ? { loadConversationBank: () => loadConversation(course.code) } : {}),
       draft: [...index.lessons.values()].some(isAiDraft),
     });
   }

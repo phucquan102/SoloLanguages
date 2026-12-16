@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import { useAccount } from '../account/AccountGate.tsx';
 import { RequestError } from '../api/client.ts';
 import { Notice } from '../components/Notice.tsx';
+import { LoadingSkeleton } from '../components/LoadingSkeleton.tsx';
 import { PlainShell } from '../components/PlainShell.tsx';
 import { t } from '../i18n/t.ts';
 import { paths } from '../router.tsx';
@@ -185,7 +186,7 @@ function AdminUsers() {
           onClick={() => void updateStatus()}>{t(target.suspendedAt ? 'admin.restore' : 'admin.suspend')}</button>
       </div>
     </section> : null}
-    {state.status === 'loading' ? <p className="muted" role="status">{t('common.loading')}</p>
+    {state.status === 'loading' ? <LoadingSkeleton kind="overview" />
       : state.status === 'denied' ? <Notice tone="warn">{t('admin.denied')}</Notice>
       : state.status === 'error' ? <Notice tone="error">{t('admin.unavailable')}</Notice>
       : state.status === 'ready' && <Overview overview={state.overview} setPage={changePage}

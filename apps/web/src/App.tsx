@@ -15,12 +15,17 @@ import { AppStateProvider, defaultServices, useProfile, useServices } from './st
 import type { Services } from './state.tsx';
 import { AccountGate } from './account/AccountGate.tsx';
 import { preloadLearningScreen } from './pages/learning-screens.tsx';
+import { preloadAudioIndex } from './speech/audio-library.ts';
 
 const AdminPage = lazy(() => import('./admin/AdminPage.tsx'));
 const importCourse = () => import('./pages/CourseShell.tsx');
 const CourseShell = lazy(() => importCourse().then((module) => ({ default: module.CourseShell })));
 
 function preloadCourse(route: Extract<Route, { language: string }>) {
+  if (route.name === 'quest' || route.name === 'test' ||
+    (route.name === 'section' && ['vocabulary', 'practice', 'listening', 'conversation', 'review', 'errors', 'placement'].includes(route.section))) {
+    void preloadAudioIndex();
+  }
   void loadAppCatalog(route.language, courseContentFor(route)).catch(() => {});
   void preloadLearningScreen(route);
   void importCourse().then((course) => course.preloadCourseRoute(route)).catch(() => {});

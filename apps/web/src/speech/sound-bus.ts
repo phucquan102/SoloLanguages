@@ -4,6 +4,13 @@
  */
 let currentStop: (() => void) | undefined;
 
+/** Stop the current sample or lecture without granting playback to another owner. */
+export function stopCurrentSound(): void {
+  const stop = currentStop;
+  currentStop = undefined;
+  stop?.();
+}
+
 /** Stops the current sound owner and becomes the owner. Returns a release function (no-op once replaced). */
 export function claimSound(stop: () => void): () => void {
   const previous = currentStop;

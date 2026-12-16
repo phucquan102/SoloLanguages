@@ -8,23 +8,11 @@ import { t } from '../i18n/t.ts';
 import { Inline } from './Inline.tsx';
 import { NearMissNote } from './NearMissNote.tsx';
 import { SpeakButton } from './SpeakButton.tsx';
+import { AnswerValue } from './AnswerValue.tsx';
 import { correctAnswerText } from './helpers.ts';
 
-function ReviewAnswer({ question, input, lang }: { readonly question: Question; readonly input: AnswerInput; readonly lang: string }) {
-  if (question.kind === 'typed' && typeof input === 'string') {
-    return <span className="review-answer-text" lang={question.answerInput?.lang ?? lang}>{input}</span>;
-  }
-  if (question.kind === 'choice' && typeof input === 'number') {
-    const image = question.optionImages?.[input];
-    const option = question.options[input];
-    if (image) return <img className="option-image" src={image.src} alt={resolveText(image.alt, UI_LOCALE)} loading="lazy" />;
-    if (option !== undefined) return <span lang={typeof option === 'string' ? lang : UI_LOCALE}><Inline text={resolveText(option, UI_LOCALE)} readingReference /></span>;
-  }
-  return null;
-}
-
 function CorrectAnswer({ question, lang }: { readonly question: Question; readonly lang: string }) {
-  return <ReviewAnswer question={question} lang={lang} input={question.kind === 'choice' ? question.correctIndex : correctAnswerText(question)} />;
+  return <AnswerValue question={question} lang={lang} input={question.kind === 'choice' ? question.correctIndex : correctAnswerText(question)} />;
 }
 
 /** Post-submission review, using the original option index and the confirmed result for each question. */
@@ -64,7 +52,7 @@ export function DailyTestReview({ entry, questions, answers, wrongQuestionIds }:
                   ) : null}
                   <dl>
                     <dt>{t('test.yourAnswer')}</dt>
-                    <dd><ReviewAnswer question={question} input={input} lang={entry.bcp47} /></dd>
+                    <dd><AnswerValue question={question} input={input} lang={entry.bcp47} /></dd>
                     <dt>{t(question.kind === 'typed' ? 'test.sampleAnswer' : 'test.correctAnswer')}</dt>
                     <dd><CorrectAnswer question={question} lang={entry.bcp47} /></dd>
                   </dl>
