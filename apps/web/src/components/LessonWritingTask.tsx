@@ -3,6 +3,7 @@ import type { LessonGuide } from '@solo/content-schema';
 import { getLocalStorage, resolveText } from '@solo/core';
 import { UI_LOCALE } from '../config.ts';
 import { t } from '../i18n/t.ts';
+import './lesson-overview.css';
 
 type Writing = NonNullable<LessonGuide['writing']>;
 const text = (value: Parameters<typeof resolveText>[0]) => resolveText(value, UI_LOCALE);
@@ -37,7 +38,7 @@ export function LessonWritingTask({ task, lang, draftKey }: {
 
   return <section className="lesson-writing-task" aria-labelledby={`${id}-heading`}>
     <h3 id={`${id}-heading`}>{t('overview.writingTask')}</h3>
-    <p>{text(task.prompt)}</p>
+    <p className="lesson-writing-prompt">{text(task.prompt)}</p>
     {task.percentages ? <figure className="lesson-writing-chart">
       <figcaption>{text(task.percentages.caption)}</figcaption>
       <ul>{task.percentages.rows.map(({ label, value }, index) => <li key={index}>
@@ -47,7 +48,7 @@ export function LessonWritingTask({ task, lang, draftKey }: {
       </li>)}</ul>
     </figure> : null}
     <label htmlFor={`${id}-draft`}>{t('overview.writingDraft')}</label>
-    <textarea id={`${id}-draft`} lang={lang} value={draft} rows={6} maxLength={maxDraftLength}
+    <textarea id={`${id}-draft`} lang={lang} value={draft} rows={task.minLength >= 600 ? 10 : 6} maxLength={maxDraftLength}
       aria-describedby={`${id}-length`} onChange={(event) => updateDraft(event.currentTarget.value)} />
     <p id={`${id}-length`} className="muted">{t('overview.writingLength', { count, ...target })}</p>
     {saveFailed ? <p role="status">{t('lesson.draftUnavailable')}</p> : null}

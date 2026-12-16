@@ -12,9 +12,9 @@ import {useSpeech} from '../speech/SpeechProvider.tsx';
 import {QuestionView} from './QuestionView.tsx';
 import {freshExamDraft} from '../exam/draft.ts';
 import type {ExamDraftStore} from '../exam/draft.ts';
-interface Props {readonly previousSections?: readonly ExamSectionScore[] | undefined; readonly exam:ExamSettings;readonly questions:readonly Question[];readonly grader:Grader;readonly lang:string;readonly onSubmitted:(score:TestScore,answers:Answers)=>void|Promise<TestScore>;readonly onRetake:(score:TestScore)=>void;readonly online:boolean;readonly footer?:ReactNode;readonly draftStore?:ExamDraftStore;}
+interface Props {readonly previousSections?: readonly ExamSectionScore[] | undefined; readonly exam:ExamSettings;readonly questions:readonly Question[];readonly grader:Grader;readonly lang:string;readonly onSubmitted:(score:TestScore,answers:Answers)=>void|Promise<TestScore>;readonly onRetake:(score:TestScore)=>void;readonly online:boolean;readonly footer?:ReactNode;readonly draftStore?:ExamDraftStore;readonly writingReview?:ReactNode;}
 const text=(value:Parameters<typeof resolveText>[0])=>resolveText(value,UI_LOCALE);
-export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRetake,online,footer,draftStore,previousSections}:Props){
+export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRetake,online,footer,draftStore,previousSections,writingReview}:Props){
  const speech = useSpeech();
  const missingAudio = questions.some(({ stimulus }) => stimulus && !speech.canSpeak(stimulus.text, stimulus.lang));
  const sectionResults = (scores: readonly ExamSectionScore[], label: string) => <ul aria-label={label}>{scores.map((score, index) => <li key={index}>{t('exam.sectionPoints', { name: text(exam.sections[index]?.title), ...score })}</li>)}</ul>;
@@ -31,6 +31,7 @@ export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRet
  const dispatch=(event:Parameters<typeof reduceExamSession>[2])=>{
   const next=reduceExamSession(current.current,exam,event);
   if(next===current.current)return;
+  if (next.deadline !== current.current.deadline) setClock(event.now);
   current.current=next;
   if(draftStore&&next.phase!=='intro')setDraftError(!draftStore.save({session:next,seed,delivery:'idle'}));
   setSession(next);
@@ -82,7 +83,8 @@ export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRet
   <p>{t('exam.boundary')}</p><p className="muted">{t('exam.timerNotice')}</p>
   {previousSections?.length === exam.sections.length ? sectionResults(previousSections, t('exam.previousSections')) : null}
   {missingAudio ? <Notice tone="warn">{t('exam.audioRequired')}</Notice> : null}
-  <button className="btn btn-primary" disabled={missingAudio} onClick={()=>{const now=Date.now();setClock(now);setInvalidDraft(false);dispatch({type:'start',now});}}>{t('exam.start')}</button>{footer}
+  <button className="btn btn-primary" disabled={missingAudio} onClick={()=>{setInvalidDraft(false);dispatch({type:'start',now:Date.now()});}}>{t('exam.start')}</button>{footer}
+  {writingReview}
  </section>;
  const score=online?confirmed:saveError?undefined:localScore;
  if(session.phase==='finished'){
@@ -95,6 +97,7 @@ export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRet
    <p className="muted">{t('exam.resultNotice')}</p>
    <button className="btn btn-primary" onClick={()=>{if(draftStore&&!draftStore.clear(seed)){setDraftError(true);return;}onRetake(score);}}>{t('exam.retake')}</button>{footer}
    {review}
+   {writingReview}
   </section>;
  }
  const section=exam.sections[session.section]!,qid=section.questionIds[session.index]!,question=byId.get(qid)!;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCourseIndex, computeCourseState, emptyProgress, progressReducer, resolveText } from '@solo/core';
+import { buildCourseIndex, computeCourseState, emptyProgress, progressReducer, resolveText, scoreTest } from '@solo/core';
 import pack from '../../src/content/index.ts';
 import unit from '../../src/content/topik3/u1.ts';
 import scheduling from '../../src/content/topik3/u2.ts';
@@ -11,6 +11,8 @@ import opinions from '../../src/content/topik3/u7.ts';
 import surveys from '../../src/content/topik3/u8.ts';
 import community from '../../src/content/topik3/u9.ts';
 import solutions from '../../src/content/topik3/u10.ts';
+import argumentsUnit from '../../src/content/topik3/u11.ts';
+import finalUnit from '../../src/content/topik3/u12.ts';
 import { gradeAnswer } from '../../src/grading.ts';
 import { topik3VocabManifest } from '../../src/content/manifest/topik3.ts';
 
@@ -593,5 +595,108 @@ describe('TOPIK II grade 3 problems and solutions unit', () => {
     });
     expect(progress.tests[previous.testId]?.passed).toBe(true);
     expect(computeCourseState(index, progress).current?.day.id).toBe(next.id);
+  });
+});
+
+describe('TOPIK II grade 3 argument unit', () => {
+  it('has eight lessons and independent listening, reading and contextual writing assessments', () => {
+    expect(argumentsUnit.days.map(({ day }) => day)).toEqual([41, 42, 43, 44]);
+    expect(argumentsUnit.lessons.map(({ skill }) => skill)).toEqual([
+      'listening', 'reading', 'listening', 'reading', 'writing', 'writing', 'reading', 'writing',
+    ]);
+    const seen = new Set([
+      ...pack.assessments.filter(question => !question.id.startsWith('ko:assessment:s3u11-')),
+      ...pack.lessons.flatMap(lesson => lesson.questions),
+    ].flatMap(question => [question.passage, question.stimulus?.text]).filter(Boolean));
+    const byId = new Map(argumentsUnit.assessments.map(question => [question.id, question]));
+    for (const [i, test] of argumentsUnit.tests.entries()) {
+      const items = test.questionIds.map(id => byId.get(id)!);
+      expect(items).toHaveLength(i === 3 ? 20 : 10);
+      expect(items.filter(item => item.kind === 'typed')).toHaveLength(i === 3 ? 6 : 3);
+      expect(items.filter(item => item.stimulus?.kind === 'audio')).toHaveLength([3, 3, 2, 6][i]!);
+      expect(items.filter(item => item.kind === 'choice' && item.passage)).toHaveLength(i === 3 ? 8 : 4);
+      const sources = items.flatMap(item => [item.passage, item.stimulus?.text]).filter(Boolean);
+      expect(sources.some(source => seen.has(source))).toBe(false);
+      sources.forEach(source => seen.add(source));
+    }
+  });
+
+  it('grades scoped claims and builds from a short paragraph to a full question 54 task', () => {
+    const scope = argumentsUnit.assessments.find(item => item.kind === 'typed' && resolveText(item.prompt, 'vi').includes('Chỉ từ việc được quan tâm'))!;
+    expect(gradeAnswer('관심만으로는 실제 이용 정도를 알기 어렵다.', scope).correct).toBe(true);
+    expect(gradeAnswer('관심만으로는 실제 이용 정도를 알 수 있다.', scope).correct).toBe(false);
+
+    const shortTask = pack.lessons.find(lesson => lesson.id === 'ko:lesson:s3u11-write-support-and-limit')!.guide!.writing!;
+    const essay = pack.lessons.find(lesson => lesson.id === 'ko:lesson:s3u11-write-a-full-argument')!.guide!.writing!;
+    expect([shortTask.minLength, shortTask.maxLength]).toEqual([120, 180]);
+    expect([essay.minLength, essay.maxLength]).toEqual([600, 700]);
+    expect(resolveText(essay.prompt, 'vi').match(/\?/gu)).toHaveLength(3);
+    expect(essay.model.split('\n\n')).toHaveLength(4);
+    expect([...essay.model.replace(/\n/gu, '')].length).toBeGreaterThanOrEqual(essay.minLength);
+    expect([...essay.model.replace(/\n/gu, '')].length).toBeLessThanOrEqual(essay.maxLength);
+  });
+
+  it('unlocks day 41 after the previous checkpoint and keeps its score', () => {
+    const index = buildCourseIndex(pack, 'topik');
+    const previous = solutions.days.at(-1)!;
+    const next = argumentsUnit.days[0]!;
+    const at = '2026-12-16';
+    let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: previous.id, at });
+    for (const id of previous.mainQuestIds) {
+      const quest = index.quests.get(id)!;
+      for (const lessonId of quest.lessonIds) progress = progressReducer(progress, { type: 'lesson-completed', quest, lessonId, at });
+    }
+    expect(computeCourseState(index, progress).days.find(item => item.day.id === next.id)?.unlocked).toBe(false);
+    progress = progressReducer(progress, {
+      type: 'test-submitted', testId: previous.testId, correct: 17, total: 20, passed: true, wrongQuestionIds: [], at,
+    });
+    expect(progress.tests[previous.testId]?.lastCorrect).toBe(17);
+    expect(computeCourseState(index, progress).current?.day.id).toBe(next.id);
+  });
+});
+
+describe('TOPIK II grade 3 final unit', () => {
+  it('schedules a timed final with separate, independently scored listening and reading sections', () => {
+    expect(finalUnit.days.map(day => day.day)).toEqual([45, 46, 47, 48]);
+    expect(finalUnit.lessons).toHaveLength(8);
+    expect(finalUnit.tests.map(test => test.questionIds.length)).toEqual([10, 10, 10, 60]);
+    const exam = finalUnit.tests.at(-1)!.exam!;
+    expect(exam.sections.map(section => [resolveText(section.title, 'vi'), section.durationSeconds, section.questionIds.length]))
+      .toEqual([['Nghe', 2100, 30], ['Đọc', 2400, 30]]);
+    const byId = new Map(finalUnit.assessments.map(question => [question.id, question]));
+    const itemGroups = exam.sections.map(part => part.questionIds.map(id => byId.get(id)!));
+    expect(itemGroups[0]!.every(q => q.kind === 'choice' && q.stimulus?.kind === 'audio' && !q.passage)).toBe(true);
+    expect(itemGroups[1]!.every(q => q.kind === 'choice' && q.passage && !q.stimulus)).toBe(true);
+    const finalIds = new Set(itemGroups.flat().map(item => item.id));
+    const seen = new Set([
+      ...pack.lessons.flatMap(lesson => lesson.questions),
+      ...pack.assessments.filter(item => !finalIds.has(item.id)),
+    ].flatMap(item => [item.passage, item.stimulus?.text]).filter(Boolean));
+    expect(itemGroups.flat().some(item => seen.has(item.passage ?? item.stimulus?.text))).toBe(false);
+    const score = scoreTest(exam.sections.flatMap((section, i) => section.questionIds.map((questionId, index) => ({
+      questionId, correct: index < [25, 17][i]!,
+    }))), undefined, exam);
+    expect(score).toMatchObject({ points: 42, maxPoints: 60, requiredPoints: 42, passed: true });
+    expect(score.sectionScores).toEqual([
+      { correct: 25, total: 30, points: 25, maxPoints: 30 },
+      { correct: 17, total: 30, points: 17, maxPoints: 30 },
+    ]);
+  });
+
+  it('requires both day 48 lessons before opening the final and supplies two open writing tasks', () => {
+    const index = buildCourseIndex(pack, 'topik');
+    const day = finalUnit.days.at(-1)!;
+    const at = '2026-12-16';
+    let progress = progressReducer(emptyProgress(), { type: 'starting-point-set', source: 'manual', dayId: day.id, at });
+    for (const [i, id] of day.mainQuestIds.entries()) {
+      expect(computeCourseState(index, progress).days.find(row => row.day.id === day.id)?.test?.status).toBe('locked');
+      const quest = index.quests.get(id)!;
+      for (const lessonId of quest.lessonIds) {
+        const task = index.lessons.get(lessonId)!.guide!.writing!;
+        expect([task.minLength, task.maxLength]).toEqual(i === 0 ? [200, 300] : [600, 700]);
+        progress = progressReducer(progress, { type: 'lesson-completed', quest, lessonId, at });
+      }
+    }
+    expect(computeCourseState(index, progress).days.find(row => row.day.id === day.id)?.test?.status).toBe('available');
   });
 });

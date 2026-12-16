@@ -23,7 +23,7 @@ type Item = ChoiceSpec | TypedSpec;
 /** Keep the existing 4/3/3 daily and 4/4/12 checkpoint groups. */
 export function prepareGradeThreeAssessments(
   startDay: number,
-  days: readonly [readonly Item[], readonly Item[], readonly Item[], readonly Item[]],
+  days: readonly [readonly Item[], readonly Item[], readonly Item[]] | readonly [readonly Item[], readonly Item[], readonly Item[], readonly Item[]],
 ): AssessmentSpec[] {
   return days.flatMap((items, day) => {
     const isCheckpoint = day === 3;

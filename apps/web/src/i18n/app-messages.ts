@@ -78,6 +78,8 @@ export const appMessages = {
   'exam.accuracy': 'Đúng {correct}/{total} câu',
   'exam.retake': 'Làm lại đề',
   'exam.review': 'Đáp án và giải thích',
+  'exam.writingReview': 'Phần Viết tự rà',
+  'exam.writingReviewNote': 'Viết và đối chiếu bài mẫu theo tiêu chí. Bảng điểm của đề tổng hợp hai kỹ năng Nghe và Đọc.',
   'exam.rightAnswer': 'Đáp án: {answer}',
   'exam.resultNotice': 'Kết quả của đề tự soạn phục vụ ôn tập, không phải điểm thi chính thức hoặc dự đoán trình độ.',
 

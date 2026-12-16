@@ -71,6 +71,15 @@ describe('timed practice exam',()=>{
   click('Tiếp tục làm phần này');expect(screen.getByRole('heading',{name:'Nghe'})).toBeTruthy();
   expect(screen.getByLabelText('right-a')).toBeTruthy();
  });
+ it('starts the next section at its full duration when it is opened between timer ticks', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(1000);
+  play(vi.fn());
+  click('Bắt đầu đề luyện');
+  vi.setSystemTime(1500);
+  boundary('Chuyển sang phần tiếp theo');
+  expect(screen.getByRole('timer').textContent).toBe('0:20');
+ });
 });
 
 it('shows persisted weighted scores in history and the day banner after reopening',async()=>{
@@ -87,4 +96,61 @@ it('shows persisted weighted scores in history and the day banner after reopenin
  expect(await screen.findByText('Tốt nhất: 6/10 điểm · 1 lần làm')).toBeTruthy();first.unmount();
  renderApp(base,{storage,catalog});
  expect(await screen.findByText('Lần gần nhất: 6/10 điểm · mốc ôn 6 điểm.')).toBeTruthy();
+});
+
+it('keeps self-review writing separate from timed points and restores the lesson draft after reopening', async () => {
+  const initial = makePack();
+  const task = {
+    prompt: { vi: 'Viết báo cáo từ biểu đồ.' }, minLength: 5, maxLength: 20,
+    model: '다섯 명이 왔다.', checklist: [{ vi: 'Ghi đúng số người.' }],
+  };
+  const test = initial.tests![0]!;
+  const questionIds = ['a1', 'a2', 'a3'];
+  const settings = {
+    ...exam, sections: [
+      { title: { vi: 'Nghe' }, durationSeconds: 600, questionIds: ['a1', 'a2'] },
+      { title: { vi: 'Đọc' }, durationSeconds: 600, questionIds: ['a3'] },
+    ], weights: { a1: 2, a2: 4, a3: 4 },
+  };
+  const pack = {
+    ...initial, tests: [{ ...test, questionIds, passRatio: 0.6, exam: settings }],
+    lessons: initial.lessons.map(item => item.id === 'l1' ? {
+      ...item, titles: { vi: 'Viết báo cáo' }, guide: { purpose: { vi: 'Mô tả biểu đồ.' }, writing: task },
+    } : item),
+  };
+  const scope = { language: LANG, course: COURSE };
+  const storage = createMemoryStorage();
+  const store = createProgressStore(storage);
+  let progress = emptyProgress();
+  for (const id of ['l1', 'l2']) {
+    progress = progressReducer(progress, {
+      type: 'lesson-completed', lessonId: id, quest: { id: id === 'l1' ? 'm1' : 'm2', lessonIds: [id], xp: 10 }, at: '2026-01-05',
+    });
+  }
+  store.saveProgress(scope, progress);
+  const catalog = makeCatalog(pack);
+  const path = `/learn/${LANG}/${COURSE}/test/t1`;
+  const first = renderApp(path, { storage, catalog });
+  const review = () => within(screen.getByRole('region', { name: 'Phần Viết tự rà' }));
+  await screen.findByRole('button', { name: 'Bắt đầu đề luyện' });
+  fireEvent.click(review().getByText('Viết báo cáo', { selector: 'summary' }));
+  fireEvent.change(review().getByRole('textbox'), { target: { value: '참가자가 다섯 명이다.' } });
+  click('Bắt đầu đề luyện');
+  expect(screen.queryByRole('region', { name: 'Phần Viết tự rà' })).toBeNull();
+  fireEvent.click(screen.getByLabelText('p'));
+  boundary('Chuyển sang phần tiếp theo');
+  fireEvent.click(screen.getByLabelText('p'));
+  boundary('Nộp bài');
+  const scores = within(screen.getByRole('list', { name: 'Điểm từng kỹ năng' }));
+  expect(scores.getByText('Nghe · 2/6 điểm (1/2 câu đúng)')).toBeTruthy();
+  expect(scores.getByText('Đọc · 4/4 điểm (1/1 câu đúng)')).toBeTruthy();
+  fireEvent.click(review().getByText('Viết báo cáo', { selector: 'summary' }));
+  expect((review().getByRole('textbox') as HTMLTextAreaElement).value).toBe('참가자가 다섯 명이다.');
+  fireEvent.click(review().getByText('Xem bài mẫu và tiêu chí tự rà'));
+  expect(review().getByText(task.model)).toBeTruthy();
+  first.unmount();
+  renderApp(path, { storage, catalog });
+  await screen.findByRole('button', { name: 'Bắt đầu đề luyện' });
+  fireEvent.click(review().getByText('Viết báo cáo', { selector: 'summary' }));
+  expect((review().getByRole('textbox') as HTMLTextAreaElement).value).toBe('참가자가 다섯 명이다.');
 });

@@ -250,4 +250,104 @@ export const studyGuides: Readonly<Partial<Record<string, LessonGuide>>> = {
       },
     },
   },
+  'ko:lesson:s3u11-read-test-the-evidence': {
+    purpose: vi('Kiểm tra xem căn cứ đo điều gì trước khi dùng nó để kết luận.'),
+    worked: {
+      before: { label: vi('Dữ liệu có'), text: '이 조사에서는 참여 의향을 물었다', meaning: vi('Khảo sát hỏi về ý định tham gia.') },
+      after: { label: vi('Điều chưa biết'), text: '실제로 참여한 인원은 조사하지 않았다', focus: '실제로 참여한 인원', meaning: vi('Khảo sát chưa đo số người có mặt thực tế.') },
+      note: vi('Có thể kết luận về ý định của người được hỏi. Muốn kết luận về lượt tham dự, cần dữ liệu quan sát sau khi hoạt động diễn ra.'),
+    },
+  },
+  'ko:lesson:s3u11-write-an-outline': {
+    purpose: vi('Đặt mỗi yêu cầu của đề cạnh một ý chính và một chi tiết sẽ dùng để viết.'),
+    worked: {
+      before: { label: vi('Yêu cầu trong đề'), text: '공동 공간의 필요성과 운영상의 문제를 설명한다', meaning: vi('Giải thích sự cần thiết của không gian chung và vấn đề khi vận hành.') },
+      after: { label: vi('Từ khóa dựng đoạn'), text: '모임 장소 부족 → 신청 시간의 겹침 → 예약표 공유', focus: '예약표 공유', meaning: vi('Thiếu nơi họp → trùng giờ đăng ký → chia sẻ lịch đặt.') },
+      note: vi('Ý cuối là cách xử lý được thêm vào để trả lời trọn một đề có ba yêu cầu. Kiểm tra cách này có xử lý đúng việc trùng giờ không.'),
+    },
+    recall: {
+      prompt: vi('Trung tâm muốn mở lớp buổi tối. Hãy ghi một lợi ích, một trở ngại và một cách xử lý trở ngại đó.'),
+      answer: vi('Ví dụ, người đi làm có thể tham gia. Trung tâm có ít người trực tối. Hãy khảo sát giờ cần học rồi bố trí người trực luân phiên ở những buổi có nhu cầu.'),
+    },
+  },
+  'ko:lesson:s3u11-write-support-and-limit': {
+    purpose: vi('Viết một đoạn ngắn, rồi kiểm tra ví dụ có thật sự giải thích được nhận định không.'),
+    writing: {
+      prompt: vi('Viết 120–180 ký tự tiếng Hàn về ích lợi của việc có buổi tư vấn vào cuối tuần. Đưa một ví dụ cụ thể và nêu một điều kiện giúp cách này thực hiện được.'),
+      minLength: 120,
+      maxLength: 180,
+      model: '주말 상담은 평일에 시간을 내기 어려운 사람에게 도움이 된다. 예를 들어 평일에 늦게 퇴근하는 직장인도 토요일에는 상담을 받으러 갈 수 있다. 다만 센터가 상담 시간과 신청 방법을 미리 알려야 이용자가 일정을 조정할 수 있다. 처음에는 토요일에만 운영하며 이용자가 얼마나 되는지 살펴보는 것이 좋다.',
+      checklist: [
+        vi('Nêu lợi ích và nhóm được hưởng lợi.'),
+        vi('Dùng một ví dụ đúng với lợi ích đã nêu, rồi gắn điều kiện với ví dụ.'),
+        vi('Giữ phạm vi cuối tuần và dùng văn phong -다.'),
+      ],
+    },
+  },
+  'ko:lesson:s3u11-write-a-full-argument': {
+    purpose: vi('Lập dàn ý theo ba câu hỏi, viết thành bài, rồi rà lần lượt nội dung, bố cục và ngôn ngữ.'),
+    writing: {
+      prompt: vi('Đề luyện dạng câu 54. 주민 센터에서 주민이 공구나 생활용품을 빌려 쓰는 사업을 운영하려고 한다. 이러한 사업은 주민에게 어떤 도움이 되는가? 운영 과정에서 어떤 문제가 생길 수 있는가? 사업을 지속하려면 어떤 방법이 필요한가? Viết suy nghĩ của bạn bằng tiếng Hàn trong 600–700 ký tự. Nêu lợi ích, khó khăn và cách duy trì. Dùng văn phong -다 và diễn đạt bằng lời của mình.'),
+      minLength: 600,
+      maxLength: 700,
+      model: [
+        '가정에는 필요할 때만 쓰는 물건이 적지 않다. 이런 물건을 집마다 따로 사면 비용이 들고 보관할 공간도 필요하다. 주민 센터에서 물건을 빌려 쓸 수 있게 하면 생활비를 줄이는 데 도움이 된다. 예를 들어 일 년에 몇 번만 쓰는 공구를 한곳에 두면 여러 가정이 번갈아 이용할 수 있다. 이미 있는 물건을 오래 쓰게 되어 버려지는 물건도 줄일 수 있다.',
+        '다만 공동으로 쓰는 물건은 누가 언제 돌려주는지 확인하기가 어렵다. 정해진 날에 반납하지 않으면 다음 이용자의 계획에 차질이 생긴다. 또 빌려주기 전의 상태를 기록하지 않으면 물건이 고장 났을 때 수리 책임을 두고 다툼이 생길 수 있다. 이용자가 늘어날수록 점검과 정리에 드는 시간도 무시하기 어렵다.',
+        '따라서 센터는 대여할 때 반납 날짜와 물건의 상태를 함께 기록하고, 날짜가 다가오면 이용자에게 안내를 보내야 한다. 반납할 때는 직원과 이용자가 상태를 함께 확인하고, 오래 써서 닳은 부분과 이용 수칙을 어겨 생긴 파손을 구분할 기준도 마련할 필요가 있다. 인터넷을 쓰기 어려운 주민에게는 전화로 신청하는 방법을 열어 두는 것이 좋다.',
+        '처음에는 자주 찾는 물건 몇 가지로 시작하고, 반납이 늦어진 횟수와 관리에 걸린 시간을 기록해 운영 방식을 조정할 수 있다. 이처럼 빌리기 쉬운 절차와 함께 관리 기준을 갖추면 공유 사업을 꾸준히 이어 갈 수 있을 것이다.',
+      ].join('\n\n'),
+      checklist: [
+        vi('Nội dung. Trả lời đủ ba yêu cầu. Nêu một ví dụ cụ thể về lợi ích hoặc khó khăn.'),
+        vi('Nội dung. Gắn cách làm với khó khăn đã nêu, chẳng hạn theo dõi hạn trả để giảm trùng lượt.'),
+        vi('Bố cục. Chuyển đoạn khi chuyển ý và nối lập luận bằng dấu hiệu như 다만, 따라서 khi phù hợp.'),
+        vi('Ngôn ngữ. Rà văn phong -다, tiểu từ, khoảng cách và cách dùng từ trong từng câu.'),
+        vi('Độ dài. Viết trong 600–700 ký tự và diễn đạt lại chủ đề bằng lời của bạn.'),
+      ],
+    },
+  },
+  'ko:lesson:s3u12-final-writing-53': {
+    purpose: vi('Đọc tên hai nhóm và hai mốc. Sau khi viết, rà lại đơn vị và hướng thay đổi.'),
+    writing: {
+      prompt: vi('연도별 일정 변경 안내 확인 방법을 조사하였다. 주어진 자료를 바탕으로 두 해의 결과를 비교하고 가장 많이 선택된 방법이 어떻게 달라졌는지 쓰시오.\nViết 200–300 ký tự tiếng Hàn. Nêu thay đổi của cả tin nhắn và bảng tin, rồi cho biết phương thức nào đứng đầu ở từng năm.'),
+      minLength: 200,
+      maxLength: 300,
+      model: '한 주민 센터는 2024년과 2026년에 이용자가 일정 변경을 주로 어느 방법으로 확인하는지 조사했다. 2024년에는 문자 메시지를 선택한 비율이 45%, 게시판을 선택한 비율이 55%였다. 2026년에는 문자가 68%로 높아진 반면, 게시판은 32%로 낮아졌다. 두 방법의 비율이 각각 23퍼센트포인트씩 반대 방향으로 변하면서 가장 많이 선택된 방법은 게시판에서 문자 메시지로 바뀌었다. 이 자료만으로는 두 해의 결과가 달라진 이유를 알 수 없다.',
+      checklist: [
+        vi('Nội dung. Nêu đối tượng khảo sát, hai phương thức và cả hai năm.'),
+        vi('Số liệu. Nhắn tin tăng 23 điểm phần trăm, bảng tin giảm 23 điểm phần trăm.'),
+        vi('Kết luận. Bảng tin dẫn đầu năm 2024. Tin nhắn dẫn đầu năm 2026.'),
+        vi('Ngôn ngữ. Viết thành đoạn 200–300 ký tự, dùng đuôi -다 và kiểm tra xem mọi nhận xét đều có căn cứ trong bảng.'),
+      ],
+      percentages: {
+        caption: vi('Phương thức chính để biết lịch thay đổi · Dữ liệu mô phỏng, đơn vị %'),
+        rows: [
+          { label: vi('Tin nhắn · 2024'), value: 45 },
+          { label: vi('Bảng tin · 2024'), value: 55 },
+          { label: vi('Tin nhắn · 2026'), value: 68 },
+          { label: vi('Bảng tin · 2026'), value: 32 },
+        ],
+      },
+    },
+  },
+  'ko:lesson:s3u12-final-writing-54': {
+    purpose: vi('Trả lời đủ ba yêu cầu. Nối mỗi đề xuất với một trở ngại cụ thể.'),
+    writing: {
+      prompt: vi('지역 행사에서 처음 방문한 사람도 참여하기 쉬운 안내를 마련하는 일이 중요하다. 아래 질문에 답하며 자신의 생각을 쓰시오.\n• 알기 쉬운 안내는 방문객과 행사 운영에 어떤 도움이 되는가?\n• 처음 방문한 사람은 안내를 이용할 때 어떤 어려움을 겪는가?\n• 주최 측은 그러한 어려움을 줄이기 위해 무엇을 할 수 있는가?\nViết 600–700 ký tự tiếng Hàn. Dùng văn phong -다 và diễn đạt bằng lời của mình.'),
+      minLength: 600,
+      maxLength: 700,
+      model: [
+        '지역 행사에 처음 가는 사람은 필요한 정보를 어디에서 찾을지 모를 수 있다. 안내가 알기 쉬우면 방문객은 접수 장소와 시작 시간을 스스로 확인할 수 있다. 덕분에 원하는 활동에 제시간에 참여할 가능성이 높아진다. 운영하는 쪽도 같은 질문에 여러 번 답하는 시간을 줄이고 안전 관리나 행사 진행에 더 집중할 수 있다.',
+        '그러나 주최 측에 익숙한 장소 이름은 처음 온 사람에게 낯설다. 예를 들어 정보에 강의실 이름만 있고 입구에서 가는 길이 없다면 방문객은 늦을 수 있다. 또 안내를 인터넷에만 올리면 현장에서 휴대 전화로 정보를 찾기 어려운 사람에게는 도움이 적다. 일정이 바뀌었는데 여러 곳의 안내가 서로 다르면 혼란은 더 커진다.',
+        '이를 줄이려면 행사 전에는 처음 온 사람의 입장에서 안내문을 점검해야 한다. 입구부터 접수 장소까지 가는 길은 지도와 짧은 문장으로 보여 주고, 현장에도 같은 정보를 담은 안내판을 두는 것이 좋다. 글자만 읽기 어려운 사람을 위해 방향을 나타내는 기호를 함께 쓸 수도 있다. 일정이 바뀌면 담당자를 정해 인터넷과 현장 안내를 함께 고쳐야 한다.',
+        '행사가 끝난 뒤에는 어떤 질문이 자주 나왔는지 모아 다음 안내를 고칠 때 활용할 수 있다. 이렇게 방문객이 실제로 겪는 어려움에 맞추어 정보를 제공하면 처음 온 사람도 활동에 참여하기 쉬워지고, 운영하는 사람도 불필요한 혼선을 줄일 수 있다.',
+      ].join('\n\n'),
+      checklist: [
+        vi('Nội dung. Trả lời lợi ích với khách và ban tổ chức, khó khăn của khách mới, cùng giải pháp phù hợp.'),
+        vi('Lập luận. Giải thích cách mỗi giải pháp xử lý khó khăn, chẳng hạn sơ đồ chỉ đường giải quyết việc không biết vị trí.'),
+        vi('Bố cục. Chuyển đoạn khi đổi ý. Kết bài tổng hợp lợi ích của các giải pháp đã nêu.'),
+        vi('Ngôn ngữ. Rà văn phong -다, tiểu từ, khoảng cách và từ nối trước khi đối chiếu mẫu.'),
+        vi('Độ dài. Kiểm tra bài nằm trong 600–700 ký tự.'),
+      ],
+    },
+  },
 };

@@ -56,6 +56,7 @@ const vocabularyTopics = [
   ['Khảo sát và số liệu', 'topik3-8'],
   ['Sự kiện và sinh hoạt cộng đồng', 'topik3-9'],
   ['Vấn đề và cách giải quyết', 'topik3-10'],
+  ['Lập luận theo yêu cầu', 'topik3-11'],
   ['Mô tả và so sánh', 'topik2-6'],
   ['Ngân hàng và bưu điện', 'topik2-10'],
   ['Học tập và công việc', 'topik2-12'],

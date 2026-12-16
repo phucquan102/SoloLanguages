@@ -9,12 +9,14 @@ import {continueDailyTest,createDailyTestDraftStore,dailyTestDraftKey,dailyTestW
 import type {DailyTestDraftStore,DailyTestRun} from '../daily-test/draft.ts';
 import {UI_LOCALE} from '../config.ts';
 import type { Answers } from '../api/client.ts';
+import { LessonWritingTask } from '../components/LessonWritingTask.tsx';
 import { NearMissNote } from '../components/NearMissNote.tsx';
 import { Notice } from '../components/Notice.tsx';
 import {PracticeExamRunner} from '../components/PracticeExamRunner.tsx';
 import { QuestionView } from '../components/QuestionView.tsx';
 import { DailyTestReview } from '../components/ReviewList.tsx';
 import { t } from '../i18n/t.ts';
+import { lessonDraftKey } from '../lesson/draft.ts';
 import { SpeechProvider } from '../speech/SpeechProvider.tsx';
 import { Link, paths } from '../router.tsx';
 import { useCourse, useStreak, useServices } from '../state.tsx';
@@ -36,14 +38,35 @@ function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId
   const {remote}=useServices();
   const test = entry.index.tests.get(testId)!;
   const resolved = useMemo(() => resolveTestQuestions(entry.index, test), [entry.index, test]);
-  const draftStore=useMemo(()=>test.exam?createExamDraftStore(sessionDraftStorage(),examDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,testId}),test.exam,resolved.questions):undefined,[test,remote?.initial.user.id,entry.language,entry.course,testId,resolved.questions]);
-  const dailyKey=dailyTestDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,testId});
+  const scope = { accountId: remote?.initial.user.id ?? null, language: entry.language, course: entry.course };
+  const examKey = examDraftKey({ ...scope, testId });
+  const draftStore=useMemo(()=>test.exam?createExamDraftStore(sessionDraftStorage(),examKey,test.exam,resolved.questions):undefined,[test,examKey,resolved.questions]);
+  const dailyKey=dailyTestDraftKey({ ...scope, testId });
   const dailyDraft=useMemo(()=>createDailyTestDraftStore(getLocalStorage(),dailyKey,test.passRatio,resolved.questions,entry.grader),[dailyKey,test.passRatio,resolved.questions,entry.grader]);
   const [attempt, setAttempt] = useState(0);
   // True once the test has been passed at any time; from then on no attempt pays XP.
   const passedBefore = useRef(own(progress.tests, testId)?.passed ?? false);
   const dayIndex = course.days.findIndex((day) => day.day.id === dayId);
   const nextDayId = course.days[dayIndex + 1]?.day.id;
+  const writingLessons = test.exam ? (course.days[dayIndex]?.day.mainQuestIds ?? []).flatMap(questId =>
+    (entry.index.quests.get(questId)?.lessonIds ?? []).flatMap(lessonId => {
+      const lesson = entry.index.lessons.get(lessonId);
+      const task = lesson?.guide?.writing;
+      return task ? [{ draftKey: lessonDraftKey({ ...scope, questId, lessonId }), title: lesson?.titles, task }] : [];
+    })
+  ) : [];
+  const writingReview = writingLessons.length ? (
+    <section className="exam-writing-review" aria-label={t('exam.writingReview')}>
+      <h3>{t('exam.writingReview')}</h3>
+      <p>{t('exam.writingReviewNote')}</p>
+      {writingLessons.map(({ draftKey, title, task }) => (
+        <details key={draftKey}>
+          <summary>{resolveText(title, UI_LOCALE)}</summary>
+          <LessonWritingTask task={task} lang={entry.bcp47} draftKey={draftKey} />
+        </details>
+      ))}
+    </section>
+  ) : null;
   const today = streak.today;
   const record = streak.record;
 
@@ -67,7 +90,7 @@ function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId
         <h1>{test.exam?.title ? resolveText(test.exam.title, UI_LOCALE) : t(test.exam ? 'exam.title' : 'test.title')}</h1>
         {resolved.missing.length > 0 ? <Notice tone="warn">{t('test.missing', { n: resolved.missing.length })}</Notice> : null}
         {resolved.questions.length === 0 ? <><Notice tone="warn">{t('test.empty')}</Notice>{back}</> : (
-          test.exam?<PracticeExamRunner key={`${testId}-${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} previousSections={own(progress.tests, testId)?.lastExamScore?.sectionScores} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back}/>:<Attempt
+          test.exam?<PracticeExamRunner key={`${examKey}:${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} previousSections={own(progress.tests, testId)?.lastExamScore?.sectionScores} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back} writingReview={writingReview}/>:<Attempt
             key={`${dailyKey}:${dailyDraft.fingerprint}:${attempt}`}
             draftStore={dailyDraft}
             passRatio={test.passRatio}

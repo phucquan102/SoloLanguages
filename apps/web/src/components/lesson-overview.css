@@ -61,6 +61,7 @@
 .lesson-overview-recall > p { margin: 0 0 6px; }
 .lesson-writing-task { display: grid; gap: 8px; min-width: 0; }
 .lesson-writing-task h3, .lesson-writing-task p { margin: 0; }
+.lesson-writing-prompt { white-space: pre-line; }
 .lesson-writing-task textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
 .lesson-writing-task textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .lesson-writing-chart { margin: 4px 0; }

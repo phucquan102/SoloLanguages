@@ -156,6 +156,22 @@ const groups: readonly (readonly [unit: number, slug: string, words: readonly Wo
     ['danmalgi', '단말기', 'thiết bị đầu cuối dùng để nhập, tra cứu hoặc xử lý thông tin', '창구 앞에 단말기를 설치했어요.', 'Họ đã lắp thiết bị đầu cuối trước quầy.'],
     ['useonsunwi', '우선순위', 'thứ tự ưu tiên', '할 일의 우선순위를 먼저 정합니다.', 'Trước tiên hãy xác định thứ tự ưu tiên của các việc cần làm.'],
   ]],
+  [11, 'hear-the-issue', [
+    ['jaengjeom', '쟁점', 'điểm chính đang được tranh luận', '두 사람은 핵심 쟁점을 먼저 정리했어요.', 'Hai người làm rõ điểm chính đang tranh luận trước.', '쟁쩜'],
+    ['jeonje', '전제', 'tiền đề hoặc điều kiện được lấy làm cơ sở', '그 계획은 모두가 참여한다는 전제 아래 세웠어요.', 'Kế hoạch đó được lập với tiền đề mọi người đều tham gia.'],
+  ]],
+  [11, 'read-test-the-evidence', [
+    ['tadangseong', '타당성', 'tính hợp lý, có căn cứ', '이 제안의 타당성을 검토하고 있어요.', 'Chúng tôi đang xem tính hợp lý của đề xuất này.', '타당썽'],
+    ['ipjeung', '입증', 'việc chứng minh bằng căn cứ hoặc bằng chứng', '그 주장에는 객관적인 입증이 필요합니다.', 'Lập luận đó cần được chứng minh khách quan.', '입쯩'],
+  ]],
+  [11, 'hear-a-rebuttal', [
+    ['seoldeungnyeok', '설득력', 'sức thuyết phục', '구체적인 예를 들면 설명에 설득력이 생겨요.', 'Giải thích có sức thuyết phục hơn khi đưa ví dụ cụ thể.', '설뜽녁'],
+    ['banbak', '반박', 'lời hoặc việc phản bác một nhận định', '이 의견에 대한 반박도 들어 보겠습니다.', 'Chúng ta sẽ nghe cả lời phản bác ý kiến này.'],
+  ]],
+  [11, 'read-a-conditional-proposal', [
+    ['silhyoseong', '실효성', 'hiệu quả trong thực tế', '새 규칙의 실효성을 이용 기록으로 확인했어요.', 'Chúng tôi kiểm tra hiệu quả của quy định mới bằng nhật ký sử dụng.'],
+    ['yeoe', '예외', 'ngoại lệ, trường hợp được xử lý riêng', '이 경우에는 예외를 인정합니다.', 'Trường hợp này được chấp nhận như ngoại lệ.'],
+  ]],
 ];
 
 export const topik3VocabManifest: readonly Topik1VocabRow[] = groups.flatMap(([unit, slug, words]) =>
