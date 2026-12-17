@@ -64,6 +64,23 @@ describe('Korean lesson overviews', () => {
     expect(answer.textContent).toContain('지은 씨가 저녁에 쉰다고 해요');
   });
 
+  it('shows grammar application at the teaching lesson and hides the model in the later review', () => {
+    const teaching = render(<LessonOverview overview={overviewOf('s3u1-report-updates')} lang="ko" />);
+    fireEvent.click(screen.getByText('Mẫu ngữ pháp và câu vận dụng'));
+    expect(screen.getByText(/Thân không có 받침 hoặc/u)).toBeTruthy();
+    expect(screen.getByText(/매일 운동해요/u)).toBeTruthy();
+    teaching.unmount();
+    render(<LessonOverview overview={overviewOf('s3u9-write-report-reaction')} lang="ko" />);
+    fireEvent.click(screen.getByText('Ôn mẫu đã học'));
+    const reviewPrompt = screen.getByText(/Kể lại lời của Minsu/u);
+    const card = within(reviewPrompt.closest('li')!);
+    const model = card.getByText('Đối chiếu đáp án mẫu');
+    expect(model.closest('details')?.open).toBe(false);
+    fireEvent.click(model);
+    expect(model.closest('details')?.open).toBe(true);
+    expect(card.getByText(/민수 씨가 저녁에 밥을 먹는다고 했어요/u)).toBeTruthy();
+  });
+
   it('lets the reader decide when to reveal the translation', () => {
     render(<LessonOverview overview={overviewOf('s3u4-read-before-after')} lang="ko" />);
     const translation = overviewOf('s3u4-read-before-after').examples[0]!.translations!.vi!;
@@ -72,6 +89,23 @@ describe('Korean lesson overviews', () => {
     expect(screen.getByText(translation)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mẫu 2' }));
     expect(screen.queryByText(translation)).toBeNull();
+  });
+
+  it('practices the scope of a reported percentage and reviews it on a later lesson', () => {
+    const teaching = render(<LessonOverview overview={overviewOf('s3u12-read-data-and-scope')} lang="ko" />);
+    fireEvent.click(screen.getByText('Mẫu ngữ pháp và câu vận dụng'));
+    const prompt = screen.getByText(/Bảng chỉ có khách ngày thường/u);
+    const teachingCard = within(prompt.closest('li')!);
+    expect(teachingCard.getByText(/시험 운영 대상에 한해/u)).toBeTruthy();
+    fireEvent.click(teachingCard.getByText('Đối chiếu đáp án mẫu'));
+    expect(teachingCard.getByText(/평일 방문객에 한해 참여율이/u).closest('details')?.open).toBe(true);
+    teaching.unmount();
+
+    render(<LessonOverview overview={overviewOf('s3u12-final-writing-53')} lang="ko" />);
+    fireEvent.click(screen.getByText('Ôn mẫu đã học'));
+    const review = screen.getByText(/첫해 참여자에 한해/u);
+    const reviewCard = within(review.closest('li')!);
+    expect(reviewCard.getByText(/Người tham gia năm đầu/u).closest('details')?.open).toBe(false);
   });
 
   it('keeps the dialogue transcript collapsed for the listening example', () => {

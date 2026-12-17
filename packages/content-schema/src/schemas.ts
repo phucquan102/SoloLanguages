@@ -172,6 +172,13 @@ export const unitSchema = z.strictObject({
 });
 
 const workedLine = { label: localizedTextSchema, text: nonEmpty, meaning: localizedTextSchema };
+const grammarPracticeSchema = z.strictObject({
+  form: nonEmpty,
+  prompt: localizedTextSchema,
+  answer: localizedTextSchema,
+  rule: localizedTextSchema.optional(),
+  example: z.strictObject({ text: nonEmpty, meaning: localizedTextSchema }).optional(),
+});
 const lessonGuideSchema = z.strictObject({
   purpose: localizedTextSchema,
   worked: z.strictObject({
@@ -182,6 +189,10 @@ const lessonGuideSchema = z.strictObject({
   }).optional(),
   cases: z.array(z.strictObject({ when: localizedTextSchema, form: nonEmpty })).min(2).max(4).optional(),
   recall: z.strictObject({ prompt: localizedTextSchema, answer: localizedTextSchema }).optional(),
+  grammar: z.strictObject({
+    apply: z.array(grammarPracticeSchema),
+    review: z.array(grammarPracticeSchema),
+  }).optional(),
   writing: z.strictObject({
     prompt: localizedTextSchema,
     minLength: z.number().int().positive(),

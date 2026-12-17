@@ -175,6 +175,7 @@ export function LessonOverview({ overview, lang, readingAid, writingDraftKey }: 
   const [hideMeanings, setHideMeanings] = useState(false);
   const [showAnswer, setShowAnswer] = useState(false);
   const { skill, hint, guide, formula, ruleNote, table, mistake, words } = overview;
+  const grammar = guide?.grammar;
   const worked = guide?.worked;
   const demo = worked && overview.examples.find(({ text: sample }) => sample === worked.after.text);
   const examples = demo ? overview.examples.filter((example) => example !== demo) : overview.examples;
@@ -246,5 +247,23 @@ export function LessonOverview({ overview, lang, readingAid, writingDraftKey }: 
       <summary>{t('overview.commonMistake')}</summary>
       <BlockView block={mistake} lang={lang} />
     </details> : null}
+    {grammar ? (['apply', 'review'] as const).map(kind => {
+      const exercises = grammar[kind];
+      if (exercises.length === 0) return null;
+      return <details key={kind} className="lesson-overview-detail lesson-grammar-practice">
+        <summary>{t(kind === 'apply' ? 'overview.grammarApply' : 'overview.grammarReview')}</summary>
+        <ol>{exercises.map(exercise => <li key={exercise.form}>
+          {kind === 'apply' ? <strong lang={lang}>{exercise.form}</strong> : null}
+          {exercise.rule ? <p><Inline text={text(exercise.rule)} /></p> : null}
+          {exercise.example ? <p><strong lang={lang}>{exercise.example.text}</strong><br />{text(exercise.example.meaning)}</p> : null}
+          <p><Inline text={text(exercise.prompt)} /></p>
+          <details className="lesson-overview-detail">
+            <summary>{t('overview.grammarModelAnswer')}</summary>
+            {kind === 'review' ? <p><strong lang={lang}>{exercise.form}</strong></p> : null}
+            <p><Inline text={text(exercise.answer)} /></p>
+          </details>
+        </li>)}</ol>
+      </details>;
+    }) : null}
   </section>;
 }

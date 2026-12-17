@@ -184,6 +184,14 @@ export interface Unit extends ContentRecord {
   readonly canDo: readonly LocalizedText[];
 }
 
+export interface GrammarPractice {
+  readonly form: string;
+  readonly prompt: LocalizedText;
+  readonly answer: LocalizedText;
+  readonly rule?: LocalizedText;
+  readonly example?: { readonly text: string; readonly meaning: LocalizedText };
+}
+
 export interface LessonGuide {
   readonly purpose: LocalizedText;
   readonly worked?: {
@@ -193,6 +201,10 @@ export interface LessonGuide {
   };
   readonly cases?: readonly { readonly when: LocalizedText; readonly form: string }[];
   readonly recall?: { readonly prompt: LocalizedText; readonly answer: LocalizedText };
+  readonly grammar?: {
+    readonly apply: readonly GrammarPractice[];
+    readonly review: readonly GrammarPractice[];
+  };
   readonly writing?: {
     readonly prompt: LocalizedText;
     readonly minLength: number;

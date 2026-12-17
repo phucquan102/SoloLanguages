@@ -10,12 +10,12 @@ import * as topik4 from './topik4/index.ts';
 import * as topik5 from './topik5/index.ts';
 import * as topik6 from './topik6/index.ts';
 import { studyGuides } from './study-guides.ts';
+import { withGradeThreeGrammar } from './topik3/grammar-practice.ts';
 
 const parts = [hangul, topik1, topik2, topik3, topik4, topik5, topik6];
 
 const lessons = parts.flatMap((part) => part.lessons).map((lesson): typeof lesson => {
-  const guide = studyGuides[lesson.id];
-  return guide && !lesson.guide ? { ...lesson, guide } : lesson;
+  return withGradeThreeGrammar(lesson, lesson.guide ?? studyGuides[lesson.id]);
 });
 
 const pack: ContentPack = {

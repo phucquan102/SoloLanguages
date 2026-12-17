@@ -59,6 +59,10 @@
 .lesson-overview-rule > p { margin: 6px 0 0; font-size: .875rem; }
 .lesson-overview-recall { padding: 10px 12px; border: 1px solid var(--green-line); border-radius: 9px; background: var(--green-bg); }
 .lesson-overview-recall > p { margin: 0 0 6px; }
+.lesson-grammar-practice > ol { display: grid; gap: 10px; padding: 0; list-style: none; }
+.lesson-grammar-practice li { padding: 12px; min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.lesson-grammar-practice li > p { margin: 6px 0; }
+.lesson-grammar-practice strong[lang] { font-family: var(--font-target); color: var(--primary-dark); }
 .lesson-writing-task { display: grid; gap: 8px; min-width: 0; }
 .lesson-writing-task h3, .lesson-writing-task p { margin: 0; }
 .lesson-writing-prompt { white-space: pre-line; }
