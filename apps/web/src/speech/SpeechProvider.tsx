@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { selectVoice } from '@solo/core';
+import { playbackVoice } from './playback-voice.ts';
 import type { SpeechConfig } from '@solo/language-sdk';
 import { audioIndexLoading, audioUrl, hasAnyAudio, preloadAudioIndex, subscribeAudioIndex } from './audio-library.ts';
 import { claimSound, stopCurrentSound } from './sound-bus.ts';
@@ -78,7 +78,7 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
     if (!synth) { setAvailability('no-api'); return undefined; }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = (final: boolean) => {
-      const found = selectVoice(synth.getVoices(), speech);
+      const found = playbackVoice(synth.getVoices(), speech);
       setVoice(found);
       if (found) setAvailability('ready');
       else if (final || synth.getVoices().length > 0) setAvailability('no-voice');
@@ -97,7 +97,7 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
   const pick = useCallback((lang?: string): SpeechSynthesisVoice | undefined => {
     if (!lang) return voiceRef.current;
     const synth = synthesis();
-    return synth ? selectVoice(synth.getVoices(), { ...speech, tags: [lang] } as SpeechConfig) : undefined;
+    return synth ? playbackVoice(synth.getVoices(), { ...speech, tags: [lang] } as SpeechConfig) : undefined;
   }, [speech]);
 
   const indexLoading = useSyncExternalStore(subscribeAudioIndex, audioIndexLoading, audioIndexLoading);
@@ -139,7 +139,8 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
     const items = speechItems(text);
     const tag = lang ?? primaryTag;
     if (items.length === 0) return;
-    if (!chosen && !items.some((item) => audioUrl(tag, item))) return;
+    const pendingIndex = audioUrl(tag, items[0]!) ? undefined : preloadAudioIndex();
+    if (!pendingIndex && !chosen && !items.some((item) => audioUrl(tag, item))) return;
     releaseRef.current?.();
     releaseRef.current = claimSound(stopSound);
     stopSound();
@@ -186,7 +187,9 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
         if (!current() || !waitingForFile) return;
         waitingForFile = false;
         audio.onplaying = null; audio.onended = null; audio.onerror = null; audio.pause();
-        viaVoice(index);
+        // A recorded Korean exercise should sound the same when the learner retries.
+        if (/^ko(?:[-_]|$)/i.test(tag)) fail();
+        else viaVoice(index);
       };
       audio.onerror = fallback;
       try {
@@ -196,7 +199,8 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
         fallback();
       }
     };
-    say(0);
+    if (pendingIndex) void pendingIndex.then(() => { if (current()) say(0); });
+    else say(0);
   }, [pick, primaryTag, stopSound]);
 
   const api = useMemo<SpeechApi>(

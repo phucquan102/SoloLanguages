@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audioKey, createGrader } from '@solo/core';
 import { LessonPlayer } from '../src/components/LessonPlayer.tsx';
+import { QuestionView } from '../src/components/QuestionView.tsx';
 import { LecturePlayer } from '../src/components/LecturePlayer.tsx';
 import { SpeechProvider } from '../src/speech/SpeechProvider.tsx';
 import { setAudioLibrary } from '../src/speech/audio-library.ts';
@@ -134,18 +135,35 @@ describe('LecturePlayer', () => {
     (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance = U;
     Object.defineProperty(window, 'speechSynthesis', {
       configurable: true,
-      value: { getVoices: () => [{ name: 'V', lang: 'vi-VN' }, { name: 'K', lang: 'ko-KR' }], cancel: () => {}, speak: (u: never) => { spoken.push(u); }, addEventListener: () => {}, removeEventListener: () => {} },
+      value: { getVoices: () => [{ name: 'Linh', lang: 'vi-VN', default: true }, { name: 'Microsoft HoaiMy Online (Natural)', lang: 'vi-VN' }, { name: 'K', lang: 'ko-KR' }], cancel: () => {}, speak: (u: never) => { spoken.push(u); }, addEventListener: () => {}, removeEventListener: () => {} },
     });
     render(<LecturePlayer title="G" segments={segments} />);
     act(() => { fireEvent.click(screen.getByRole('button', { name: '1.25×' })); });
     act(() => { fireEvent.click(screen.getByRole('button', { name: '▶ Phát' })); });
     expect(spoken.map((s) => s.text)).toEqual(['Chào bạn']);
+    expect(spoken[0]).toMatchObject({voice: {name: 'Microsoft HoaiMy Online (Natural)'}});
     expect(spoken[0]!.rate).toBe(1.25);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
 describe('example buttons with pre-generated files', () => {
+  it('plays the Korean practice passage at both speeds and lets the learner retry a file error', () => {
+    const passage = '안녕하세요. 저는 마이예요. 여자예요. 외국 사람이에요. 베트남 사람이에요. 학생이에요.';
+    const url = '/audio/mai.m4a';
+    setAudioLibrary({ [audioKey('ko-KR', passage) + '.m4a']: url });
+    render(<SpeechProvider speech={{ tags: ['ko-KR'] }}>
+      <QuestionView question={{ ...choice('mai', ['A', 'B'], 0), passage }} lang="ko" locked={false}
+        listening={false} submitLabel="Kiểm tra" seed="mai" onSubmit={() => {}} />
+    </SpeechProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Nghe' }));
+    expect(last().src).toBe(url);
+    act(() => last().onerror?.());
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Nghe chậm' }));
+    expect(last().src).toBe(url);
+    expect(last().playbackRate).toBe(0.75);
+  });
   it('plays the file for an example and slows it to 0.75 on Nghe chậm', () => {
     setAudioLibrary({ [`${audioKey('ko-KR', '아')}.m4a`]: '/u/a.m4a' });
     delete (window as { speechSynthesis?: unknown }).speechSynthesis;

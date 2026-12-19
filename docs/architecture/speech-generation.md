@@ -31,7 +31,7 @@ Script gửi các nhóm từ ngắn và dùng mốc thời gian do dịch vụ t
 
 ## Tạo lại và khôi phục
 
-- Gom lời giảng, ví dụ, bài nghe, câu xếp lớp và từ vựng bằng cùng quy tắc tách `|`/`audioKey` của ứng dụng.
+- Gom lời giảng, ví dụ, bài nghe, đoạn đọc có nút Nghe, câu xếp lớp và từ vựng bằng cùng quy tắc tách `|`/`audioKey` của ứng dụng. Đoạn đọc tiếng Hàn trong câu luyện dùng SunHi Neural như câu nghe.
 - `.speech-profiles.json` ghi chữ ký engine/voice/rate/pitch/volume theo từng file, checkpoint sau mỗi 10 file. Cùng nội dung nhưng đổi giọng vẫn được tạo lại. File Yuna từ generator cũ được giữ, lời Việt cũ phải tạo lại. Không sửa tay sidecar để giả hoàn thành.
 - Mỗi file được tạo và chuyển mã trong thư mục tạm cạnh đích; chỉ đổi tên thay file sau khi có kết quả khác rỗng. Lỗi mạng/encoder giữ audio cũ. Exit khác 0 nếu có file lỗi. Chạy lại chỉ bổ sung phần thiếu/khác profile.
 - Audio và sidecar không vào Git. `deploy:prepare` chỉ đóng gói `.m4a`, so byte để nhận ra thay giọng, kể cả cùng tên. Publish archive đúng SHA256 trước khi push nhánh deploy; xem [deploy Render](../deploy-render-free.md).

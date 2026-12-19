@@ -1,6 +1,6 @@
-import { selectVoice } from '@solo/core';
+import { playbackVoice } from './playback-voice.ts';
 import type { SpeechConfig } from '@solo/language-sdk';
-import { audioUrl } from './audio-library.ts';
+import { audioUrl, preloadAudioIndex } from './audio-library.ts';
 import { claimSound } from './sound-bus.ts';
 
 export interface LectureSegment { readonly text: string; readonly lang: string; readonly pauseAfterMs?: number }
@@ -30,7 +30,7 @@ function synth(): SpeechSynthesis | undefined {
 export function canPlaySegment(segment: LectureSegment): boolean {
   if (audioUrl(segment.lang, segment.text)) return true;
   const s = synth();
-  return s !== undefined && selectVoice(s.getVoices(), { tags: [segment.lang] } as SpeechConfig) !== undefined;
+  return s !== undefined && playbackVoice(s.getVoices(), { tags: [segment.lang] } as SpeechConfig) !== undefined;
 }
 
 /**
@@ -119,7 +119,7 @@ export class LectureEngine {
     this.set({ status: 'paused', index, failedIndex: index });
   }
 
-  private run(index: number): void {
+  private run(index: number, indexRequested = false): void {
     const segment = this.segments[index];
     if (!segment) return;
     const token = ++this.token;
@@ -145,7 +145,7 @@ export class LectureEngine {
 
     const useVoice = (): boolean => {
       const s = synth();
-      const voice = s ? selectVoice(s.getVoices(), { tags: [segment.lang] } as SpeechConfig) : undefined;
+      const voice = s ? playbackVoice(s.getVoices(), { tags: [segment.lang] } as SpeechConfig) : undefined;
       if (!s || !voice) return false;
       const utterance = new SpeechSynthesisUtterance(segment.text);
       utterance.voice = voice;
@@ -163,6 +163,13 @@ export class LectureEngine {
     };
 
     const url = audioUrl(segment.lang, segment.text);
+    if (!url && !indexRequested) {
+      const pending = preloadAudioIndex();
+      if (pending) {
+        void pending.then(() => { if (live()) this.run(index, true); });
+        return;
+      }
+    }
     if (url) {
       const audio = new Audio(url);
       this.audio = audio;

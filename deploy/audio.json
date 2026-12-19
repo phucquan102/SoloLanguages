@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "files": 17585,
+  "files": 18115,
   "layers": [
     {
       "version": 1,
@@ -43,6 +43,13 @@
       "bytes": 32153600,
       "sha256": "fc45fbf02db2eb1afd968afe2138dd831df6eaa046b935f4d041b6b69c6c2483",
       "url": "https://github.com/phucquan102/SoloLanguages/releases/download/audio-fc45fbf02db2/speech.tar"
+    },
+    {
+      "version": 1,
+      "files": 552,
+      "bytes": 58685440,
+      "sha256": "d6794f8bf4d6400a0fe3167c7bdff52ab67536f10e6e1683f52838d3a5c8845e",
+      "url": "https://github.com/phucquan102/SoloLanguages/releases/download/audio-d6794f8bf4d6/speech.tar"
     }
   ]
 }
