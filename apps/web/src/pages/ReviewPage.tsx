@@ -19,7 +19,7 @@ import { ErrorsContent } from './ErrorsPage.tsx';
 
 export function ReviewPage() {
   const { entry } = useCourse();
-  return <SpeechProvider speech={entry.speech}><ReviewContent /></SpeechProvider>;
+  return <SpeechProvider speech={entry.speech} recordedOnly={entry.language === 'ko'}><ReviewContent /></SpeechProvider>;
 }
 
 function ReviewContent() {

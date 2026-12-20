@@ -19,7 +19,7 @@ type Mode = typeof MODES[number];
 
 export function PracticePage({ listening = false }: { readonly listening?: boolean }) {
   const { entry } = useCourse();
-  return <SpeechProvider speech={entry.speech}><PracticeContent listening={listening} /></SpeechProvider>;
+  return <SpeechProvider speech={entry.speech} recordedOnly={entry.language === 'ko'}><PracticeContent listening={listening} /></SpeechProvider>;
 }
 
 function PracticeContent({ listening }: { readonly listening: boolean }) {

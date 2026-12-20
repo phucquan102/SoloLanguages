@@ -64,7 +64,11 @@ function synthesis(): SpeechSynthesis | undefined {
   }
 }
 
-export function SpeechProvider({ speech, children }: { readonly speech: SpeechConfig | undefined; readonly children: ReactNode }) {
+export function SpeechProvider({ speech, recordedOnly = false, children }: {
+  readonly speech: SpeechConfig | undefined;
+  readonly recordedOnly?: boolean;
+  readonly children: ReactNode;
+}) {
   const [voice, setVoice] = useState<SpeechSynthesisVoice | undefined>(undefined);
   const [availability, setAvailability] = useState<SpeechAvailability>(() => (synthesis() ? 'loading' : 'no-api'));
   const [playing, setPlaying] = useState(false);
@@ -74,6 +78,7 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
   voiceRef.current = voice;
 
   useEffect(() => {
+    if (recordedOnly) { setAvailability('no-voice'); return undefined; }
     const synth = synthesis();
     if (!synth) { setAvailability('no-api'); return undefined; }
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -92,13 +97,14 @@ export function SpeechProvider({ speech, children }: { readonly speech: SpeechCo
       synth.removeEventListener?.('voiceschanged', onChange);
       if (timer) clearTimeout(timer);
     };
-  }, [speech]);
+  }, [recordedOnly, speech]);
 
   const pick = useCallback((lang?: string): SpeechSynthesisVoice | undefined => {
+    if (recordedOnly) return undefined;
     if (!lang) return voiceRef.current;
     const synth = synthesis();
     return synth ? playbackVoice(synth.getVoices(), { ...speech, tags: [lang] } as SpeechConfig) : undefined;
-  }, [speech]);
+  }, [recordedOnly, speech]);
 
   const indexLoading = useSyncExternalStore(subscribeAudioIndex, audioIndexLoading, audioIndexLoading);
   useEffect(() => { if (speech) void preloadAudioIndex(); }, [speech]);

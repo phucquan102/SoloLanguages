@@ -9,9 +9,9 @@ const grader = createGrader({ textTools: { compareAnswer: () => ({ correct: fals
 const listening = lesson('ls', [{ kind: 'example', text: 'target words', translations: { vi: 'Dịch' } }],
   [choice('lq', ['a', 'b'], 0, { passage: 'spoken passage' })], 'listening');
 
-function play(speech: { tags: string[] } | undefined) {
+function play(speech: { tags: string[] } | undefined, recordedOnly = false) {
   return render(
-    <SpeechProvider speech={speech}>
+    <SpeechProvider speech={speech} recordedOnly={recordedOnly}>
       <LessonPlayer lesson={listening} lang="xx" grader={grader} title="Nghe" onComplete={() => {}} done={null} />
     </SpeechProvider>,
   );
@@ -52,6 +52,15 @@ describe('speech fallback', () => {
     play({ tags: ['xx-YY'] });
     expect(screen.getAllByText(/chưa có giọng đọc cho ngôn ngữ này \(xx-YY\)/u).length).toBeGreaterThan(0);
     expect((screen.getByRole('button', { name: 'Nghe' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(spoken).toHaveLength(0);
+  });
+
+  it('does not substitute device speech on a recorded-only page', () => {
+    const spoken = installSynth([{ name: 'Device Korean', lang: 'ko-KR' }]);
+    play({ tags: ['ko-KR'] }, true);
+    const button = screen.getByRole('button', { name: 'Nghe' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
     expect(spoken).toHaveLength(0);
   });
 

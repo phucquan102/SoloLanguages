@@ -30,7 +30,7 @@ type Filter = typeof FILTERS[number]['id'];
 
 export function VocabularyPage() {
   const { entry } = useCourse();
-  return <SpeechProvider speech={entry.speech}><VocabularyContent /></SpeechProvider>;
+  return <SpeechProvider speech={entry.speech} recordedOnly={entry.language === 'ko'}><VocabularyContent /></SpeechProvider>;
 }
 
 function VocabularyContent() {

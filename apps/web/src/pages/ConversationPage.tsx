@@ -56,7 +56,7 @@ export default function ConversationPage() {
   </>;
   if (!bank) return <LoadingSkeleton />;
   const accountId = remote?.initial.user.id ?? null;
-  return <SpeechProvider speech={entry.speech}>
+  return <SpeechProvider speech={entry.speech} recordedOnly={entry.language === 'ko'}>
     <ConversationLibrary key={JSON.stringify([accountId, entry.language, entry.course])}
       bank={bank} lang={entry.bcp47} accountId={accountId} />
   </SpeechProvider>;
