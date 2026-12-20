@@ -33,6 +33,7 @@ try { installed = execFileSync('say', ['-v', '?'], { encoding: 'utf8' }); } catc
 /** Same split as the app (SpeechProvider.speechItems): items separated by `|`, trimmed, non-empty. */
 const items = (text) => String(text).split('|').map((item) => item.trim()).filter(Boolean);
 
+const examWriting = new Set(pack.tests?.flatMap(test => test.exam?.selfScoredWriting ?? []));
 const wanted = new Map(); // key -> { lang, text, listening }
 const add = (lang, text, listening = false) => {
   for (const item of items(text)) {
@@ -45,7 +46,7 @@ const add = (lang, text, listening = false) => {
 (function walk(value) {
   if (Array.isArray(value)) return value.forEach(walk);
   if (value === null || typeof value !== 'object') return;
-  if (typeof value.passage === 'string' && !value.stimulus) add(DEFAULT_LANG, value.passage, true);
+  if (typeof value.passage === 'string' && !value.stimulus && !examWriting.has(value.id)) add(DEFAULT_LANG, value.passage, true);
   if (value.kind === 'narration' && Array.isArray(value.segments)) for (const s of value.segments) add(s.lang, s.text);
   else if (value.kind === 'visual' && Array.isArray(value.choices)) for (const choice of value.choices) add(DEFAULT_LANG, choice.sample);
   else if (value.kind === 'example' && typeof value.text === 'string') {

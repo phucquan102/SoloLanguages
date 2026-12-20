@@ -80,3 +80,65 @@ it('wires recovery into the real TestPage on a new app mount',async()=>{
   expect(await screen.findByText(/Đã khôi phục bài đang làm/u)).toBeTruthy();expect((screen.getByLabelText('p')as HTMLInputElement).checked).toBe(true);
  }finally{sessionStorage.removeItem(key);}
 });
+
+it('opens a mock while the curriculum test is locked, keeps the local result, and awards no course progress', async () => {
+ const initial = makePack(), test = initial.tests![0]!, base = `/learn/${LANG}/${COURSE}`;
+ const settings = { ...exam, title: { vi: 'Đề luyện mẫu' }, sections: [
+  { title: { vi: 'Nghe' }, durationSeconds: 60, questionIds: ['a1', 'a2'] },
+  { title: { vi: 'Đọc' }, durationSeconds: 60, questionIds: ['a3'] },
+ ], weights: { a1: 2, a2: 4, a3: 4 } };
+ const catalog = makeCatalog({ ...initial, tests: [{ ...test, questionIds: ['a1', 'a2', 'a3'], exam: settings }] });
+ const storage = createMemoryStorage(), scope = { accountId: null, language: LANG, course: COURSE };
+ const key = examDraftKey({ ...scope, testId: 'mock/t1' });
+ sessionStorage.removeItem(key);
+ try {
+  const view = renderApp(`${base}/tests`, { catalog, storage });
+  fireEvent.click(await screen.findByRole('link', { name: 'Mở đề thi thử: Đề luyện mẫu' }));
+  await screen.findByRole('button', { name: 'Bắt đầu đề luyện' });
+  click('Bắt đầu đề luyện');
+  expect(screen.queryByText('Đáp án và giải thích')).toBeNull();
+  fireEvent.click(screen.getByLabelText('p'));
+  boundary('Chuyển sang phần tiếp theo');
+  boundary('Nộp bài');
+  expect(screen.getByText(/Bỏ trống 2 câu/u)).toBeTruthy();
+  expect(createProgressStore(storage).loadProgress(scope).value.tests).toEqual({});
+  view.unmount();
+  renderApp(`${base}/mock-exam/t1`, { catalog, storage });
+  await screen.findByText('Chưa đạt mốc luyện của đề');
+  fireEvent.click(screen.getByText('Đáp án và giải thích'));
+  fireEvent.click(screen.getByLabelText('Chỉ xem câu sai và bỏ trống'));
+  expect(screen.getAllByText(/Bạn chọn:/u)).toHaveLength(2);
+ } finally { sessionStorage.removeItem(key); }
+});
+
+it('keeps writing solutions hidden until submission, then preserves rubric scores across reload', () => {
+ const written = { ...typed('w', ['모범 답안입니다.']), passage: '자료를 읽으십시오.', explanations: { vi: 'Chấm theo nội dung và lập luận.' } };
+ const items = [questions[0]!, written, questions[2]!];
+ const settings = { ...exam, sections: [
+  { title: { vi: 'Nghe' }, durationSeconds: 3600, questionIds: ['a'] },
+  { title: { vi: 'Viết' }, durationSeconds: 3000, questionIds: ['w'] },
+  { title: { vi: 'Đọc' }, durationSeconds: 4200, questionIds: ['c'] },
+ ], weights: { a: 100, w: 100, c: 100 }, selfScoredWriting: ['w'] };
+ const drafts = createExamDraftStore(createMemoryStorage(), 'writing-mock', settings, items);
+ const submit = vi.fn();
+ const mount = () => render(<SpeechProvider speech={undefined}><PracticeExamRunner exam={settings} questions={items}
+  grader={grader} lang="ko" online={false} practiceOnly draftStore={drafts} onSubmitted={submit} onRetake={() => {}} /></SpeechProvider>);
+ let view = mount();
+ click('Bắt đầu đề luyện');
+ fireEvent.click(screen.getByLabelText('right-a'));
+ boundary('Chuyển sang phần tiếp theo');
+ expect(screen.getByRole('timer').textContent).toBe('50:00');
+ fireEvent.change(screen.getByRole('textbox'), { target: { value: '제가 쓴 글입니다.\n둘째 문장입니다.' } });
+ view.unmount(); view = mount();
+ expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('제가 쓴 글입니다.\n둘째 문장입니다.');
+ expect(screen.queryByText('모범 답안입니다.')).toBeNull();
+ boundary('Chuyển sang phần tiếp theo');
+ boundary('Nộp bài');
+ expect(submit).not.toHaveBeenCalled();
+ expect(screen.getByText('Nghe và Đọc: 100/200 điểm')).toBeTruthy();
+ expect(screen.getByText('모범 답안입니다.')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Tự chấm câu 51 (0–100 điểm)'), { target: { value: '60' } });
+ expect(screen.getByText('Viết tự chấm: 60/100 · Tổng tham khảo: 160/300')).toBeTruthy();
+ view.unmount(); mount();
+ expect(screen.getByText('Viết tự chấm: 60/100 · Tổng tham khảo: 160/300')).toBeTruthy();
+});

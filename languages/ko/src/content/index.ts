@@ -9,6 +9,7 @@ import * as topik3 from './topik3/index.ts';
 import * as topik4 from './topik4/index.ts';
 import * as topik5 from './topik5/index.ts';
 import * as topik6 from './topik6/index.ts';
+import { fullTopik2Exam, fullTopik2Questions } from './topik-exams/full-topik2.ts';
 import { studyGuides } from './study-guides.ts';
 import { withGradeThreeGrammar } from './topik3/grammar-practice.ts';
 
@@ -27,9 +28,9 @@ const pack: ContentPack = {
   quests: parts.flatMap((part) => part.quests),
   units: parts.flatMap((part) => part.units),
   days: parts.flatMap((part) => part.days),
-  tests: parts.flatMap((part) => part.tests),
+  tests: [...parts.flatMap((part) => part.tests), fullTopik2Exam],
   placement: placementQuestions,
-  assessments: parts.flatMap((part) => part.assessments),
+  assessments: [...parts.flatMap((part) => part.assessments), ...fullTopik2Questions],
 };
 
 export default pack;

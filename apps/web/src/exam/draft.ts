@@ -2,7 +2,7 @@ import type {ExamSettings,Question} from '@solo/content-schema';
 import {audioKey,newExamSession,reduceExamSession} from '@solo/core';
 import type {ExamSession,KeyValueStorage} from '@solo/core';
 
-export interface ExamDraft {readonly session:ExamSession;readonly seed:string;readonly delivery:'idle'|'pending';}
+export interface ExamDraft {readonly session:ExamSession;readonly seed:string;readonly delivery:'idle'|'pending';readonly writingPoints?:Readonly<Record<string,number>>;}
 export interface ExamDraftStore {
   load(now:number):{draft:ExamDraft|undefined;status:'missing'|'ok'|'invalid'|'unavailable'};
   save(draft:ExamDraft):boolean;
@@ -31,7 +31,10 @@ export function createExamDraftStore(storage:KeyValueStorage|undefined,key:strin
       if(!q||!available.has(id))return;
       if(q.kind==='choice'?typeof input!=='number'||!Number.isInteger(input)||input<0||input>=q.options.length:typeof input!=='string'||input.length>4000)return;
     }
-    return {seed:value.seed,delivery:value.delivery as ExamDraft['delivery'],session:{phase:s.phase as 'active'|'finished',section:s.section as number,index:s.index as number,deadline:s.deadline as number,inputs:Object.fromEntries(Object.entries(s.inputs)) as ExamSession['inputs']}};
+    const points=value.writingPoints;
+    if(points!==undefined && (s.phase!=='finished'||!record(points)||Object.entries(points).some(([id,score])=>
+      !exam.selfScoredWriting?.includes(id)||!Number.isInteger(score)||Number(score)<0||Number(score)>exam.weights[id]!)))return;
+    return {...(points === undefined ? {} : { writingPoints: points as Record<string, number> }),seed:value.seed,delivery:value.delivery as ExamDraft['delivery'],session:{phase:s.phase as 'active'|'finished',section:s.section as number,index:s.index as number,deadline:s.deadline as number,inputs:Object.fromEntries(Object.entries(s.inputs)) as ExamSession['inputs']}};
   }
   return {
     load(now){

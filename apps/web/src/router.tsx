@@ -70,7 +70,7 @@ export type Route =
   | { readonly name: 'today'; readonly language: string; readonly course: string; readonly dayId?: string }
   | { readonly name: 'section'; readonly language: string; readonly course: string; readonly section: Section }
   | { readonly name: 'quest'; readonly language: string; readonly course: string; readonly questId: string }
-  | { readonly name: 'test'; readonly language: string; readonly course: string; readonly testId: string }
+  | { readonly name: 'test'; readonly language: string; readonly course: string; readonly testId: string; readonly mock?: boolean }
   | { readonly name: 'not-found' };
 
 export interface CourseDetail {
@@ -108,6 +108,7 @@ export function parseRoute(path: string): Route {
   if (!id) return { name: 'not-found' };
   if (kind === 'day') return { name: 'today', language, course, dayId: id };
   if (kind === 'quest') return { name: 'quest', language, course, questId: id };
+  if (kind === 'mock-exam') return { name: 'test', language, course, testId: id, mock: true };
   if (kind === 'test') return { name: 'test', language, course, testId: id };
   return { name: 'not-found' };
 }
@@ -121,5 +122,6 @@ export const paths = {
   section: (language: string, course: string, section: Section): string => `${base(language, course)}/${section}`,
   day: (language: string, course: string, dayId: string): string => `${base(language, course)}/day/${encodeURIComponent(dayId)}`,
   quest: (language: string, course: string, questId: string): string => `${base(language, course)}/quest/${encodeURIComponent(questId)}`,
+  mockExam: (language: string, course: string, testId: string): string => `${base(language, course)}/mock-exam/${encodeURIComponent(testId)}`,
   test: (language: string, course: string, testId: string): string => `${base(language, course)}/test/${encodeURIComponent(testId)}`,
 };

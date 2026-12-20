@@ -177,3 +177,6 @@
 .lesson-retry-answers dd { margin: 4px 0 0; overflow-wrap: anywhere; }
 .lesson .feedback[tabindex] { scroll-margin-block: 12px; }
 .lesson .feedback[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+.exam-writing-review .passage { white-space: pre-wrap; overflow-wrap: anywhere; }
+.exam-writing-review textarea { display: block; width: 100%; margin-top: 8px; resize: vertical; }

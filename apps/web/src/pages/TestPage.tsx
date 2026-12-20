@@ -13,6 +13,7 @@ import { LessonWritingTask } from '../components/LessonWritingTask.tsx';
 import { NearMissNote } from '../components/NearMissNote.tsx';
 import { Notice } from '../components/Notice.tsx';
 import {PracticeExamRunner} from '../components/PracticeExamRunner.tsx';
+import { ReadingSupport } from '../components/ReadingSupport.tsx';
 import { QuestionView } from '../components/QuestionView.tsx';
 import { DailyTestReview } from '../components/ReviewList.tsx';
 import { t } from '../i18n/t.ts';
@@ -22,24 +23,25 @@ import { Link, paths } from '../router.tsx';
 import { useCourse, useStreak, useServices } from '../state.tsx';
 
 /** Daily Test: one pass through the day's questions, 85% (or the test's own ratio) to pass, XP only on the first pass. */
-export function TestPage({ testId }: { readonly testId: string }) {
+export function TestPage({ testId, mock = false }: { readonly testId: string; readonly mock?: boolean }) {
   const { entry, course } = useCourse();
   const access = findTestAccess(course, testId);
   const test = entry.index.tests.get(testId);
   const back = <Link className="btn btn-ghost" to={paths.course(entry.language, entry.course)}>{t('test.backToToday')}</Link>;
-  if (!test || !access) return <><Notice tone="warn">{t('test.notFound')}</Notice>{back}</>;
-  if (!access.open) return <><Notice tone="warn">{t('test.locked')}</Notice>{back}</>;
-  return <TestRunner testId={testId} dayId={access.dayId} />;
+  if (!test || (mock ? !test.exam : !access)) return <><Notice tone="warn">{t('test.notFound')}</Notice>{back}</>;
+  if (!mock && !access?.open) return <><Notice tone="warn">{t('test.locked')}</Notice>{back}</>;
+  const runner = <TestRunner testId={testId} dayId={access?.dayId ?? ''} mock={mock} />;
+  return mock ? <ReadingSupport.Provider value={undefined}>{runner}</ReadingSupport.Provider> : runner;
 }
 
-function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId: string }) {
+function TestRunner({ testId, dayId, mock }: { readonly testId: string; readonly dayId: string; readonly mock: boolean }) {
   const { entry, progress, dispatch, course, server } = useCourse();
   const streak = useStreak();
   const {remote}=useServices();
   const test = entry.index.tests.get(testId)!;
   const resolved = useMemo(() => resolveTestQuestions(entry.index, test), [entry.index, test]);
   const scope = { accountId: remote?.initial.user.id ?? null, language: entry.language, course: entry.course };
-  const examKey = examDraftKey({ ...scope, testId });
+  const examKey = examDraftKey({ ...scope, testId: mock ? `mock/${testId}` : testId });
   const draftStore=useMemo(()=>test.exam?createExamDraftStore(sessionDraftStorage(),examKey,test.exam,resolved.questions):undefined,[test,examKey,resolved.questions]);
   const dailyKey=dailyTestDraftKey({ ...scope, testId });
   const dailyDraft=useMemo(()=>createDailyTestDraftStore(getLocalStorage(),dailyKey,test.passRatio,resolved.questions,entry.grader),[dailyKey,test.passRatio,resolved.questions,entry.grader]);
@@ -71,6 +73,7 @@ function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId
   const record = streak.record;
 
   const submitted = useCallback((score: TestScore, answers: Answers): void | Promise<TestScore> => {
+    if (mock) return;
     if (server) return server.test(testId, answers).then((result) => result.score);
     const examScore = examScoreRecord(score);
     dispatch({
@@ -79,18 +82,19 @@ function TestRunner({ testId, dayId }: { readonly testId: string; readonly dayId
       wrongQuestionIds: score.wrongQuestionIds, at: today,
     });
     record();
-  }, [dispatch, testId, today, record, server]);
+  }, [dispatch, testId, today, record, server, mock]);
 
-  const back = <Link className="btn btn-ghost" to={paths.day(entry.language, entry.course, dayId)}>{t('test.backToToday')}</Link>;
+  const backPath = mock ? paths.section(entry.language, entry.course, 'tests') : paths.day(entry.language, entry.course, dayId);
+  const back = <Link className="btn btn-ghost" to={backPath}>{t(mock ? 'exam.backToTests' : 'test.backToToday')}</Link>;
   return (
-    <SpeechProvider speech={entry.speech}>
+    <SpeechProvider speech={entry.speech} recordedOnly={mock && entry.language === 'ko'}>
       <div className="lesson-wrap">
-      <p className="lesson-top"><Link className="back-link" to={paths.day(entry.language, entry.course, dayId)}><span aria-hidden="true">← </span>{t('test.exit')}</Link></p>
+      <p className="lesson-top"><Link className="back-link" to={backPath}><span aria-hidden="true">← </span>{t('test.exit')}</Link></p>
       <article className="test card-lg">
         <h1>{test.exam?.title ? resolveText(test.exam.title, UI_LOCALE) : t(test.exam ? 'exam.title' : 'test.title')}</h1>
         {resolved.missing.length > 0 ? <Notice tone="warn">{t('test.missing', { n: resolved.missing.length })}</Notice> : null}
         {resolved.questions.length === 0 ? <><Notice tone="warn">{t('test.empty')}</Notice>{back}</> : (
-          test.exam?<PracticeExamRunner key={`${examKey}:${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} previousSections={own(progress.tests, testId)?.lastExamScore?.sectionScores} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back} writingReview={writingReview}/>:<Attempt
+          test.exam?<PracticeExamRunner key={`${examKey}:${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} practiceOnly={mock} previousSections={mock ? undefined : own(progress.tests, testId)?.lastExamScore?.sectionScores} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={!mock && Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back} writingReview={writingReview}/>:<Attempt
             key={`${dailyKey}:${dailyDraft.fingerprint}:${attempt}`}
             draftStore={dailyDraft}
             passRatio={test.passRatio}

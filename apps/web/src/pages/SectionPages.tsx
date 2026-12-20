@@ -47,10 +47,29 @@ export function preloadSection(section: Section): Promise<unknown> | undefined {
 export function TestsPage() {
   const { entry, course } = useCourse();
   const rows = course.days.filter((state) => state.test !== undefined);
+  const exams = [...entry.index.tests.values()].flatMap(test => test.exam ? [{ test, exam: test.exam }] : []);
   return (
     <div>
       <PageHeading title={t('tests.title')} subtitle={t('tests.subtitle')} />
       <p><Link className="btn btn-primary" to={paths.section(entry.language,entry.course,'placement')}>{t('placement.link')}</Link></p>
+      {exams.length ? <section className="card" aria-labelledby="mock-exams-title">
+        <div className="card-head"><h2 id="mock-exams-title">{t('tests.mockTitle')}</h2></div>
+        <p>{t('tests.mockIntro')}</p>
+        <ul className="test-rows">{exams.map(({ test, exam }) => (
+          <li key={test.id} className="test-row">
+            <div>
+              <strong>{resolveText(exam.title, UI_LOCALE) || t('exam.title')}</strong>
+              {entry.language === 'ko' ? <small>{t(exam.selfScoredWriting ? 'tests.topikIIFull' : exam.sections[0]?.questionIds.length === 30 && exam.sections[1]?.questionIds.length === 40
+                ? 'tests.topikIFull' : 'tests.topikIIShort')}</small> : null}
+              <small>{exam.sections.map(section => t('exam.sectionInfo', {
+                name: resolveText(section.title, UI_LOCALE), questions: section.questionIds.length, minutes: section.durationSeconds / 60,
+              })).join(' · ')}</small>
+            </div>
+            <Link className="btn btn-primary" to={paths.mockExam(entry.language, entry.course, test.id)}
+              aria-label={`${t('tests.openMock')}: ${resolveText(exam.title, UI_LOCALE) || t('exam.title')}`}>{t('tests.openMock')}</Link>
+          </li>
+        ))}</ul>
+      </section> : null}
       <section className="card">
         <div className="card-head"><h2>{t('today.test')}</h2><span className="tag">{t('tests.count', { n: rows.length })}</span></div>
         {rows.length === 0 ? <p className="muted">{t('tests.none')}</p> : (
@@ -74,7 +93,6 @@ export function TestsPage() {
           </ul>
         )}
       </section>
-      <Placeholder section="tests" items={[ 'tests.soon2']} compact />
     </div>
   );
 }

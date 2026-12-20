@@ -71,7 +71,7 @@ export function CourseShell({ route }: { readonly route: CourseRoute }) {
             {route.name === 'today' ? <TodayPage dayId={route.dayId} /> : null}
             {route.name === 'section' ? <SectionPage section={route.section} /> : null}
             {route.name === 'quest' ? <LearningQuest key={route.questId} questId={route.questId} /> : null}
-            {route.name === 'test' ? <LearningTest key={route.testId} testId={route.testId} /> : null}
+            {route.name === 'test' ? <LearningTest key={`${route.mock ? 'mock' : 'course'}:${route.testId}`} testId={route.testId} mock={Boolean(route.mock)} /> : null}
           </>}
         </Suspense>
       </AppShell></ReadingSupport.Provider>

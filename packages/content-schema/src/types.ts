@@ -264,6 +264,8 @@ export interface ExamSettings {
   readonly sections: readonly { readonly title: LocalizedText; readonly durationSeconds: number; readonly questionIds: readonly string[] }[];
   readonly weights: Readonly<Record<string, number>>;
   readonly passPoints: number;
+  /** Writing answers use human self-assessment after submission. */
+  readonly selfScoredWriting?: readonly string[];
 }
 
 /** Question ids may point at questions of any lesson, placement or assessments. */

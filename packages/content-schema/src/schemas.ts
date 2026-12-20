@@ -256,11 +256,16 @@ export const testSchema = z.strictObject({
     sections: z.array(z.strictObject({ title: localizedTextSchema, durationSeconds: z.number().int().min(1).max(86400), questionIds: z.array(nonEmpty).min(1) })).min(1).max(20),
     weights: z.record(nonEmpty, z.number().int().min(1).max(100)),
     passPoints: z.number().int().positive(),
+    selfScoredWriting: z.array(nonEmpty).min(1).optional(),
   }).optional(),
 }).superRefine((test, ctx) => {
   if (!test.exam) return;
   const ids = test.exam.sections.flatMap(section => section.questionIds);
   if (new Set(ids).size !== ids.length || JSON.stringify(ids) !== JSON.stringify(test.questionIds)) ctx.addIssue({code:'custom',path:['exam','sections'],message:'Exam sections must partition the test questions in order, exactly once'});
+  const writing = test.exam.selfScoredWriting;
+  if (writing && !test.exam.sections.some(section => JSON.stringify(section.questionIds) === JSON.stringify(writing))) {
+    ctx.addIssue({code:'custom',path:['exam','selfScoredWriting'],message:'Self-scored writing must match a complete exam section'});
+  }
   const weights = test.exam.weights;
   if (Object.keys(weights).length !== ids.length || ids.some(id => !Object.hasOwn(weights,id))) ctx.addIssue({code:'custom',path:['exam','weights'],message:'Exam needs exactly one weight per question'});
   const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
