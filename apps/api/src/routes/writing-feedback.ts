@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { ApiError } from '../errors.ts';
 import { body } from '../http.ts';
+import { writingReviewConflict, writingQuestionNotes } from '../topik-writing-review.ts';
 import type { ApiEnv, Services } from '../types.ts';
 
 const examId = 'ko:test:topik2-pbt-01';
@@ -25,7 +26,8 @@ const instructions = [
   'Dùng trường characters và expectedCharacters để nhận xét độ dài của câu 53–54. Dữ kiện thiếu phải được chỉ rõ, không đánh đồng thiếu ý với sai ngữ pháp.',
   'Câu 53 kiểm tra đủ số liệu, đơn vị, xu hướng và không thêm suy luận ngoài đề. Câu 54 kiểm tra từng ý được hỏi, lập luận, liên kết và văn viết.',
   'Nhận xét tiếng Việt, đoạn sửa tiếng Hàn. Mỗi lỗi có quote sao chép nguyên văn từ answer; nếu thiếu ý thì quote là chuỗi rỗng.',
-  'Chỉ nêu lỗi có căn cứ, tối đa bốn lỗi quan trọng. Mỗi góp ý nêu vấn đề cụ thể và một cách sửa. nextStep nêu một việc luyện tiếp.',
+  'Tách lỗi thật khỏi cách diễn đạt tùy chọn. Không tự thêm điều kiện ngoài đề và không trừ cùng một lỗi vào nhiều tiêu chí; lỗi số liệu thuộc nội dung, không phải lỗi dùng từ nếu câu tự thân đúng.',
+  'Chỉ nêu lỗi có căn cứ, tối đa bốn lỗi quan trọng. Mỗi góp ý nêu vấn đề cụ thể và một cách sửa đúng khi ghép lại; nếu đổi đơn vị kéo theo đổi động từ, viết lại cả câu. nextStep nêu một việc luyện tiếp. Nếu bài đúng thì corrections có thể rỗng; đừng tìm lỗi để lấp danh sách.',
 ].join(' ');
 
 export function writingFeedbackRoutes({ env, courses, now }: Services, fetcher = globalThis.fetch) {
@@ -51,51 +53,59 @@ export function writingFeedbackRoutes({ env, courses, now }: Services, fetcher =
     const day = now().toISOString().slice(0, 10);
     if (day !== quotaDay) { quotaDay = day; total = 0; counts.clear(); }
     const account = c.get('account').id;
-    const used = counts.get(account) ?? 0;
-    if (total >= env.TOPIK_WRITING_DAILY_LIMIT || used >= 8 || inFlight >= 2) {
+    const canRequest = () => total < env.TOPIK_WRITING_DAILY_LIMIT && (counts.get(account) ?? 0) < 8;
+    if (!canRequest() || inFlight >= 2) {
       throw new ApiError(429, 'writing_limit', 'Writing feedback limit reached');
     }
-    counts.set(account, used + 1);
-    total++;
     inFlight++;
     try {
       const prompt = JSON.stringify({
         questionNumber: input.questionNumber, prompt: resolveText(item.prompt, 'vi'), passage: item.passage,
         modelAnswer: item.acceptedAnswers[0], criteria: writingCriteria[input.questionNumber],
-        notes: resolveText(item.explanations, 'vi'), answer: input.answer,
+        notes: resolveText(item.explanations, 'vi'), calibration: writingQuestionNotes[input.questionNumber], answer: input.answer,
         characters: [...input.answer.replace(/[\r\n]/gu, '')].length,
         expectedCharacters: input.questionNumber === 53 ? [200, 300] : input.questionNumber === 54 ? [600, 700] : null,
       });
       const gemini = provider === 'gemini';
-      const response = await fetcher(gemini
-        ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
-        : 'https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(gemini ? { 'x-goog-api-key': apiKey } : { Authorization: 'Bearer ' + apiKey }),
-        },
-        signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(30_000)]),
-        body: JSON.stringify(gemini ? {
-          systemInstruction: { parts: [{ text: instructions }] },
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            maxOutputTokens: 1800,
-            responseMimeType: 'application/json',
-            responseJsonSchema: schema,
+      const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(30_000)]);
+      const generate = async (system: string) => {
+        counts.set(account, (counts.get(account) ?? 0) + 1);
+        total++;
+        const response = await fetcher(gemini
+          ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
+          : 'https://api.openai.com/v1/responses', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(gemini ? { 'x-goog-api-key': apiKey } : { Authorization: 'Bearer ' + apiKey }),
           },
-        } : {
-          model, store: false, max_output_tokens: 1300, instructions, input: prompt,
-          text: { format: { type: 'json_schema', name: 'topik_writing_feedback', strict: true, schema } },
-        }),
-      });
-      if (!response.ok) throw new Error('Writing provider failed');
-      const payload: unknown = await response.json();
-      const output = gemini
-        ? geminiResponseSchema.parse(payload).candidates[0]!.content.parts.filter(part => !part.thought).map(part => part.text ?? '').join('')
-        : responseSchema.parse(payload).output.flatMap(block => block.content ?? []).find(part => part.type === 'output_text')?.text;
-      const feedback = output && validateWritingFeedback(JSON.parse(output), input);
-      if (!feedback) throw new Error('Writing provider returned invalid feedback');
+          signal,
+          body: JSON.stringify(gemini ? {
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              maxOutputTokens: 1800,
+              responseMimeType: 'application/json',
+              responseJsonSchema: schema,
+            },
+          } : {
+            model, store: false, max_output_tokens: 1300, instructions: system, input: prompt,
+            text: { format: { type: 'json_schema', name: 'topik_writing_feedback', strict: true, schema } },
+          }),
+        });
+        if (!response.ok) throw new Error('Writing provider failed');
+        const payload: unknown = await response.json();
+        const output = gemini
+          ? geminiResponseSchema.parse(payload).candidates[0]!.content.parts.filter(part => !part.thought).map(part => part.text ?? '').join('')
+          : responseSchema.parse(payload).output.flatMap(block => block.content ?? []).find(part => part.type === 'output_text')?.text;
+        const feedback = output && validateWritingFeedback(JSON.parse(output), input);
+        if (!feedback) throw new Error('Writing provider returned invalid feedback');
+        return feedback;
+      };
+      let feedback = await generate(instructions);
+      const conflict = writingReviewConflict(feedback, input);
+      if (conflict && canRequest()) feedback = await generate(instructions + ' Kiểm tra lại toàn bộ điểm và nhận xét. ' + conflict);
+      if (writingReviewConflict(feedback, input)) throw new Error('Unsupported writing feedback');
       return c.json(feedback);
     } catch {
       throw new ApiError(503, 'writing_unavailable', 'Writing feedback could not be completed');

@@ -10,10 +10,10 @@ let courses: Awaited<ReturnType<typeof loadStudyCourses>>;
 beforeAll(async () => { courses = await loadStudyCourses(); });
 afterEach(() => vi.unstubAllGlobals());
 
-const answer = '변경하고자 합니다.\n연락하세요.';
+const answer = '변경하고자 합니다.\n연락해.';
 const feedback = {
   criteria: [{ points: 5, reason: 'Đổi giờ đúng chức năng.' }, { points: 3, reason: 'Câu đề nghị cần trang trọng hơn.' }],
-  corrections: [{ quote: '연락하세요.', issue: 'Chưa hợp văn phong thông báo.', suggestion: '담당자에게 연락해 주시기 바랍니다.' }],
+  corrections: [{ quote: '연락해.', issue: 'Chưa hợp văn phong thông báo.', suggestion: '담당자에게 연락해 주시기 바랍니다.' }],
   nextStep: 'Luyện đuôi câu trong thông báo hành chính.',
 };
 const upstream = (value: unknown) => Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(value) }] }] });
@@ -100,4 +100,82 @@ it('does not fall back to the other provider when Gemini was selected explicitly
   const request = await setup(true, 30, { TOPIK_WRITING_PROVIDER: 'gemini' });
   expect((await request({ questionNumber: 51, answer })).status).toBe(503);
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('requests a correction when Gemini calls formal Korean conversational and returns the corrected grade', async () => {
+  const wrong = {
+    ...feedback,
+    criteria: [
+      { points: 10, reason: 'Có luận điểm.' },
+      { points: 8, reason: 'Bố cục rõ.' },
+      { points: 4, reason: 'Dùng -습니다 là đuôi câu giao tiếp.' },
+    ],
+    corrections: [{ quote: '유용합니다.', issue: 'Dùng -습니다 trong văn nói.', suggestion: '유용하다.' }],
+  };
+  const fixed = { ...wrong, corrections: [], criteria: [
+    ...wrong.criteria.slice(0, 2), { points: 20, reason: '-습니다 là cách kết câu trang trọng và nhất quán.' },
+  ] };
+  const gemini = (grade: unknown) => Response.json({
+    candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(grade) }] } }],
+  });
+  const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(async () => gemini(wrong))
+    .mockImplementationOnce(async () => gemini(fixed));
+  vi.stubGlobal('fetch', fetcher);
+  const request = await setup(false, 30, { GEMINI_API_KEY: 'fixture-secret' });
+  const response = await request({ questionNumber: 54, answer: '공공기관에서 쓰면 유용합니다.' });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(fixed);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('keeps valid advice on a conversational ending in a formal notice without submitting a second grading request', async () => {
+  const grade = { ...feedback, corrections: [{
+    quote: '연락해.', issue: 'Trong thông báo này nên dùng công thức đề nghị trang trọng hơn.',
+    suggestion: '담당자에게 연락해 주시기 바랍니다.',
+  }] };
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => upstream(grade));
+  vi.stubGlobal('fetch', fetcher);
+  const request = await setup();
+  const response = await request({ questionNumber: 51, answer: '변경하고자 합니다.\n연락해.' });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(grade);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('does not return a language score penalized for the same wrong chart figure as the content score', async () => {
+  const wrong = {
+    criteria: [
+      { points: 4, reason: 'Nhầm tỷ lệ ở năm cuối.' },
+      { points: 7, reason: 'Bố cục rõ.' },
+      { points: 10, reason: 'Ngữ pháp tốt nhưng sai số liệu tỷ lệ.' },
+    ],
+    corrections: [{ quote: '35%였다.', issue: 'Tỷ lệ sai.', suggestion: '45%였다.' }],
+    nextStep: 'Đối chiếu số liệu.',
+  };
+  const fixed = { ...wrong, criteria: [...wrong.criteria.slice(0, 2), { points: 16, reason: 'Ngữ pháp và từ vựng chính xác.' }] };
+  const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(async () => upstream(wrong))
+    .mockImplementationOnce(async () => upstream(fixed));
+  vi.stubGlobal('fetch', fetcher);
+  const request = await setup();
+  const response = await request({ questionNumber: 53, answer: '대출 비율은 35%였다.' });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(fixed);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('does not penalize a polite and complete request to call in question 51', async () => {
+  const wrong = { ...feedback, corrections: [
+    { quote: '전화하세요.', issue: 'Đuôi câu không đủ lịch sự.', suggestion: '연락해 주시기 바랍니다.' },
+  ] };
+  const fixed = { ...feedback, corrections: [], criteria: [
+    feedback.criteria[0], { points: 5, reason: 'Yêu cầu gọi lại là đầy đủ và lịch sự.' },
+  ] };
+  const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(async () => upstream(wrong))
+    .mockImplementationOnce(async () => upstream(fixed));
+  vi.stubGlobal('fetch', fetcher);
+  const request = await setup();
+  const response = await request({ questionNumber: 51, answer: '변경합니다.\n전화하세요.' });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(fixed);
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
