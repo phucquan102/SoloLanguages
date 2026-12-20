@@ -142,3 +142,40 @@ it('keeps writing solutions hidden until submission, then preserves rubric score
  view.unmount(); mount();
  expect(screen.getByText('Viết tự chấm: 60/100 · Tổng tham khảo: 160/300')).toBeTruthy();
 });
+
+it('asks for a writing grade only on request, shows a correction and restores it with the score', async () => {
+ const written = { ...typed('w', ['답안 예시']), explanations: { vi: 'Tiêu chí câu 51' } };
+ const items = [questions[0]!, written, questions[2]!];
+ const settings = { ...exam, sections: [
+  { title: { vi: 'Nghe' }, durationSeconds: 3600, questionIds: ['a'] },
+  { title: { vi: 'Viết' }, durationSeconds: 3000, questionIds: ['w'] },
+  { title: { vi: 'Đọc' }, durationSeconds: 4200, questionIds: ['c'] },
+ ], weights: { a: 100, w: 10, c: 100 }, selfScoredWriting: ['w'] };
+ const drafts = createExamDraftStore(createMemoryStorage(), 'writing-review', settings, items);
+ const answer = '연락하세요.';
+ const gradeWriting = vi.fn().mockRejectedValueOnce(Object.assign(new Error(), { code: 'writing_disabled' })).mockResolvedValue({
+  criteria: [{ points: 0, reason: 'Thiếu chỗ trống đầu.' }, { points: 3, reason: 'Văn phong cần trang trọng hơn.' }],
+  corrections: [{ quote: answer, issue: 'Lời đề nghị còn trực tiếp.', suggestion: '연락해 주시기 바랍니다.' }],
+  nextStep: 'Luyện lời đề nghị trang trọng.',
+ });
+ const mount = () => render(<SpeechProvider speech={undefined}><PracticeExamRunner exam={settings} questions={items}
+  grader={grader} lang="ko" online={false} practiceOnly draftStore={drafts} gradeWriting={gradeWriting}
+  onSubmitted={() => {}} onRetake={() => {}} /></SpeechProvider>);
+ drafts.save({ seed: 'writing-feedback', delivery: 'idle', session: {
+  phase: 'finished', section: 2, index: 0, deadline: 1, inputs: { a: 0, w: answer, c: 0 },
+ } });
+ const view = mount();
+ expect(gradeWriting).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByText(/Tiêu chí câu|· 10 điểm/u, { selector: 'summary' }));
+ click('Chấm câu này');
+ expect(await screen.findByText(/Server chưa bật dịch vụ chấm/u)).toBeTruthy();
+ click('Chấm câu này');
+ expect(await screen.findByText('Điểm chấm tự động: 3/10')).toBeTruthy();
+ expect(screen.getByText('Gợi ý sửa: 연락해 주시기 바랍니다.')).toBeTruthy();
+ expect(gradeWriting.mock.calls[1]?.[0]).toEqual({ questionNumber: 51, answer });
+ expect(screen.getByText('Viết tham khảo: 3/10 · Tổng tham khảo: 203/210')).toBeTruthy();
+ view.unmount();
+ mount();
+ expect(screen.getByText('Viết tham khảo: 3/10 · Tổng tham khảo: 203/210')).toBeTruthy();
+ expect(gradeWriting).toHaveBeenCalledTimes(2);
+});

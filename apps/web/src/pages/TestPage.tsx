@@ -3,6 +3,8 @@ import {
   DAILY_TEST_XP, examScoreRecord, findTestAccess, getLocalStorage, own, resolveTestQuestions, resolveText, resolveThreshold, scoreTest,
 } from '@solo/core';
 import type { TestScore } from '@solo/core';
+import { validateWritingFeedback } from '@solo/api-contract';
+import type { WritingFeedbackInput } from '@solo/api-contract';
 import type { Question } from '@solo/content-schema';
 import {createExamDraftStore,examDraftKey,sessionDraftStorage} from '../exam/draft.ts';
 import {continueDailyTest,createDailyTestDraftStore,dailyTestDraftKey,dailyTestWithInput,newDailyTestRun,submitDailyTestInput} from '../daily-test/draft.ts';
@@ -84,6 +86,14 @@ function TestRunner({ testId, dayId, mock }: { readonly testId: string; readonly
     record();
   }, [dispatch, testId, today, record, server, mock]);
 
+  const gradeWriting = mock && test.exam?.selfScoredWriting && remote
+    ? async (input: WritingFeedbackInput, signal: AbortSignal) => {
+        const raw = await remote.client.request<unknown>('/v1/topik-writing-feedback', 'POST', input, signal);
+        const result = validateWritingFeedback(raw, input);
+        if (!result) throw new Error('Invalid writing feedback');
+        return result;
+      }
+    : undefined;
   const backPath = mock ? paths.section(entry.language, entry.course, 'tests') : paths.day(entry.language, entry.course, dayId);
   const back = <Link className="btn btn-ghost" to={backPath}>{t(mock ? 'exam.backToTests' : 'test.backToToday')}</Link>;
   return (
@@ -94,7 +104,7 @@ function TestRunner({ testId, dayId, mock }: { readonly testId: string; readonly
         <h1>{test.exam?.title ? resolveText(test.exam.title, UI_LOCALE) : t(test.exam ? 'exam.title' : 'test.title')}</h1>
         {resolved.missing.length > 0 ? <Notice tone="warn">{t('test.missing', { n: resolved.missing.length })}</Notice> : null}
         {resolved.questions.length === 0 ? <><Notice tone="warn">{t('test.empty')}</Notice>{back}</> : (
-          test.exam?<PracticeExamRunner key={`${examKey}:${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} practiceOnly={mock} previousSections={mock ? undefined : own(progress.tests, testId)?.lastExamScore?.sectionScores} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={!mock && Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back} writingReview={writingReview}/>:<Attempt
+          test.exam?<PracticeExamRunner key={`${examKey}:${attempt}`} {...(draftStore?{draftStore}:{})} exam={test.exam} practiceOnly={mock} gradeWriting={gradeWriting} previousSections={mock ? undefined : own(progress.tests, testId)?.lastExamScore?.sectionScores} questions={resolved.questions} grader={entry.grader} lang={entry.language} onSubmitted={submitted} online={!mock && Boolean(server)} onRetake={(score)=>{passedBefore.current=passedBefore.current||score.passed;setAttempt(attempt+1);}} footer={back} writingReview={writingReview}/>:<Attempt
             key={`${dailyKey}:${dailyDraft.fingerprint}:${attempt}`}
             draftStore={dailyDraft}
             passRatio={test.passRatio}

@@ -1,3 +1,5 @@
+import { writingCriteria } from '@solo/api-contract';
+import type { WritingFeedback, WritingFeedbackInput } from '@solo/api-contract';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import type {ExamSettings,Question} from '@solo/content-schema';
@@ -13,9 +15,9 @@ import {useSpeech} from '../speech/SpeechProvider.tsx';
 import {QuestionView} from './QuestionView.tsx';
 import {freshExamDraft} from '../exam/draft.ts';
 import type {ExamDraftStore} from '../exam/draft.ts';
-interface Props {readonly practiceOnly?: boolean; readonly previousSections?: readonly ExamSectionScore[] | undefined; readonly exam:ExamSettings;readonly questions:readonly Question[];readonly grader:Grader;readonly lang:string;readonly onSubmitted:(score:TestScore,answers:Answers)=>void|Promise<TestScore>;readonly onRetake:(score:TestScore)=>void;readonly online:boolean;readonly footer?:ReactNode;readonly draftStore?:ExamDraftStore;readonly writingReview?:ReactNode;}
+interface Props {readonly gradeWriting?: ((input: WritingFeedbackInput, signal: AbortSignal) => Promise<WritingFeedback>) | undefined; readonly practiceOnly?: boolean; readonly previousSections?: readonly ExamSectionScore[] | undefined; readonly exam:ExamSettings;readonly questions:readonly Question[];readonly grader:Grader;readonly lang:string;readonly onSubmitted:(score:TestScore,answers:Answers)=>void|Promise<TestScore>;readonly onRetake:(score:TestScore)=>void;readonly online:boolean;readonly footer?:ReactNode;readonly draftStore?:ExamDraftStore;readonly writingReview?:ReactNode;}
 const text=(value:Parameters<typeof resolveText>[0])=>resolveText(value,UI_LOCALE);
-export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRetake,online,footer,draftStore,previousSections,writingReview,practiceOnly=false}:Props){
+export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRetake,online,footer,draftStore,previousSections,writingReview,practiceOnly=false,gradeWriting}:Props){
  const speech = useSpeech();
  const missingAudio = questions.some(({ stimulus }) => stimulus && !speech.canSpeak(stimulus.text, stimulus.lang));
  const sectionResults = (scores: readonly ExamSectionScore[], label: string) => <ul aria-label={label}>{scores.map((score, index) => <li key={index}>{t('exam.sectionPoints', { name: text(exam.sections[index]?.title), ...score })}</li>)}</ul>;
@@ -25,11 +27,18 @@ export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRet
  const writingIds = exam.selfScoredWriting ?? [];
  const selfScored = writingIds.length > 0;
  const [writingPoints, setWritingPoints] = useState(initial.writingPoints ?? {});
+ const [writingFeedback, setWritingFeedback] = useState(initial.writingFeedback ?? {});
+ const [grading, setGrading] = useState<string>();
+ const [gradeError, setGradeError] = useState<{ id: string; message: 'exam.gradeDisabled' | 'exam.gradeLimit' | 'exam.gradeFailed' }>();
+ const gradeRequest = useRef<AbortController | undefined>(undefined);
+ useEffect(() => () => gradeRequest.current?.abort(), []);
  const writingSection = exam.sections.findIndex(section => selfScored && section.questionIds[0] === writingIds[0]);
  const writingMax = writingIds.reduce((sum, id) => sum + exam.weights[id]!, 0);
  const hasWritten = (id: string) => Boolean(String(session.inputs[id] ?? '').trim());
- const writingRated = writingIds.every(id => !hasWritten(id) || writingPoints[id] !== undefined);
- const writingTotal = writingIds.reduce((sum, id) => sum + (hasWritten(id) ? writingPoints[id] ?? 0 : 0), 0);
+ const writingRated = writingIds.every(id => !hasWritten(id) || writingPoints[id] !== undefined || writingFeedback[id] !== undefined);
+ const writingTotal = writingIds.reduce((sum, id) => sum + (hasWritten(id)
+   ? writingFeedback[id]?.criteria.reduce((points, row) => points + row.points, 0) ?? writingPoints[id] ?? 0 : 0), 0);
+ const hasAutoGrades = writingIds.some(id => writingFeedback[id] !== undefined);
  const current=useRef(session);
  const [seed,setSeed]=useState(initial.seed),[restored,setRestored]=useState(Boolean(loaded?.draft)),[invalidDraft,setInvalidDraft]=useState(loaded?.status==='invalid');
  const [draftError,setDraftError]=useState(loaded?.status==='unavailable');
@@ -82,11 +91,33 @@ export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRet
    points[id] = value;
   }
   setWritingPoints(points);
-  if (draftStore) setDraftError(!draftStore.save({ session, seed, delivery: 'idle', writingPoints: points }));
+  if (draftStore) setDraftError(!draftStore.save({ session, seed, delivery: 'idle', writingPoints: points, writingFeedback }));
+ };
+ const requestWritingGrade = async (id: string, input: WritingFeedbackInput) => {
+  if (!gradeWriting || gradeRequest.current) return;
+  const controller = new AbortController();
+  gradeRequest.current = controller;
+  setGrading(id);
+  setGradeError(undefined);
+  try {
+   const result = await gradeWriting(input, controller.signal);
+   if (controller.signal.aborted) return;
+   const feedback = { ...writingFeedback, [id]: result };
+   setWritingFeedback(feedback);
+   if (draftStore) setDraftError(!draftStore.save({ session, seed, delivery: 'idle', writingPoints, writingFeedback: feedback }));
+  } catch (error) {
+   if (controller.signal.aborted) return;
+   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+   setGradeError({ id, message: code === 'writing_disabled' ? 'exam.gradeDisabled'
+     : code === 'writing_limit' ? 'exam.gradeLimit' : 'exam.gradeFailed' });
+  } finally {
+   gradeRequest.current = undefined;
+   if (!controller.signal.aborted) setGrading(undefined);
+  }
  };
  const discardDraft=()=>{
   if(draftStore&&!draftStore.clear(seed)){setDraftError(true);return;}
-  const fresh=freshExamDraft();current.current=fresh.session;setSession(fresh.session);setSeed(fresh.seed);setRestored(false);setInvalidDraft(false);sent.current=false;setSaveError(false);setBlockedSubmission(false);setDiscard(false);setPendingSection(undefined);setWritingPoints({});
+  const fresh=freshExamDraft();current.current=fresh.session;setSession(fresh.session);setSeed(fresh.seed);setRestored(false);setInvalidDraft(false);sent.current=false;setSaveError(false);setBlockedSubmission(false);setDiscard(false);setPendingSection(undefined);setWritingPoints({});setWritingFeedback({});setGradeError(undefined);
  };
  const draftNotice=<>{draftError?<Notice tone="warn">{t('exam.draftUnavailable')}</Notice>:invalidDraft?<Notice tone="warn">{t('exam.draftInvalid')}</Notice>:restored?<Notice tone="info">{t('exam.restored')}</Notice>:null}</>;
  const review=<details><summary>{t('exam.review')}</summary>
@@ -130,10 +161,13 @@ export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRet
    {selfScored ? <section aria-label={t('exam.writingReview')}>
      <h3>{t('exam.writingReview')}</h3>
      <p>{t('exam.selfScoreNote')}</p>
+     <p>{t(gradeWriting ? 'exam.gradePrivacy' : 'exam.gradeSignIn')}</p>
      {writingIds.map((id, i) => {
       const item = byId.get(id);
       if (item?.kind !== 'typed') return null;
       const answer = String(session.inputs[id] ?? '').trim();
+      const questionNumber = ([51, 52, 53, 54] as const)[i];
+      const feedback = writingFeedback[id];
       return <details key={id} className="exam-review">
         <summary>{text(item.prompt)} · {exam.weights[id]} điểm</summary>
         <p className="passage" lang={lang}>{item.passage}</p>
@@ -142,19 +176,34 @@ export function PracticeExamRunner({exam,questions,grader,lang,onSubmitted,onRet
         <p>{t('exam.writingModel')}</p>
         <p className="passage" lang={lang}>{item.acceptedAnswers[0]}</p>
         <p>{text(item.explanations)}</p>
-        {answer ? <label>{t('exam.selfScoreInput', { n: i + 51, max: exam.weights[id] ?? 0 })}{' '}
-          <input type="number" min={0} max={exam.weights[id]} step={1} value={writingPoints[id] ?? ''}
+        {answer && questionNumber && gradeWriting && !feedback ? <>
+          <button type="button" className="btn btn-primary" disabled={grading !== undefined}
+            onClick={() => void requestWritingGrade(id, { questionNumber, answer })}>{t(grading === id ? 'exam.grading' : 'exam.autoGrade')}</button>
+          {gradeError?.id === id ? <Notice tone="warn">{t(gradeError.message)}</Notice> : null}
+        </> : null}
+        {feedback && questionNumber ? <div className="writing-feedback" aria-live="polite">
+          <p><strong>{t('exam.gradedPoints', { points: feedback.criteria.reduce((sum, row) => sum + row.points, 0), max: exam.weights[id] ?? 0 })}</strong></p>
+          <ul>{feedback.criteria.map(({ points, reason }, index) => {
+            const criterion = writingCriteria[questionNumber][index]!;
+            return <li key={criterion.label}><strong>{criterion.label} · {points}/{criterion.max}</strong><p>{reason}</p></li>;
+          })}</ul>
+          {feedback.corrections.length > 0 ? <ul>{feedback.corrections.map(({ quote, issue, suggestion }, index) =>
+            <li key={index}>{quote ? <blockquote lang="ko">{quote}</blockquote> : <strong>{t('exam.writingOmission')}</strong>}
+              <p>{issue}</p><p>{t('exam.writingSuggestion', { suggestion })}</p></li>)}</ul> : null}
+          <p>{t('exam.writingNext', { nextStep: feedback.nextStep })}</p>
+        </div> : answer ? <label>{t('exam.selfScoreInput', { n: i + 51, max: exam.weights[id] ?? 0 })}{' '}
+          <input type="number" min={0} max={exam.weights[id]} step={1} disabled={grading !== undefined} value={writingPoints[id] ?? ''}
             onChange={event => updateWritingPoints(id, event.currentTarget.value)} />
         </label> : <p>{t('exam.blankWriting')}</p>}
       </details>;
      })}
      {writingRated
-       ? <p role="status">{t('exam.combinedSelfScore', { writing: writingTotal, writingMax,
+       ? <p role="status">{t(hasAutoGrades ? 'exam.combinedWritingScore' : 'exam.combinedSelfScore', { writing: writingTotal, writingMax,
          total: (score.points ?? 0) + writingTotal, max: score.maxPoints ?? 0 })}</p>
        : <p>{t('exam.writingPending')}</p>}
    </section> : null}
    <p className="muted">{t('exam.resultNotice')}</p>
-   <button className="btn btn-primary" onClick={()=>{if(draftStore&&!draftStore.clear(seed)){setDraftError(true);return;}onRetake(score);}}>{t('exam.retake')}</button>{footer}
+   <button className="btn btn-primary" disabled={grading !== undefined} onClick={()=>{if(draftStore&&!draftStore.clear(seed)){setDraftError(true);return;}onRetake(score);}}>{t('exam.retake')}</button>{footer}
    {review}
    {writingReview}
   </section>;

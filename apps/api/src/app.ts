@@ -12,6 +12,7 @@ import { authRoutes } from './routes/auth.ts';
 import { requireAccountContext, sessionAccess, tokenHash } from './sessions.ts';
 import { studyRoutes } from './routes/study.ts';
 import { adminRoutes } from './routes/admin.ts';
+import { writingFeedbackRoutes } from './routes/writing-feedback.ts';
 import { feedbackRoutes } from './routes/feedback.ts';
 import type { AdminRepository, FeedbackRepository } from '@solo/db';
 import { ApiError } from './errors.ts';
@@ -83,6 +84,7 @@ export function createApp(deps: AppDeps) {
   });
   app.route('/v1/admin', adminRoutes({ env, now, repository: deps.admin, feedback: deps.feedback }));
   app.route('/v1/feedback', feedbackRoutes({ now, feedback: deps.feedback }, 'learner'));
+  app.route('/v1/topik-writing-feedback', writingFeedbackRoutes(deps));
   app.route('/v1', studyRoutes(deps));
   app.notFound((c) => c.json(fail(c, 'not_found', 'Not found'), 404));
   app.onError((error, c) => {

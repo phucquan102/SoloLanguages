@@ -1,8 +1,10 @@
+import { validateWritingFeedback, writingFeedbackInput } from '@solo/api-contract';
+import type { WritingFeedback } from '@solo/api-contract';
 import type {ExamSettings,Question} from '@solo/content-schema';
 import {audioKey,newExamSession,reduceExamSession} from '@solo/core';
 import type {ExamSession,KeyValueStorage} from '@solo/core';
 
-export interface ExamDraft {readonly session:ExamSession;readonly seed:string;readonly delivery:'idle'|'pending';readonly writingPoints?:Readonly<Record<string,number>>;}
+export interface ExamDraft {readonly session:ExamSession;readonly seed:string;readonly delivery:'idle'|'pending';readonly writingPoints?:Readonly<Record<string,number>>;readonly writingFeedback?:Readonly<Record<string,WritingFeedback>>;}
 export interface ExamDraftStore {
   load(now:number):{draft:ExamDraft|undefined;status:'missing'|'ok'|'invalid'|'unavailable'};
   save(draft:ExamDraft):boolean;
@@ -34,7 +36,19 @@ export function createExamDraftStore(storage:KeyValueStorage|undefined,key:strin
     const points=value.writingPoints;
     if(points!==undefined && (s.phase!=='finished'||!record(points)||Object.entries(points).some(([id,score])=>
       !exam.selfScoredWriting?.includes(id)||!Number.isInteger(score)||Number(score)<0||Number(score)>exam.weights[id]!)))return;
-    return {...(points === undefined ? {} : { writingPoints: points as Record<string, number> }),seed:value.seed,delivery:value.delivery as ExamDraft['delivery'],session:{phase:s.phase as 'active'|'finished',section:s.section as number,index:s.index as number,deadline:s.deadline as number,inputs:Object.fromEntries(Object.entries(s.inputs)) as ExamSession['inputs']}};
+    const feedback=value.writingFeedback;
+    const validatedFeedback: Record<string, WritingFeedback> = {};
+    if (feedback !== undefined) {
+      if (s.phase !== 'finished' || !record(feedback)) return;
+      for (const [id, grade] of Object.entries(feedback)) {
+        const writingIndex = exam.selfScoredWriting?.indexOf(id) ?? -1;
+        const input = writingFeedbackInput.safeParse({ questionNumber: 51 + writingIndex, answer: s.inputs[id] });
+        const checked = input.success ? validateWritingFeedback(grade, input.data) : undefined;
+        if (!checked) return;
+        validatedFeedback[id] = checked;
+      }
+    }
+    return {...(feedback === undefined ? {} : {writingFeedback: validatedFeedback}),...(points === undefined ? {} : { writingPoints: points as Record<string, number> }),seed:value.seed,delivery:value.delivery as ExamDraft['delivery'],session:{phase:s.phase as 'active'|'finished',section:s.section as number,index:s.index as number,deadline:s.deadline as number,inputs:Object.fromEntries(Object.entries(s.inputs)) as ExamSession['inputs']}};
   }
   return {
     load(now){

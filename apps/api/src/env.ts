@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { isIP } from 'node:net';
 
 const envSchema = z.object({
+  OPENAI_API_KEY: z.string().trim().min(1).optional(),
+  GEMINI_API_KEY: z.string().trim().min(1).optional(),
+  TOPIK_WRITING_PROVIDER: z.enum(['openai', 'gemini']).optional(),
+  TOPIK_WRITING_MODEL: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/u).optional(),
+  TOPIK_WRITING_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(30),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -49,6 +54,10 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const corsOrigin = source.CORS_ORIGIN ?? (source.RENDER === 'true' ? source.RENDER_EXTERNAL_URL : undefined);
   const result = envSchema.safeParse({
     ...source, CORS_ORIGIN: corsOrigin,
+    OPENAI_API_KEY: source.OPENAI_API_KEY?.trim() || undefined,
+    GEMINI_API_KEY: source.GEMINI_API_KEY?.trim() || undefined,
+    TOPIK_WRITING_PROVIDER: source.TOPIK_WRITING_PROVIDER?.trim() || undefined,
+    TOPIK_WRITING_MODEL: source.TOPIK_WRITING_MODEL?.trim() || undefined,
     GOOGLE_CLIENT_ID: source.GOOGLE_CLIENT_ID?.trim() || undefined,
     GOOGLE_CLIENT_SECRET: source.GOOGLE_CLIENT_SECRET?.trim() || undefined,
     GOOGLE_REDIRECT_URI: source.GOOGLE_REDIRECT_URI?.trim() || undefined,

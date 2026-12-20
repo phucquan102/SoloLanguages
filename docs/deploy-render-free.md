@@ -108,3 +108,9 @@ API tiến độ hỗ trợ `?view=compact` cho frontend hiện tại. Lịch v�
 Build tạo Brotli và gzip cho tệp văn bản khi có lợi. Máy chủ chọn bản theo `Accept-Encoding` và giữ bản gốc cho trình duyệt cần nó. Hình nhúng đi cùng tệp bài chứa hình, audio giữ nguyên byte và font hiện tại dùng font hệ thống. Tệp ảnh/font có tên theo nội dung cũng dùng cache dài hạn nếu được thêm sau này.
 
 Render Free giới hạn edge caching cho Web Services. Chính sách tài nguyên công khai sẵn sàng dùng với CDN khi chọn một cấu hình hỗ trợ. IndexedDB hiện chỉ đáng cân nhắc nếu có yêu cầu tải bài để học offline. HTTP cache đã tái sử dụng nội dung công khai theo từng URL và tự thu hồi theo dung lượng trình duyệt. [Tài liệu Render Edge Caching](https://render.com/docs/web-service-caching)
+
+### Chấm Viết TOPIK II
+
+Để bật Gemini, đặt `TOPIK_WRITING_PROVIDER=gemini` và `GEMINI_API_KEY`. Model mặc định là `gemini-3.5-flash-lite`, có thể thay bằng `TOPIK_WRITING_MODEL`. Nếu dùng OpenAI, đặt `TOPIK_WRITING_PROVIDER=openai`, `OPENAI_API_KEY` và `TOPIK_WRITING_MODEL` (ví dụ `gpt-4.1-mini`). Cấu hình key ở biến môi trường phía server, dùng một dự án API có ngân sách riêng. Khi thiếu cấu hình, người học vẫn làm đề và tự chấm được.
+
+Endpoint chỉ dành cho tài khoản đã đăng nhập. Mỗi lần bấm chấm gửi bài viết của một câu cùng đề và tiêu chí tới nhà cung cấp đã chọn. Với OpenAI, yêu cầu có `store: false`. Với Gemini, việc xử lý dữ liệu theo điều khoản của gói API được chọn. Ứng dụng không lưu bài hay nhận xét vào database. Nhận xét được lưu trong cùng tab với kết quả đề thi. Mặc định tối đa 30 yêu cầu mỗi ngày UTC cho tiến trình, 8 yêu cầu mỗi tài khoản và 2 yêu cầu đồng thời. Có thể đặt `TOPIK_WRITING_DAILY_LIMIT`. Bộ đếm trong tiến trình khởi động lại khi Render thay instance, nên dùng ngân sách API riêng để kiểm soát chi phí ngoài giới hạn của app.

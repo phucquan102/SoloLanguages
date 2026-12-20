@@ -54,3 +54,6 @@ export interface LearningResponse extends LearningSnapshot { schedule: CourseSta
 export type LessonResponse<State extends LearningSnapshot = LearningResponse> = State & { completed: boolean; answers: readonly (GradeOutcome & { questionId: string })[] };
 export type TestResponse<State extends LearningSnapshot = LearningResponse> = State & { score: TestScore; answers: readonly (GradeOutcome & { questionId: string })[] };
 export type ReviewResponse<State extends LearningSnapshot = LearningResponse> = State & { answer: GradeOutcome };
+
+export { validateWritingFeedback, writingCriteria, writingFeedbackBody, writingFeedbackInput } from './writing-feedback.ts';
+export type { WritingFeedback, WritingFeedbackInput } from './writing-feedback.ts';
