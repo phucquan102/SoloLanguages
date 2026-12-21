@@ -154,13 +154,15 @@ it('does not return a language score penalized for the same wrong chart figure a
   };
   const fixed = { ...wrong, criteria: [...wrong.criteria.slice(0, 2), { points: 16, reason: 'Ngữ pháp và từ vựng chính xác.' }] };
   const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(async () => upstream(wrong))
-    .mockImplementationOnce(async () => upstream(fixed));
+    .mockImplementationOnce(async () => upstream(fixed.criteria[2]));
   vi.stubGlobal('fetch', fetcher);
   const request = await setup();
   const response = await request({ questionNumber: 53, answer: '대출 비율은 35%였다.' });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(fixed);
   expect(fetcher).toHaveBeenCalledTimes(2);
+  const second = JSON.parse(String(fetcher.mock.calls[1]![1]?.body));
+  expect(JSON.parse(second.input).answer).toBe('대출 비율은 [수치]였다.');
 });
 
 it('does not penalize a polite and complete request to call in question 51', async () => {

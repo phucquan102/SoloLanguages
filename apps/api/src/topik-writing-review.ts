@@ -46,12 +46,13 @@ export function writingReviewConflict(feedback: WritingFeedback, input: WritingF
       return 'Câu 51 ㉡: trong thông báo này, 전화하세요 hoặc 연락하세요 đã là yêu cầu liên hệ lịch sự và đủ nội dung do đề cho sẵn hạn. Chấm đủ điểm cho cách điền này. Có thể nêu cách viết trang trọng hơn như một lựa chọn, không ghi là lỗi.';
     }
   }
-  if (input.questionNumber === 53) {
-    const languageReason = feedback.criteria[2]?.reason ?? '';
-    const dataError = /(?:sai|nhầm(?: lẫn)?|sai sót|không (?:đúng|chính xác))[^.!?]{0,36}(?:số liệu|tỷ lệ|tỉ lệ|đơn vị)|(?:số liệu|tỷ lệ|tỉ lệ|đơn vị)[^.!?]{0,36}(?:bị nhầm|sai so với|không khớp|không đúng|chưa chính xác|không chính xác)/iu;
-    if (dataError.test(languageReason)) {
-      return 'Câu 53: đưa toàn bộ lỗi dữ kiện vào criteria[0]. Với criteria[2], hãy giả sử các số liệu và đơn vị đã được sửa đúng rồi chấm ngữ pháp, từ vựng và văn phong độc lập. Trong criteria[2].reason không nhắc tới số liệu, tỷ lệ, đơn vị, %, 명 hay 건.';
-    }
+  if (input.questionNumber === 53 && hasChartDataPenalty(feedback.criteria[2]?.reason ?? '')) {
+    return 'Câu 53: lỗi số liệu thuộc nội dung. Chấm ngôn ngữ độc lập.';
   }
   return undefined;
+}
+
+export function hasChartDataPenalty(reason: string): boolean {
+  const dataError = /(?:sai|nhầm(?: lẫn)?|sai sót|không (?:đúng|chính xác))[^.!?]{0,36}(?:số liệu|tỷ lệ|tỉ lệ|đơn vị)|(?:số liệu|tỷ lệ|tỉ lệ|đơn vị)[^.!?]{0,36}(?:bị nhầm|sai so với|không khớp|không đúng|chưa chính xác|không chính xác)/iu;
+  return dataError.test(reason);
 }
