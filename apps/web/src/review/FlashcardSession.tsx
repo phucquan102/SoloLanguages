@@ -15,14 +15,16 @@ import type { Direction, FlashcardDraft } from './flashcard-draft.ts';
 import { SessionProgress } from './SessionProgress.tsx';
 import './flashcards.css';
 
-export function FlashcardSession({ words, draft, onSave, onClose, onFinish, scheduled = false, pictureFor }: {
+export function FlashcardSession({ words, draft, onSave, onClose, onFinish, scheduled = false, pictureFor, onPlayGame, playLabel }: {
   readonly words: ReadonlyMap<string, Vocab>;
   readonly draft: FlashcardDraft;
   readonly onSave: (value: FlashcardDraft) => void;
   readonly onClose: () => void;
   readonly onFinish: () => void;
   readonly scheduled?: boolean;
-  readonly pictureFor?: (id: string) => string | undefined;
+  readonly playLabel?: string;
+  readonly onPlayGame?: (() => void) | undefined;
+  readonly pictureFor?: (id: string) => React.ReactNode;
 }) {
   const { entry, progress, today, dispatch, server, sync } = useCourse();
   const [revealed, setRevealed] = useState(false);
@@ -178,6 +180,7 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
           <p>{t('flashcards.result', { known: draft.results.length - missed.length, total: draft.results.length, missed: missed.length })}</p>
           {pictureFor ? null : <p>{t('flashcards.duration', { minutes: Math.floor(elapsed / 60000), seconds: Math.floor(elapsed / 1000) % 60 })}</p>}
           <div className="flashcards-actions">
+            {onPlayGame && !draft.retry ? <button type="button" className="btn btn-primary" onClick={onPlayGame}>{playLabel ?? t('gradeOne.gameListen')}</button> : null}
             {missed.length > 0 ? <button type="button" className="btn btn-primary" onClick={() => resetDeck(missed, draft.offset, true)}>{t('flashcards.retry', { n: missed.length })}</button> : null}
             {nextBatch.length > 0 ? <button type="button" className="btn btn-ghost" onClick={() => resetDeck(nextBatch, nextOffset)}>{t('flashcards.next', { n: nextBatch.length })}</button> : null}
             <button type="button" className="btn btn-ghost" onClick={onFinish}>{t('flashcards.done')}</button>

@@ -1,3 +1,4 @@
+import { firstYear, upperYears } from './primary-topics.ts';
 import type { Vocab } from '@solo/content-schema';
 import { authored } from './content/provenance.ts';
 
@@ -71,7 +72,7 @@ const topics: readonly Topic[] = [
   ]],
 ];
 
-export const gradeOneDecks = topics.map(([id, title, icon, activity, words]) => ({
+const starterDecks = topics.map(([id, title, icon, activity, words]) => ({
   id, title, icon, activity,
   cards: words.map(([headword, meaning, picture, text, translation]) => {
     const idKey = `en:flashcard:grade-one:${id}:${headword.replaceAll(' ', '-')}`;
@@ -83,3 +84,31 @@ export const gradeOneDecks = topics.map(([id, title, icon, activity, words]) => 
     return { vocab, picture };
   }),
 }));
+
+
+function makeUnits(units: typeof firstYear, grade: number) {
+  return units.map(([id, title, activity, ...rows]) => ({
+    id, title, activity, icon: '',
+    cards: rows.map((row, index) => {
+      const [headword, meaning, text, translation] = row.split('|');
+      if (!headword || !meaning || !text || !translation) throw new Error('Incomplete card: ' + id);
+      const key = `en:flashcard:primary:${grade}:${id}:${headword.replaceAll(' ', '-')}`;
+      const vocab: Vocab = {
+        ...authored('languages/en/src/primary-topics.ts', id, key),
+        id: key, headword, glosses: { vi: meaning },
+        examples: [{ text, translations: { vi: translation } }], fields: {},
+      };
+      return { vocab, picture: id + '-' + index };
+    }),
+  }));
+}
+
+const firstYearOrder = [
+  'greetings', 'actions', 'classroom', 'toys',
+  'colours', 'numbers', 'fruit', 'breakfast',
+  'family', 'body', 'room', 'animals',
+  'garden', 'zoo', 'travel', 'lunch',
+];
+const firstYearUnits = [...starterDecks, ...makeUnits(firstYear, 1)];
+export const gradeOneDecks = firstYearOrder.map(id => firstYearUnits.find(unit => unit.id === id)!);
+export const primaryGrades = [gradeOneDecks, ...upperYears.map((units, i) => makeUnits(units, i + 2))];

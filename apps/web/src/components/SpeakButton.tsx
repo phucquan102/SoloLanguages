@@ -4,10 +4,11 @@ import { t } from '../i18n/t.ts';
 import { Notice } from './Notice.tsx';
 
 /** Plays `text` only when a matching voice exists. Otherwise the button is disabled and the caller shows the text. */
-export function SpeakButton({ text, lang, label, itemLabel, slow = true, audioOnly = false, onPlaybackFailure }: {
+export function SpeakButton({ text, lang, label, itemLabel, slow = true, audioOnly = false, onPlaybackStart, onPlaybackFailure }: {
   readonly text: string; readonly lang?: string | undefined; readonly label?: string; readonly itemLabel?: string; readonly slow?: boolean;
   /** The text is not shown next to the button (dictation, listening), so the error must not point to it. */
   readonly audioOnly?: boolean;
+  readonly onPlaybackStart?: (() => void) | undefined;
   readonly onPlaybackFailure?: (() => void) | undefined;
 }) {
   const speech = useSpeech();
@@ -15,6 +16,7 @@ export function SpeakButton({ text, lang, label, itemLabel, slow = true, audioOn
   const playing = speech.playing && speech.playingOwner === owner;
   const ready = speech.availability === 'ready' && speech.canSpeak(text, lang);
   const failed = speech.failedOwner === owner;
+  useEffect(() => { if (playing) onPlaybackStart?.(); }, [playing, onPlaybackStart]);
   useEffect(() => { if (failed) onPlaybackFailure?.(); }, [failed, onPlaybackFailure]);
   return (
     <span className={`speak${playing ? ' is-playing' : ''}`}>

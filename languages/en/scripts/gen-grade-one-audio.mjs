@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { audioKey } from '@solo/core';
-import { gradeOneDecks } from '../src/grade-one.ts';
+import { primaryGrades } from '../src/grade-one.ts';
 
 const run = promisify(execFile);
 const directory = fileURLToPath(new URL('../audio/', import.meta.url));
 const voice = 'en-GB-SoniaNeural';
-const clipByKey = new Map(gradeOneDecks.flatMap(({ cards }) => cards.flatMap(({ vocab }) =>
+const clipByKey = new Map(primaryGrades.flat().flatMap(({ cards }) => cards.flatMap(({ vocab }) =>
   [vocab.headword, ...vocab.examples.map(({ text }) => text)].map(text => [audioKey('en-GB', text), text]))));
 const queue = clipByKey.entries();
 const edge = process.env.SOLO_EDGE_TTS ?? 'edge-tts';
