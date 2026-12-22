@@ -7,7 +7,7 @@ export const FLASHCARD_BATCH_SIZE = 10;
 export const RATINGS = ['again', 'hard', 'good', 'easy'] as const;
 export const DIRECTIONS = ['target-first', 'meaning-first', 'mixed'] as const;
 export type Direction = typeof DIRECTIONS[number];
-type Scope = 'library' | 'practice' | 'review';
+type Scope = 'library' | 'practice' | 'review' | 'grade-one';
 export interface FlashcardDraft {
   readonly ids: readonly string[];
   readonly batch: readonly string[];

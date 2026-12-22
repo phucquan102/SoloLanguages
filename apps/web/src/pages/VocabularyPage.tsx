@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { own, resolveText } from '@solo/core';
 import type { QuizWord } from '@solo/core';
 import type { Vocab } from '@solo/content-schema';
@@ -18,6 +18,7 @@ import { SpeechProvider } from '../speech/SpeechProvider.tsx';
 import { useCourse } from '../state.tsx';
 import { WritingButton, WritingPractice } from '../components/WritingPractice.tsx';
 
+const GradeOneDecks = lazy(() => import('./GradeOneDecks.tsx'));
 const PAGE = 40;
 const topicOf = (word: Vocab) => resolveText(word.topic, UI_LOCALE);
 const FILTERS = [
@@ -80,6 +81,7 @@ function VocabularyContent() {
   return (
     <div className="learning-library">
       <PageHeading title={t('vocab.title')} subtitle={t('vocab.subtitle')} />
+      {entry.language === 'en' && entry.course === 'general' ? <Suspense fallback={null}><GradeOneDecks /></Suspense> : null}
       {bankStatus === 'loading' ? <p className="muted" role="status">{t('vocab.loadingBank')}</p> : null}
       {bankStatus === 'error' ? <p className="muted" role="status">{t('vocab.bankUnavailable')} <button className="btn btn-link" type="button" onClick={retryBank}>{t('vocab.retryBank')}</button></p> : null}
       {vocab.length === 0 ? (

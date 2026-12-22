@@ -15,13 +15,14 @@ import type { Direction, FlashcardDraft } from './flashcard-draft.ts';
 import { SessionProgress } from './SessionProgress.tsx';
 import './flashcards.css';
 
-export function FlashcardSession({ words, draft, onSave, onClose, onFinish, scheduled = false }: {
+export function FlashcardSession({ words, draft, onSave, onClose, onFinish, scheduled = false, pictureFor }: {
   readonly words: ReadonlyMap<string, Vocab>;
   readonly draft: FlashcardDraft;
   readonly onSave: (value: FlashcardDraft) => void;
   readonly onClose: () => void;
   readonly onFinish: () => void;
   readonly scheduled?: boolean;
+  readonly pictureFor?: (id: string) => string | undefined;
 }) {
   const { entry, progress, today, dispatch, server, sync } = useCourse();
   const [revealed, setRevealed] = useState(false);
@@ -29,7 +30,7 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
   const [focused, setFocused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const ratingSync = draft.updateReview ?? scheduled;
+  const ratingSync = !pictureFor && (draft.updateReview ?? scheduled);
   const streak = useStreak();
   const lock = useRef(false);
   const tick = useRef(Date.now());
@@ -44,8 +45,10 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
   const localReading = word && entry.readingAid?.(word.headword, UI_LOCALE)?.text;
   const reading = word && (localReading || word.fields['romanization'] || word.fields['reading']);
   const example = word?.examples[0];
+  const promptPicture = word && pictureFor?.(word.id);
   const picture = word && entry.language === 'ko' ? koreanWordPicture(word.headword, meaning) : undefined;
   const wordClass = resolveText(word?.partOfSpeech, UI_LOCALE) || word?.fields['pos'];
+  const ratings: readonly RecallRating[] = pictureFor ? ['again', 'good'] : RATINGS;
   const reverse = draft.direction === 'meaning-first' || (draft.direction === 'mixed' && position % 2 === 1);
   const elapsed = draft.elapsed;
   const missed = draft.batch.filter((_, index) => draft.results[index] === 'again' || draft.results[index] === 'hard');
@@ -99,8 +102,8 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
           || (event.target instanceof HTMLElement && event.target.closest('select, input, textarea, [contenteditable]'))) return;
         if (event.code === 'Space' && (event.target === card.current || !(event.target instanceof HTMLElement && event.target.closest('button, summary, a')))) {
           event.preventDefault(); flip();
-        } else if (revealed && /^[1-4]$/u.test(event.key)) {
-          event.preventDefault(); void rate(RATINGS[Number(event.key) - 1]!);
+        } else if (revealed && /^[1-4]$/u.test(event.key) && ratings[Number(event.key) - 1]) {
+          event.preventDefault(); void rate(ratings[Number(event.key) - 1]!);
         }
       }}>
         <header className="flashcards-header">
@@ -112,7 +115,7 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
         </header>
         {word ? <>
           <SessionProgress done={position} total={draft.batch.length} label={t('flashcards.progress')} />
-          <details className="flashcards-settings">
+          {pictureFor ? null : <details className="flashcards-settings">
             <summary>{t('flashcards.settings')}</summary>
             <label htmlFor={directionLabel}>{t('flashcards.direction')}</label>
             <select id={directionLabel} value={draft.direction} disabled={saving} onChange={(event) => {
@@ -123,8 +126,8 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
             <label><input type="checkbox" checked={draft.reading} onChange={(event) => save({ reading: event.target.checked })} /> {t('flashcards.showReading')}</label>
             <label><input type="checkbox" checked={ratingSync} disabled={saving} onChange={(event) => save({ updateReview: event.target.checked })} /> {t('flashcards.updateReview')}</label>
             <p>{t('flashcards.updateHint')}</p>
-          </details>
-          <button ref={card} type="button" data-autofocus className="flashcard-face" data-revealed={revealed}
+          </details>}
+          <button ref={card} type="button" data-autofocus className="flashcard-face" aria-label={promptPicture && !revealed ? t('gradeOne.flipPicture', { meaning }) : undefined} data-revealed={revealed}
             aria-expanded={revealed} onClick={() => { if (Date.now() >= ignoreTapUntil.current) flip(); }} disabled={saving}
             onTouchStart={(event) => { const touch = event.touches[0]; swipe.current = touch && { x: touch.clientX, y: touch.clientY }; }}
             onTouchEnd={(event) => {
@@ -140,9 +143,10 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
             }}>
             <span className="flashcard-inner" key={String(revealed)}>
               <span className="flashcard-language">{reverse && !revealed ? t('flashcards.translationLanguage') : entry.languageName}</span>
-              <strong className="flashcard-word" lang={reverse && !revealed ? UI_LOCALE : entry.bcp47}>
+              {promptPicture ? <span className="grade-one-card-picture" aria-hidden="true">{promptPicture}</span> : null}
+              {!promptPicture || revealed ? <strong className="flashcard-word"  lang={reverse && !revealed ? UI_LOCALE : entry.bcp47}>
                 {reverse && !revealed ? meaning : word.headword}
-              </strong>
+              </strong> : null}
               {revealed && meaning ? <span className="flashcard-meaning">{meaning}</span> : null}
               {reading && (revealed || hint || (draft.reading && !reverse))
                 ? <span className="flashcard-reading">{t(localReading ? 'reading.short' : 'flashcards.referenceReading')} · {reading}</span> : null}
@@ -153,23 +157,26 @@ export function FlashcardSession({ words, draft, onSave, onClose, onFinish, sche
             {(!reverse || revealed) ? <SpeakButton key={word.id} text={word.headword} slow={revealed} /> : null}
             {!revealed && (reading || meaning) ? <button type="button" className="btn btn-link" aria-expanded={hint}
               onClick={() => setHint(!hint)}>{t('flashcards.hint')}</button> : null}
-            {hint && !revealed && !reading ? <p>{[...(reverse ? word.headword : meaning)][0]}…</p> : null}
+            {hint && !revealed && !reading ? <p>{[...(pictureFor || reverse ? word.headword : meaning)][0]}…</p> : null}
             {revealed && picture ? <span className="flashcard-picture" aria-hidden="true">{picture}</span> : null}
             {revealed && wordClass ? <p className="muted">{wordClass}</p> : null}
-            {revealed && example ? <p className="flashcards-example"><strong lang={entry.bcp47}>{example.text}</strong><span>{resolveText(example.translations, UI_LOCALE)}</span></p> : null}
+            {revealed && example ? <div className="flashcards-example">
+              <strong lang={entry.bcp47}>{example.text}</strong><span>{resolveText(example.translations, UI_LOCALE)}</span>
+              {pictureFor ? <SpeakButton text={example.text} label={t('gradeOne.listenExample')} slow={false} /> : null}
+            </div> : null}
           </div>
           {failed || (ratingSync && sync?.error) ? <Notice tone="warn">{t('flashcards.saveFailed')} {sync?.error
             ? <button type="button" className="btn btn-link" onClick={sync.reload}>{t('sync.reload')}</button> : null}</Notice> : null}
           {revealed ? <div className="flashcards-actions" role="group" aria-label={t('flashcards.rating')}>
-            {RATINGS.map((rating, index) => <button type="button" className="btn" data-rating={rating} key={rating}
+            {ratings.map((rating, index) => <button type="button" className="btn" data-rating={rating} key={rating}
               disabled={saving || Boolean(ratingSync && sync?.error)} aria-keyshortcuts={String(index + 1)} onClick={() => void rate(rating)}>
-              <kbd aria-hidden="true">{index + 1}</kbd>{t(`flashcards.rating.${rating}`)}
+              <kbd aria-hidden="true">{index + 1}</kbd>{pictureFor ? t(rating === 'again' ? 'gradeOne.tryAgain' : 'gradeOne.remembered') : t(`flashcards.rating.${rating}`)}
             </button>)}
           </div> : null}
         </> : <section className="flashcards-summary">
           <h3 tabIndex={-1} ref={summary}>{t('flashcards.finished')}</h3>
           <p>{t('flashcards.result', { known: draft.results.length - missed.length, total: draft.results.length, missed: missed.length })}</p>
-          <p>{t('flashcards.duration', { minutes: Math.floor(elapsed / 60000), seconds: Math.floor(elapsed / 1000) % 60 })}</p>
+          {pictureFor ? null : <p>{t('flashcards.duration', { minutes: Math.floor(elapsed / 60000), seconds: Math.floor(elapsed / 1000) % 60 })}</p>}
           <div className="flashcards-actions">
             {missed.length > 0 ? <button type="button" className="btn btn-primary" onClick={() => resetDeck(missed, draft.offset, true)}>{t('flashcards.retry', { n: missed.length })}</button> : null}
             {nextBatch.length > 0 ? <button type="button" className="btn btn-ghost" onClick={() => resetDeck(nextBatch, nextOffset)}>{t('flashcards.next', { n: nextBatch.length })}</button> : null}

@@ -1,0 +1,19 @@
+.grade-one { margin-block: 1rem 2rem; }
+.grade-one-intro p { margin-block: .35rem .9rem; }
+.grade-one-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .8rem; padding: 0; list-style: none; }
+.grade-one-deck { display: flex; flex-direction: column; align-items: start; gap: .55rem; }
+.grade-one-deck h3, .grade-one-deck p { margin: 0; }
+.grade-one-deck p { flex: 1; }
+.grade-one-icon { font-size: 1.7rem; line-height: 1.2; }
+.grade-one-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.grade-one-card-picture { display: block; font-size: clamp(3.5rem, 10vw, 6rem); line-height: 1.15; }
+.grade-one-print { display: none; }
+@media print {
+  body:has(> .grade-one-print) > :not(.grade-one-print) { display: none !important; }
+  .grade-one-print { display: block; color: #111; background: #fff; }
+  .grade-one-print ul { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4mm; padding: 0; list-style: none; }
+  .grade-one-print li { display: grid; place-items: center; min-height: 48mm; border: 1px dashed #888; padding: 4mm; break-inside: avoid; text-align: center; }
+  .grade-one-print li span { font-size: 30pt; }
+  .grade-one-print li strong { font-size: 20pt; }
+  .grade-one-print li small { font-size: 11pt; }
+}
