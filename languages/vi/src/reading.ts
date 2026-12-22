@@ -6,6 +6,8 @@ export type Exercise = {
   tip: string;
   parts?: string[];
   chunks?: string[];
+  dictation?: boolean;
+  oral?: string[];
 };
 export type Lesson = { title: string; guide: string; items: Exercise[] };
 
@@ -141,3 +143,97 @@ export const lessons: Lesson[] = [
     })),
   },
 ];
+
+// Keep new lessons at the end because saved rounds refer to exercise positions.
+lessons.push(
+  {
+    title: 'Đọc vần trong câu mới',
+    guide: 'Đọc cả câu trước. Tìm tiếng có đúng chữ giữa và chữ cuối, sau đó đọc to tiếng vừa tìm.',
+    items: [
+      ...find('ăt', [
+        ['bố tắt đèn', 'tắt', 'Tắt có ă và t, thêm dấu sắc.'],
+        ['bé giặt áo', 'giặt', 'Giặt có ă và t, thêm dấu nặng.'],
+      ]),
+      ...find('âp', [
+        ['mẹ gấp áo', 'gấp', 'Gấp có â và p, thêm dấu sắc.'],
+        ['bé đập bóng', 'đập', 'Đập có â và p, thêm dấu nặng.'],
+      ]),
+      ...find('ăp', [['mẹ đậy nắp', 'nắp', 'Nắp có ă và p, thêm dấu sắc.']]),
+      ...find('ât', [['bé cất bút', 'cất', 'Cất có â và t, thêm dấu sắc.']]),
+    ],
+  },
+  {
+    title: 'Chọn g/gh và c/k',
+    guide: 'Nhìn chữ đầu của vần. Với các tiếng trong bài, trước e, ê, i dùng gh hoặc k. Trước a, ă, â, o, ô, ơ, u, ư dùng g hoặc c.',
+    items: [
+      ...fill(['g', 'gh'], [
+        ['cái …ế', 'gh', 'Sau chỗ trống là ê, viết ghế.'],
+        ['con …à', 'g', 'Sau chỗ trống là a, viết gà.'],
+        ['…i tên', 'gh', 'Sau chỗ trống là i, viết ghi.'],
+      ]),
+      ...fill(['c', 'k'], [
+        ['con …iến', 'k', 'Sau chỗ trống là i, viết kiến.'],
+        ['con …á', 'c', 'Sau chỗ trống là a, viết cá.'],
+        ['quả …am', 'c', 'Sau chỗ trống là a, viết cam.'],
+      ]),
+    ],
+  },
+  {
+    title: 'Nghe câu, viết một tiếng',
+    guide: 'Nghe cả câu rồi gõ tiếng còn thiếu. Nếu bé chưa quen gõ dấu, bé có thể viết ra giấy và nhờ người lớn nhập hộ.',
+    items: ([
+      ['Bé … bóng.', 'bắt', 'Bắt có vần ăt, âm cuối t và dấu sắc.'],
+      ['Em mang … đi học.', 'cặp', 'Cặp có vần ăp và dấu nặng dưới ă.'],
+      ['Mẹ … áo.', 'gấp', 'Gấp có vần âp và dấu sắc trên â.'],
+      ['Bé ngồi trên …', 'ghế', 'Ghế bắt đầu bằng gh vì ngay sau đó là ê.'],
+      ['Lá cây màu …', 'xanh', 'Màu xanh viết x và vần anh.'],
+      ['Bé vẽ một bức …', 'tranh', 'Bức tranh viết tr và vần anh.'],
+    ] as const).map(([prompt, answer, tip]) => ({
+      prompt, answer, tip, audio: prompt.replace('…', answer) + (prompt.endsWith('.') ? '' : '.'),
+      options: [], dictation: true,
+    })),
+  },
+);
+
+function oral(prompt: string, ...steps: string[]): Exercise {
+  return { prompt, answer: prompt, options: [], audio: prompt, tip: '', oral: steps };
+}
+
+lessons.push(
+  {
+    title: 'Từ đánh vần đến đọc trơn một tiếng',
+    guide: 'Cho bé tự đọc trước. Nếu bé khựng lại, mở gợi ý để ghép một lần. Đóng gợi ý rồi cho bé nhìn tiếng và đọc lại liền mạch.',
+    items: [
+      oral('bắt', 'b + ắt → bắt'),
+      oral('cặp', 'c + ặp → cặp'),
+      oral('gấp', 'g + ấp → gấp'),
+      oral('cất', 'c + ất → cất'),
+      oral('tranh', 'tr + anh → tranh'),
+      oral('xanh', 'x + anh → xanh'),
+    ],
+  },
+  {
+    title: 'Đọc trơn cụm hai tiếng',
+    guide: 'Chỉ từng tiếng khi bé cần ghép. Sau đó lướt tay dưới cả cụm và để bé đọc trọn hai tiếng.',
+    items: [
+      oral('bắt bóng', 'b + ắt → bắt', 'b + óng → bóng'),
+      oral('cặp sách', 'c + ặp → cặp', 's + ách → sách'),
+      oral('gấp áo', 'g + ấp → gấp', 'Đọc “áo”.'),
+      oral('cất bút', 'c + ất → cất', 'b + út → bút'),
+      oral('bức tranh', 'b + ức → bức', 'tr + anh → tranh'),
+      oral('lá xanh', 'l + á → lá', 'x + anh → xanh'),
+    ],
+  },
+  {
+    title: 'Đọc liền một câu ngắn',
+    guide: 'Cho bé đọc theo cụm nghĩa nếu cần. Ẩn phần chia cụm và mời bé đọc lại cả câu, nghỉ nhẹ ở cuối.',
+    items: [
+      oral('Bé bắt bóng.', 'Bé', 'bắt bóng.'),
+      oral('Em mở cặp sách.', 'Em mở', 'cặp sách.'),
+      oral('Mẹ gấp áo.', 'Mẹ', 'gấp áo.'),
+      oral('Bé cất bút.', 'Bé', 'cất bút.'),
+      oral('Bố treo bức tranh.', 'Bố treo', 'bức tranh.'),
+      oral('Lá xanh rung nhẹ.', 'Lá xanh', 'rung nhẹ.'),
+    ],
+  },
+);

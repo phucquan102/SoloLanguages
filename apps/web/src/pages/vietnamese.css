@@ -17,3 +17,10 @@
 .vi-stage .vi-word { font-size: clamp(4rem, 16vw, 6rem); letter-spacing: .06em; }
 .vi-coach { margin-block:1rem; padding:1rem; background:var(--purple-bg); border-radius:1rem; }
 .vi-coach summary { font-weight:650; cursor:pointer; color:var(--primary-dark); }
+.vi-writing { display:grid; gap:.55rem; width:min(100%,20rem); }
+.vi-writing input { border:1px solid var(--border); border-radius:.75rem; padding:.7rem; font:inherit; font-size:1.35rem; text-align:center; background:var(--surface); color:var(--ink); min-width:0; }
+.vi-fluency-start { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 1rem; }
+.vi-fluency-start > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.vi-fluency-start .btn { white-space: normal; text-align: left; }
+.vi-fluency-mark { display: grid; gap: .6rem; }
+.vi-fluency-mark .btn { font-size: 1rem; min-height: 2.75rem; }
