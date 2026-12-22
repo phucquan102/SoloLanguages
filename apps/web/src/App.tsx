@@ -17,6 +17,7 @@ import { AccountGate } from './account/AccountGate.tsx';
 import { preloadLearningScreen } from './pages/learning-screens.tsx';
 import { preloadAudioIndex } from './speech/audio-library.ts';
 
+const VietnamesePage = lazy(() => import('./pages/VietnamesePage.tsx'));
 const AdminPage = lazy(() => import('./admin/AdminPage.tsx'));
 const importCourse = () => import('./pages/CourseShell.tsx');
 const CourseShell = lazy(() => importCourse().then((module) => ({ default: module.CourseShell })));
@@ -89,6 +90,8 @@ function Routes({ route, firstCourse }: { readonly route: Exclude<Route, { reado
   switch (route.name) {
     case 'home':
       return <Home />;
+    case 'vietnamese':
+      return <PlainShell backTo={profile.course ? paths.course(profile.course.language, profile.course.course) : paths.picker()}><Suspense fallback={<LoadingSkeleton kind="overview" />}><VietnamesePage /></Suspense></PlainShell>;
     case 'picker':
       return <CoursePicker />;
     case 'not-found':

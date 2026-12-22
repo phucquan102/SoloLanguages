@@ -1,3 +1,4 @@
+import { Link, paths } from '../router.tsx';
 import { levels } from './PrimarySentence.tsx';
 import { PrimaryPicture } from './PrimaryPicture.tsx';
 import { useEffect, useState } from 'react';
@@ -71,6 +72,7 @@ export default function GradeOneDecks() {
           {foundation ? 'Về bài lớp ' + grade : 'Ôn 8 bộ nền tảng'}
         </button>}
       </div>
+      {grade === 1 ? <Link className="btn btn-link" to={paths.vietnamese()}>Luyện thêm tiếng Việt lớp 1</Link> : null}
       {session.resumable ? <button type="button" className="btn btn-ghost" onClick={session.resume}>{t('flashcards.resume')}</button> : null}
       {quizReview.resumable ? <button type="button" className="btn btn-ghost" onClick={quizReview.resume}>{t('gradeOne.resumeGameReview')}</button> : null}
     </header>

@@ -48,6 +48,11 @@ export function CoursePicker() {
             {entries.toSorted((a, b) => Number(b.language === PREFERRED_LANGUAGE) - Number(a.language === PREFERRED_LANGUAGE)).map((entry) => (
               <CourseCard key={`${entry.language}/${entry.course}`} entry={entry} current={profile.course?.language === entry.language && profile.course.course === entry.course} />
             ))}
+            <li className="card course-card">
+              <span className="lang-glyph big" aria-hidden="true">ă</span>
+              <div className="course-text"><h2>Tiếng Việt</h2><p className="muted">Lớp 1 · Nhận mặt chữ, ghép vần và chính tả</p></div>
+              <Link className="btn btn-primary" to={paths.vietnamese()}>Luyện tiếng Việt</Link>
+            </li>
             {upcoming.map((item) => (
               <li className="card course-card soon" key={item.language}>
                 <span className="lang-glyph big" aria-hidden="true">{item.glyph}</span>
