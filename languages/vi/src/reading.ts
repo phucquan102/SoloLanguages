@@ -4,6 +4,7 @@ export type Exercise = {
   options: string[];
   audio: string;
   tip: string;
+  filled?: string;
   parts?: string[];
   chunks?: string[];
   dictation?: boolean;
@@ -19,10 +20,22 @@ function rhyme(word: string, onset: string, vowel: string, last: string, tone: s
   };
 }
 
-function fill(options: string[], rows: [string, string, string][]): Exercise[] {
-  return rows.map(([prompt, answer, tip]) => ({
-    prompt, answer, options, tip, audio: prompt.replace('…', answer),
-  }));
+// Mark the exact letters to hide in the correctly spelled phrase, including tone marks.
+function fill(options: string[], rows: [string, string][]): Exercise[] {
+  return rows.map(([phrase, tip]) => {
+    const match = /^([^\[\]…]*)\[([^\[\]…]+)\]([^\[\]…]*)$/u.exec(phrase);
+    if (!match) throw new Error('Cần đánh dấu đúng một chỗ trống trong ' + phrase);
+    const [, left = '', filled = '', right = ''] = match;
+    const audio = left + filled + right;
+    const base = { prompt: left + '…' + right, options, tip, audio, filled };
+    if (!options.length) return { ...base, answer: filled, dictation: true };
+    // Only the rhyme exercise asks for a choice without its tone.
+    const answer = options.includes('ưu')
+      ? filled.normalize('NFD').replace(/[\u0300\u0301\u0303\u0309\u0323]/gu, '').normalize('NFC')
+      : filled;
+    if (!options.includes(answer)) throw new Error('Thiếu đáp án cho ' + phrase);
+    return { ...base, answer };
+  });
 }
 
 function find(target: string, rows: [string, string, string][]): Exercise[] {
@@ -34,7 +47,7 @@ function find(target: string, rows: [string, string, string][]): Exercise[] {
 export const lessons: Lesson[] = [
   {
     title: 'Nhìn vần ăt và âp',
-    guide: 'Chỉ vào chữ giữa rồi chỉ vào chữ cuối. ă có nét cong như chiếc bát, â có mái nhọn. Đọc cả tiếng sau khi ghép.',
+    guide: 'Chỉ vào ă hoặc â rồi chỉ vào chữ cuối. ă có nét cong như chiếc bát, â có mái nhọn. Đọc cả tiếng sau khi ghép.',
     items: [
       rhyme('bắt', 'b', 'ă', 't', 'sắc', ['âp', 'ăp']),
       rhyme('tập', 't', 'â', 'p', 'nặng', ['ăt', 'ât']),
@@ -75,49 +88,49 @@ export const lessons: Lesson[] = [
     title: 'Chọn s hay x',
     guide: 'Đọc cả cụm rồi chọn chữ đầu. Dùng nghĩa để phân biệt cả khi hai chữ nghe giống nhau.',
     items: fill(['s','x'], [
-      ['con …âu', 's', 'Con sâu ăn lá. Xâu là luồn dây qua, như xâu hạt.'],
-      ['…âu hạt', 'x', 'Luồn dây qua từng hạt là xâu hạt.'],
-      ['ngôi …ao', 's', 'Ngôi sao sáng trên trời.'],
-      ['…ào rau', 'x', 'Xào là đảo thức ăn trong chảo nóng.'],
-      ['nước …ôi', 's', 'Nước sôi nổi bong bóng.'],
-      ['đĩa …ôi', 'x', 'Xôi là món ăn nấu từ gạo nếp.'],
+      ['con [s]âu', 'Con sâu ăn lá. Xâu là luồn dây qua, như xâu hạt.'],
+      ['[x]âu hạt', 'Luồn dây qua từng hạt là xâu hạt.'],
+      ['ngôi [s]ao', 'Ngôi sao sáng trên trời.'],
+      ['[x]ào rau', 'Xào là đảo thức ăn trong chảo nóng.'],
+      ['nước [s]ôi', 'Nước sôi nổi bong bóng.'],
+      ['đĩa [x]ôi', 'Xôi là món ăn nấu từ gạo nếp.'],
     ]),
   },
   {
     title: 'Chọn tr hay ch',
     guide: 'Hình dung việc đang làm. Đổi chữ đầu có thể đổi nghĩa của cả tiếng.',
     items: fill(['tr','ch'], [
-      ['con …âu', 'tr', 'Con trâu có sừng và có thể kéo cày.'],
-      ['hạt ngọc …ai', 'tr', 'Ngọc trai được tạo thành trong con trai.'],
-      ['…ai nước', 'ch', 'Chai là đồ đựng nước.'],
-      ['…ồng cây', 'tr', 'Trồng là đặt cây xuống đất để cây lớn lên.'],
-      ['…ồng sách', 'ch', 'Nhiều quyển sách đặt lên nhau thành một chồng sách.'],
-      ['…ú mèo', 'ch', 'Chú là cách gọi thân mật trong “chú mèo”.'],
+      ['con [tr]âu', 'Con trâu có sừng và có thể kéo cày.'],
+      ['hạt ngọc [tr]ai', 'Ngọc trai nằm trong vỏ con trai sống dưới nước.'],
+      ['[ch]ai nước', 'Chai là đồ đựng nước.'],
+      ['[tr]ồng cây', 'Trồng là đặt cây xuống đất để cây lớn lên.'],
+      ['[ch]ồng sách', 'Nhiều quyển sách đặt lên nhau thành một chồng sách.'],
+      ['[ch]ú mèo', 'Chú là cách gọi thân mật trong “chú mèo”.'],
     ]),
   },
   {
     title: 'Viết ng hay ngh',
     guide: 'Nhìn chữ ngay sau chỗ trống. Trước e, ê, i dùng ngh. Trước a, ă, â, o, ô, ơ, u, ư dùng ng.',
     items: fill(['ng','ngh'], [
-      ['…he nhạc','ngh','Sau chỗ trống là e nên viết ngh.'],
-      ['…ắm hoa','ng','Chữ ắ là ă mang dấu sắc. Trước ă viết ng.'],
-      ['…ỉ hè','ngh','Chữ ỉ là i mang dấu hỏi. Trước i viết ngh.'],
-      ['…ủ trưa','ng','Trước u viết ng.'],
-      ['củ …ệ','ngh','Trước ê viết ngh, kể cả khi có dấu nặng.'],
-      ['…ôi nhà','ng','Trước ô viết ng.'],
+      ['[ngh]e nhạc', 'Trước e, con viết ngh. Ghép ngh với e thành nghe.'],
+      ['[ng]ắm hoa', 'Chữ ắ là ă mang dấu sắc. Trước ă viết ng.'],
+      ['[ngh]ỉ hè', 'Chữ ỉ là i mang dấu hỏi. Trước i viết ngh.'],
+      ['[ng]ủ trưa', 'Trước u viết ng.'],
+      ['củ [ngh]ệ', 'Trước ê viết ngh, kể cả khi có dấu nặng.'],
+      ['[ng]ôi nhà', 'Trước ô viết ng.'],
     ]),
   },
   {
     title: 'Phân biệt ưu và iu',
     guide: 'Nhìn chữ đứng trước u. Vần ưu bắt đầu bằng ư, vần iu bắt đầu bằng i. Nhớ cả cụm từ.',
     items: fill(['ưu','iu'], [
-      ['nghỉ h…','ưu','Nghỉ hưu là nghỉ làm khi đã đến tuổi.'],
-      ['nâng n…','iu','Nâng niu là giữ gìn thật nhẹ nhàng.'],
-      ['áo lông c…','ừu','Cừu có vần ưu và dấu huyền trên ư.'],
-      ['d… dàng','ịu','Dịu có vần iu và dấu nặng dưới i.'],
-      ['quả l…','ựu','Lựu có vần ưu và dấu nặng dưới ư.'],
-      ['ch… khó','ịu','Chịu có vần iu và dấu nặng dưới i.'],
-    ]).map(item => ({ ...item, answer: item.answer.normalize('NFD').replace(/[\u0300\u0323]/gu,'').normalize('NFC') })),
+      ['nghỉ h[ưu]', 'Nghỉ hưu là nghỉ làm khi đã đến tuổi.'],
+      ['nâng n[iu]', 'Nâng niu là giữ gìn thật nhẹ nhàng.'],
+      ['áo lông c[ừu]', 'Cừu có vần ưu và dấu huyền trên ư.'],
+      ['d[ịu] dàng', 'Dịu có vần iu và dấu nặng dưới i.'],
+      ['quả l[ựu]', 'Lựu có vần ưu và dấu nặng dưới ư.'],
+      ['ch[ịu] khó', 'Chịu có vần iu và dấu nặng dưới i.'],
+    ]),
   },
   {
     title: 'Tìm vần trong cụm từ',
@@ -148,7 +161,7 @@ export const lessons: Lesson[] = [
 lessons.push(
   {
     title: 'Đọc vần trong câu mới',
-    guide: 'Đọc cả câu trước. Tìm tiếng có đúng chữ giữa và chữ cuối, sau đó đọc to tiếng vừa tìm.',
+    guide: 'Đọc cả câu trước. Tìm tiếng có vần đã cho, sau đó đọc to tiếng vừa tìm.',
     items: [
       ...find('ăt', [
         ['bố tắt đèn', 'tắt', 'Tắt có ă và t, thêm dấu sắc.'],
@@ -167,31 +180,28 @@ lessons.push(
     guide: 'Nhìn chữ đầu của vần. Với các tiếng trong bài, trước e, ê, i dùng gh hoặc k. Trước a, ă, â, o, ô, ơ, u, ư dùng g hoặc c.',
     items: [
       ...fill(['g', 'gh'], [
-        ['cái …ế', 'gh', 'Sau chỗ trống là ê, viết ghế.'],
-        ['con …à', 'g', 'Sau chỗ trống là a, viết gà.'],
-        ['…i tên', 'gh', 'Sau chỗ trống là i, viết ghi.'],
+        ['cái [gh]ế', 'Sau chỗ trống là ê, viết ghế.'],
+        ['con [g]à', 'Sau chỗ trống là a, viết gà.'],
+        ['[gh]i tên', 'Sau chỗ trống là i, viết ghi.'],
       ]),
       ...fill(['c', 'k'], [
-        ['con …iến', 'k', 'Sau chỗ trống là i, viết kiến.'],
-        ['con …á', 'c', 'Sau chỗ trống là a, viết cá.'],
-        ['quả …am', 'c', 'Sau chỗ trống là a, viết cam.'],
+        ['con [k]iến', 'Sau chỗ trống là i, viết kiến.'],
+        ['con [c]á', 'Sau chỗ trống là a, viết cá.'],
+        ['quả [c]am', 'Sau chỗ trống là a, viết cam.'],
       ]),
     ],
   },
   {
     title: 'Nghe câu, viết một tiếng',
     guide: 'Nghe cả câu rồi gõ tiếng còn thiếu. Nếu bé chưa quen gõ dấu, bé có thể viết ra giấy và nhờ người lớn nhập hộ.',
-    items: ([
-      ['Bé … bóng.', 'bắt', 'Bắt có vần ăt, âm cuối t và dấu sắc.'],
-      ['Em mang … đi học.', 'cặp', 'Cặp có vần ăp và dấu nặng dưới ă.'],
-      ['Mẹ … áo.', 'gấp', 'Gấp có vần âp và dấu sắc trên â.'],
-      ['Bé ngồi trên …', 'ghế', 'Ghế bắt đầu bằng gh vì ngay sau đó là ê.'],
-      ['Lá cây màu …', 'xanh', 'Màu xanh viết x và vần anh.'],
-      ['Bé vẽ một bức …', 'tranh', 'Bức tranh viết tr và vần anh.'],
-    ] as const).map(([prompt, answer, tip]) => ({
-      prompt, answer, tip, audio: prompt.replace('…', answer) + (prompt.endsWith('.') ? '' : '.'),
-      options: [], dictation: true,
-    })),
+    items: fill([], [
+      ['Bé [bắt] bóng.', 'Bắt có vần ăt, âm cuối t và dấu sắc.'],
+      ['Em mang [cặp] đi học.', 'Cặp có vần ăp và dấu nặng dưới ă.'],
+      ['Mẹ [gấp] áo.', 'Gấp có vần âp và dấu sắc trên â.'],
+      ['Bé ngồi trên [ghế].', 'Ghế bắt đầu bằng gh vì ngay sau đó là ê.'],
+      ['Lá cây màu [xanh].', 'Màu xanh viết x và vần anh.'],
+      ['Bé vẽ một bức [tranh].', 'Bức tranh viết tr và vần anh.'],
+    ]),
   },
 );
 
@@ -235,5 +245,35 @@ lessons.push(
       oral('Bố treo bức tranh.', 'Bố treo', 'bức tranh.'),
       oral('Lá xanh rung nhẹ.', 'Lá xanh', 'rung nhẹ.'),
     ],
+  },
+);
+
+// Append only: saved attempts use the flattened question index.
+export const letterNames = { i: 'i ngắn', y: 'y dài' };
+
+lessons.push(
+  {
+    title: 'Phân biệt i và y',
+    guide: 'Chữ i có chấm ở trên. Chữ y có đuôi kéo xuống. Cho bé chỉ vào chữ rồi đọc cả từ.',
+    items: fill(['i', 'y'], [
+      ['viên b[i]', 'Bi viết bằng b và i. Chữ i có chấm ở trên.'],
+      ['[y] tá', 'Cô y tá chăm sóc người bệnh. Tiếng y chỉ có một chữ y.'],
+      ['[y]êu mẹ', 'Yêu bắt đầu bằng y. Con nhìn chiếc đuôi dài nhé.'],
+      ['đ[i] bộ', 'Đi viết bằng đ và i. Con tìm chữ có chấm nhé.'],
+      ['con ch[i]m', 'Chim có vần im. Chữ i đứng trước m.'],
+      ['[y]ên xe', 'Yên là chỗ ngồi trên xe. Yên bắt đầu bằng y.'],
+    ]),
+  },
+  {
+    title: 'Phân biệt ai và ay',
+    guide: 'Nghe cả cụm rồi chọn chữ cuối. Đọc từng cặp để thấy đổi i thành y thì nghĩa của tiếng cũng đổi.',
+    items: fill(['i', 'y'], [
+      ['bàn ta[y]', 'Tay để cầm bút. Tay có vần ay, cuối là y.'],
+      ['ta[i] nghe', 'Tai để nghe. Tai có vần ai, cuối là i.'],
+      ['hoa ma[i]', 'Mai là tên một loài hoa. Mai có vần ai.'],
+      ['ma[y] áo', 'May áo cần kim và chỉ. May có vần ay.'],
+      ['ăn cha[y]', 'Ăn chay là ăn không có thịt, cá. Chay có vần ay.'],
+      ['cha[i] nước', 'Chai để đựng nước. Chai có vần ai.'],
+    ]),
   },
 );

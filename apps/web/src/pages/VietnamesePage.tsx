@@ -1,8 +1,8 @@
 import { shuffleOrder } from '@solo/core';
 import { useEffect, useState } from 'react';
-import { lessons } from '../../../../languages/vi/src/reading.ts';
+import { lessons, letterNames } from '../../../../languages/vi/src/reading.ts';
 import type { Exercise } from '../../../../languages/vi/src/reading.ts';
-import { SpeakButton } from '../components/SpeakButton.tsx';
+import { NavIcon } from '../components/NavIcon.tsx';
 import { SpeechProvider, useSpeech } from '../speech/SpeechProvider.tsx';
 import { stopCurrentSound } from '../speech/sound-bus.ts';
 import { useServices } from '../state.tsx';
@@ -25,13 +25,77 @@ function restore(key: string): Practice {
   return { errors: {} };
 }
 
+function letterName(value: string) {
+  return value === 'i' || value === 'y' ? letterNames[value] : undefined;
+}
+
+function instruction(item: Exercise) {
+  if (letterName(item.answer)) return 'Điền i ngắn hay y dài?';
+  if (item.oral) return 'Con đọc to nhé!';
+  if (item.dictation) return 'Nghe rồi viết tiếng còn thiếu.';
+  if (item.parts) return 'Tiếng này có vần nào?';
+  if (item.chunks) return 'Xếp thành câu.';
+  if (item.options.includes('ưu')) return 'Chọn vần, chưa thêm dấu thanh.';
+  if (item.prompt.includes('…')) return 'Điền chữ còn thiếu.';
+  if (item.prompt.includes('+')) return 'Ghép lại thành tiếng nào?';
+  return 'Chạm vào tiếng con tìm được.';
+}
+
 function feedback(item: Exercise, choice: string) {
+  if (item.chunks) return choice.startsWith(item.chunks[0]!)
+    ? 'Đầu câu đúng rồi. Con đặt cụm có dấu chấm ở cuối nhé.'
+    : `Tìm chữ hoa. Đặt “${item.chunks[0]}” ở đầu câu nhé.`;
+  if (item.dictation) return `Con viết “${choice}”. Thử viết “${item.answer}” nhé. ${item.tip}`;
   if (!item.parts) return item.tip;
   const [vowel, last] = item.answer;
-  return [
-    choice[0] !== vowel ? `Nhìn chữ giữa: con chọn “${choice[0]}”, trong tiếng này là “${vowel}”.` : '',
-    choice[1] !== last ? `Chữ cuối là “${last}”, con vừa chọn “${choice[1]}”.` : '',
-  ].join(' ');
+  const hints = [];
+  if (choice[0] !== vowel) hints.push(vowel === 'ă' ? 'Tìm ă có nét cong như cái bát.' : 'Tìm â có mái nhọn.');
+  if (choice[1] !== last) hints.push(`Chữ cuối là “${last}”.`);
+  return hints.join(' ');
+}
+
+function Listen({ text, label, slow = false }: { text: string; label: string; slow?: boolean }) {
+  const speaker = useSpeech();
+  const owner = (slow ? 'slow-' : 'listen-') + text;
+  const playing = speaker.playing && speaker.playingOwner === owner;
+  return <button type="button" className="btn vi-listen" aria-label={label} data-playing={playing}
+    disabled={!speaker.canSpeak(text, 'vi-VN')}
+    onClick={() => speaker.speak(text, 'vi-VN', { owner, rate: slow ? 0.75 : 1 })}>
+    <NavIcon name="practice" />{label}
+  </button>;
+}
+
+function Result({ item, solved, choice, first }: { item: Exercise; solved: boolean; choice: string; first: string }) {
+  const previous = solved ? first : choice;
+  const name = letterName(item.answer);
+  const priorName = letterName(previous);
+  const [left, right] = item.prompt.split('…');
+  const correction = item.parts ? 'Chưa đúng. Nhìn lại vần nhé!' : 'Chưa đúng. Con thử lại nhé!';
+  return <div className="vi-result" data-kind={solved ? 'yes' : 'retry'}>
+    <div role="status" aria-atomic="true">
+      <strong className="vi-verdict"><NavIcon name={solved ? 'check' : 'close'} />
+        {solved ? `Đúng rồi! ${item.audio}` : correction}</strong>
+      {item.filled ? <div className="vi-completed">{left}<mark>{item.filled}</mark>{right}</div> : null}
+      {!solved ? <p>{feedback(item, choice)}</p> : null}
+      {item.parts ? <div className="vi-join">
+        <b>{item.answer[0]} + {item.answer[1]}</b> → <b>{item.answer}</b> → <b>{item.prompt}</b>
+      </div> : solved ? <p>{item.tip}</p> : null}
+    </div>
+    {name ? <div className="vi-compare">
+      {previous !== item.answer && priorName ? <Listen text={priorName} label={'Nghe ' + priorName} /> : null}
+      <Listen text={name + '|' + item.audio} label={'Nghe ' + name + ' và cả từ'} />
+    </div> : null}
+    {item.parts ? <div className="vi-compare">
+      {previous !== item.answer ? <Listen slow text={previous} label={`Nghe lại vần ${previous}`} /> : null}
+      <Listen slow text={item.answer} label={`Nghe ${previous === item.answer ? 'lại ' : ''}vần ${item.answer}`} />
+    </div> : null}
+    {item.parts ? <details>
+      <summary>Ghép từng bước</summary>
+      <p>{item.answer} + {item.parts[2]} → {item.prompt.slice(item.parts[0]!.length)}</p>
+      <p>{item.parts[0]} + {item.prompt.slice(item.parts[0]!.length)} → {item.prompt}</p>
+      <Listen slow text={item.answer + '|' + item.audio} label={`Nghe ${item.answer} rồi nghe ${item.audio}`} />
+    </details> : null}
+  </div>;
 }
 
 export default function VietnamesePage() {
@@ -106,15 +170,18 @@ function Reading({ storageKey }: { storageKey: string }) {
   const order = item ? [...shuffleOrder(item.options.length, round.seed + ':' + id)] : [];
   if (item?.chunks && order.every((n, i) => n === i)) order.reverse();
 
-  return <section className="vi-reading">
-    <button className="btn btn-ghost" onClick={() => { stopCurrentSound(); setMenu(true); }}>‹ Danh sách bài</button>
+  return <section className="vi-reading vi-playing">
+    <button className="btn btn-ghost vi-back" onClick={() => { stopCurrentSound(); setMenu(true); }}>‹ Danh sách bài</button>
     {item ? <div key={id} className="card vi-stage">
-      <p>{lesson?.title} · Câu {index + 1}/{round.ids.length}</p>
+      <div className="vi-top"><span>{lesson?.title}</span><b>Câu {index + 1}/{round.ids.length}</b></div>
       <progress max={round.ids.length} value={index + Number(round.solved)} aria-label="Tiến độ" />
-      <p>{item.oral ? 'Con nhìn chữ rồi đọc thành tiếng.' : item.dictation ? 'Nghe cả câu rồi gõ tiếng còn thiếu.' : item.parts ? 'Tiếng này có vần nào?' : item.prompt.includes('…') ?
-        item.options.includes('ưu') ? 'Chọn vần trước khi thêm dấu thanh.' : 'Điền chữ còn thiếu.' :
-        item.prompt.includes('+') ? 'Ghép thành tiếng nào?' : 'Đọc rồi chọn.'}</p>
-      <h1 className={item.parts ? 'vi-word' : undefined}>{item.prompt}</h1>
+      <p className="vi-instruction">{instruction(item)}</p>
+      <h1 className={item.parts || (item.oral && !item.prompt.includes(' ')) ? 'vi-word' : undefined}>{item.prompt}</h1>
+      <div className="vi-speakers">
+        <Listen text={item.audio} label={item.dictation ? 'Nghe câu' : 'Nghe mẫu'} />
+        <Listen text={item.audio} label="Nghe chậm" slow />
+      </div>
+      {speaker.failedOwner ? <p role="alert">Chưa nghe được. Con chạm nút nghe lần nữa nhé.</p> : null}
       {item.oral ? <>
         {index === 0 && lesson ? <details className="vi-coach">
           <summary>Cách kèm bé đọc bài này</summary><p>{lesson.guide}</p>
@@ -122,8 +189,7 @@ function Reading({ storageKey }: { storageKey: string }) {
         <OralPractice item={item} checked={round.solved} needsReview={Boolean(mistaken)}
           onMark={read => choose(read ? item.answer : 'Còn đánh vần hoặc cần gợi ý')} />
       </> : null}
-      {item.dictation ? <>
-        <SpeakButton lang="vi-VN" text={item.audio} label="Nghe câu" audioOnly />
+      {item.dictation ? (
         <form className="vi-writing" onSubmit={event => {
           event.preventDefault();
           const value = round.writing?.trim().toLocaleLowerCase('vi').normalize('NFC');
@@ -138,49 +204,49 @@ function Reading({ storageKey }: { storageKey: string }) {
             onChange={event => save({ errors, round: { ...round, writing: event.target.value } })} />
           {!round.solved ? <button className="btn btn-primary" disabled={!round.writing?.trim()}>Kiểm tra</button> : null}
         </form>
-      </> : null}
+      ) : null}
       {item.chunks ? <>
         <div className="vi-line">{round.solved ? item.answer : round.tiles.map(tile =>
           <button className="btn btn-ghost" key={tile} onClick={() => save({ errors, round: { ...round, tiles: round.tiles.filter(t => t !== tile) } })}>{tile}</button>)}</div>
         {!round.solved ? <small>Chạm lại một cụm để bỏ chọn.</small> : null}
       </> : null}
-      {order.length ? <div className="vi-options">{order.map(n => {
+      {order.length && !(item.chunks && round.solved) ? <div className="vi-options vi-answers" data-letters={Boolean(letterName(item.answer))}>{order.map(n => {
         const value = item.options[n]!;
+        const correct = Boolean(first && !item.chunks && value === item.answer);
+        const incorrect = !item.chunks && !correct && (value === first || value === round.last);
         return <button key={value} type="button" className="btn btn-ghost"
           disabled={round.solved || round.tiles.includes(value) || (!item.chunks && (value === first || value === round.last))}
-          data-right={round.solved && value === item.answer}
+          data-right={correct} data-wrong={incorrect}
+          data-playing={speaker.playingOwner === 'choice-' + value}
+          aria-description={correct ? 'Đáp án đúng' : incorrect ? 'Đã chọn sai' : undefined}
           onClick={() => {
             if (!item.chunks) {
-              if (item.parts) speaker.speak(value, 'vi-VN');
+              const sound = item.parts ? value : letterName(value);
+              if (sound) speaker.speak(sound, 'vi-VN', { owner: 'choice-' + value });
               choose(value);
               return;
             }
             const tiles = [...round.tiles, value];
             if (tiles.length === order.length) choose(tiles.join(' '));
             else save({ errors, round: { ...round, tiles } });
-          }}>{value}</button>;
+          }}>{value}{correct || incorrect ? <span className="vi-sign"><NavIcon name={correct ? 'check' : 'close'} /></span> : null}</button>;
       })}</div> : null}
-      {!item.oral ? <div role="status">
-        {round.solved ? <strong>Đúng rồi! {item.audio}</strong> : mistaken ? <p>Con vừa trả lời “{round.last}”. {feedback(item, round.last ?? first)} Thử lại nhé!</p> : null}
-        {first && item.parts ? <div className="vi-parts">
-          <div>{item.answer[0]} + {item.answer[1]} → <strong>{item.answer}</strong></div>
-          <div>{item.answer} + {item.parts[2]} → <strong>{item.prompt.slice(item.parts[0]!.length)}</strong></div>
-          <div>{item.parts[0]} + {item.prompt.slice(item.parts[0]!.length)} → <strong>{item.prompt}</strong></div>
-        </div> : null}
-        {round.solved ? <p>{item.tip}</p> : null}
-      </div> : null}
-      {item.parts && round.last ? <SpeakButton lang="vi-VN" text={round.last}
-        label={`Nghe lại vần ${round.last}`} slow={false} /> : null}
-      {!item.oral && !item.dictation ? <SpeakButton lang="vi-VN" text={item.audio} label="Nghe mẫu" /> : null}
-      {round.solved ? <button className="btn btn-primary" onClick={() => {
+      {!item.oral && first ? <Result item={item} solved={round.solved} first={first} choice={round.last ?? first} /> : null}
+      {round.solved ? <button className="btn btn-primary vi-next" onClick={() => {
         stopCurrentSound();
         save({ errors, round: { ...round, index: index + 1, last: '', writing: '', solved: false } });
-      }}>{index + 1 === round.ids.length ? 'Xem kết quả' : 'Câu tiếp theo'}</button> : null}
+      }}>{index + 1 === round.ids.length ? 'Xem kết quả' : 'Câu tiếp theo'}<NavIcon name="arrow" /></button> : null}
     </div> : <div className="card vi-stage">
       <h1>{round.ids.every(key => questions[key]!.oral) ? 'Đọc trơn ngay lần đầu' : 'Đúng ngay lần đầu'} {round.ids.length - wrong.length}/{round.ids.length}</h1>
       {wrong.map(key => {
         const q = questions[key]!;
-        return <article key={key}><b>{q.prompt}</b><p>{q.oral ? round.first[round.ids.indexOf(key)] : `Con trả lời ${round.first[round.ids.indexOf(key)]} → Đáp án ${q.answer}`}</p>{q.tip ? <small>{q.tip}</small> : null}</article>;
+        return <article key={key}><b>{q.prompt}</b>
+          {q.oral ? <p>Cùng đọc lại một lần nữa.</p> : <>
+            <p className="vi-summary-miss">✕ Con chọn {round.first[round.ids.indexOf(key)]}</p>
+            <p className="vi-summary-hit">✓ Đúng là {q.answer}</p>
+          </>}
+          <Listen text={q.audio} label="Nghe mẫu" />
+        </article>;
       })}
       {wrong.length ? <button className="btn btn-primary" onClick={() => begin(wrong)}>Ôn lại {wrong.length} câu vừa nhầm</button> : <p>Con đã làm đúng cả lượt. Hãy đọc lại cho thầy cô nghe nhé!</p>}
       <button className="btn btn-ghost" onClick={() => { save({ errors }); setMenu(true); }}>Chọn bài khác</button>
@@ -199,8 +265,10 @@ function OralPractice({ item, checked, needsReview, onMark }: {
     {help ? <div className="vi-parts">
       {item.oral?.map(step => <div key={step}>{step}</div>)}
     </div> : null}
-    <SpeakButton lang="vi-VN" text={item.audio} label="Nghe mẫu" />
-    {checked ? <p role="status">{needsReview ? 'Đã lưu để ôn. Con có thể ghép rồi đọc lại một lượt.' : 'Đã đánh dấu đọc trơn.'}</p>
+    {checked ? <div role="status" className="vi-result" data-kind={needsReview ? 'review' : 'yes'}>
+      <strong className="vi-verdict"><NavIcon name={needsReview ? 'review' : 'check'} />
+        {needsReview ? 'Đã lưu để ôn. Mình cùng đọc lại nhé!' : 'Con đã đọc trơn rồi!'}</strong>
+    </div>
       : <div className="vi-fluency-mark">
         <p>Người lớn đánh dấu theo lần bé tự đọc đầu tiên.</p>
         <div className="vi-options">
