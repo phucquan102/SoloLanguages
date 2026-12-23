@@ -9,7 +9,7 @@ export interface DailyTestRun {
   readonly answers:Answers;
   readonly input?:AnswerInput|undefined;
   readonly pending?:GradeOutcome|undefined;
-  readonly delivery:'active'|'pending';
+  readonly delivery:'active'|'pending'|'confirmed';
 }
 export interface DailyTestDraftStore {
   readonly fingerprint:string;
@@ -54,14 +54,14 @@ export function createDailyTestDraftStore(storage:KeyValueStorage|undefined,key:
   function parse(value:unknown):DailyTestRun|undefined {
     if(!record(value)||value.version!==1||(value.fingerprint!==fingerprint &&
       !(previous !== null && value.fingerprint === previous && value.delivery === 'active'))||typeof value.seed!=='string'||!value.seed.length||value.seed.length>200
-      ||!Array.isArray(value.answers)||value.answers.length>questions.length||typeof value.held!=='boolean'||!['active','pending'].includes(String(value.delivery)))return;
+      ||!Array.isArray(value.answers)||value.answers.length>questions.length||typeof value.held!=='boolean'||!['active','pending','confirmed'].includes(String(value.delivery)))return;
     let run=newDailyTestRun(questions,value.seed);
     for(const [index,answer] of value.answers.entries()){
       const q=questions[index];
       if(!record(answer)||answer.questionId!==q?.id||!validInput(q,answer.input)||typeof answer.input==='string'&&!answer.input.trim())return;
       run=accept(run,answer.input,gradeOutcome(grader,q!,answer.input),questions);
     }
-    if((value.delivery==='pending')!==run.session.finished)return;
+    if((value.delivery!=='active')!==run.session.finished)return;
     if(value.input!==undefined){
       if(run.session.finished||!validInput(questions[run.session.index],value.input))return;
       run={...run,input:value.input};
@@ -70,7 +70,7 @@ export function createDailyTestDraftStore(storage:KeyValueStorage|undefined,key:
       if(run.input===undefined||typeof run.input==='string'&&!run.input.trim())return;
       run={...run,pending:gradeOutcome(grader,questions[run.session.index]!,run.input)};
     }
-    return run;
+    return value.delivery === 'confirmed' ? { ...run, delivery: 'confirmed' } : run;
   }
   return {
     fingerprint,

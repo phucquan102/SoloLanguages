@@ -108,6 +108,7 @@ function TestRunner({ testId, dayId, mock }: { readonly testId: string; readonly
             key={`${dailyKey}:${dailyDraft.fingerprint}:${attempt}`}
             draftStore={dailyDraft}
             passRatio={test.passRatio}
+            hasSavedResult={own(progress.tests, testId) !== undefined}
             questions={resolved.questions}
             paysXp={!passedBefore.current}
             online={Boolean(server)}
@@ -127,6 +128,7 @@ function TestRunner({ testId, dayId, mock }: { readonly testId: string; readonly
 interface AttemptProps {
   readonly draftStore:DailyTestDraftStore;
   readonly passRatio: number;
+  readonly hasSavedResult: boolean;
   readonly questions: readonly Question[];
   /** False when the test was passed earlier: this attempt earns no XP. */
   readonly paysXp: boolean;
@@ -138,13 +140,18 @@ interface AttemptProps {
   readonly onDiscard:()=>void;
 }
 
-function Attempt({ passRatio, questions, paysXp, dayId, nextDayId, onSubmitted, onRetake, onDiscard, online, draftStore }: AttemptProps) {
+function Attempt({ passRatio, hasSavedResult, questions, paysXp, dayId, nextDayId, onSubmitted, onRetake, onDiscard, online, draftStore }: AttemptProps) {
   const { entry, course } = useCourse();
-  const [loaded]=useState(()=>draftStore.load());
+  const [loaded] = useState(() => {
+    const stored = draftStore.load();
+    return !hasSavedResult && stored.run?.delivery === 'confirmed'
+      ? { status: 'missing' as const, run: undefined }
+      : stored;
+  });
   const [run,setRun]=useState(()=>loaded.run??newDailyTestRun(questions,`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`));
   const live=useRef(run);
   const {session,pending,seed}=run;
-  const reported = useRef(run.delivery==='pending');
+  const reported = useRef(run.delivery !== 'active');
   const [confirmedScore, setConfirmedScore] = useState<TestScore>();
   const [saveError, setSaveError] = useState(run.delivery==='pending');
   const [draftError,setDraftError]=useState(loaded.status==='unavailable');
@@ -153,7 +160,7 @@ function Attempt({ passRatio, questions, paysXp, dayId, nextDayId, onSubmitted, 
   const update=(next:DailyTestRun|undefined)=>{if(!next)return;live.current=next;persist(next);setRun(next);};
   useEffect(()=>{if(live.current.delivery==='active')setDraftError(!draftStore.save(live.current));},[draftStore]);
   const localScore = useMemo(() => (session.finished ? scoreTest(session.answers, passRatio) : undefined), [session, passRatio]);
-  const score = confirmedScore;
+  const score = confirmedScore ?? (run.delivery === 'confirmed' ? localScore : undefined);
   const question = questions[session.index];
 
   useEffect(() => {
@@ -161,7 +168,15 @@ function Attempt({ passRatio, questions, paysXp, dayId, nextDayId, onSubmitted, 
     reported.current = true;
     // A reload while the server response is pending must not submit this attempt twice.
     if(online&&!draftStore.save(live.current)){setDraftError(true);setSaveError(true);return;}
-    const saved=(result:TestScore)=>{if(!draftStore.clear(seed))setDraftError(true);setConfirmedScore(result);};
+    const saved = (result: TestScore) => {
+      const current = draftStore.load().run;
+      if (!current || current.seed === seed) {
+        const completed: DailyTestRun = { ...live.current, delivery: 'confirmed' };
+        setDraftError(!draftStore.save(completed));
+        live.current = completed;
+      }
+      setConfirmedScore(result);
+    };
     try{
       const response = onSubmitted(localScore, live.current.answers);
       if (response) void response.then(saved).catch(() => setSaveError(true));
@@ -189,11 +204,16 @@ function Attempt({ passRatio, questions, paysXp, dayId, nextDayId, onSubmitted, 
         <p className="score">{t('test.score', { correct: score.correct, total: score.total, percent: score.percent })}</p>
         <p className="muted">{t('test.threshold', { percent, required: score.required, total: score.total })}</p>
         <Notice tone={score.passed ? 'info' : 'warn'}>
-          {score.passed && paysXp ? t('test.xpFirst', { n: DAILY_TEST_XP }) : t('test.xpNone')}
+          {loaded.run?.delivery === 'confirmed' ? t('test.resultRestored') : score.passed && paysXp ? t('test.xpFirst', { n: DAILY_TEST_XP }) : t('test.xpNone')}
         </Notice>
+        {draftError ? <Notice tone="warn">{t('test.draftUnavailable')}</Notice> : null}
         <DailyTestReview entry={entry} questions={questions} answers={run.answers} wrongQuestionIds={score.wrongQuestionIds} />
         <div className="actions">
-          <button type="button" className="btn btn-ghost" onClick={() => onRetake(score)}>{t('test.retake')}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => {
+            const current = draftStore.load().run;
+            if (!current || current.seed !== seed || draftStore.clear(seed)) onRetake(score);
+            else setDraftError(true);
+          }}>{t('test.retake')}</button>
           {score.passed && nextDay?.unlocked ? <Link className="btn btn-ghost" to={paths.day(entry.language, entry.course, nextDay.day.id)}>{t('test.nextDay')}</Link> : null}
           <Link className="btn btn-primary" to={paths.day(entry.language, entry.course, dayId)}>{t('test.backToToday')}</Link>
         </div>

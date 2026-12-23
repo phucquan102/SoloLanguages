@@ -53,8 +53,15 @@ describe('Daily Test', () => {
     expect(firstQuestion.open).toBe(true);
     expect(firstQuestion.querySelector('dd')?.textContent).toBe('q');
     expect(store.loadProgress(scope).value.tests.t1?.attempts).toBe(1);expect(store.loadProgress(scope).value.xp).toBe(25);
-    expect(localStorage.getItem(dailyTestDraftKey({accountId:null,...scope,testId:'t1'}))).toBeNull();
-    view.unmount();renderApp(`${base}/test/t1`,{storage,catalog});await screen.findByText('Câu 1/4');expect(store.loadProgress(scope).value.tests.t1?.attempts).toBe(1);
+    const snapshot = JSON.parse(localStorage.getItem(dailyTestDraftKey({accountId:null,...scope,testId:'t1'}))!);
+    expect(snapshot.delivery).toBe('confirmed');
+    view.unmount();
+    renderApp(`${base}/test/t1`,{storage,catalog});
+    await screen.findByText('Kết quả: 3/4 câu đúng (75%)');
+    const restored = within(screen.getByRole('region', { name: 'Xem lại bài làm' }));
+    const wrong = restored.getByText('Câu 1', { selector: 'summary span' }).closest('details')!;
+    expect(wrong.querySelector('dd')?.textContent).toBe('q');
+    expect(store.loadProgress(scope).value.tests.t1?.attempts).toBe(1);
   });
   it('rejects a stale draft when test questions change, with a visible explanation',async()=>{
     const {storage}=readyStorage(),first=renderApp(`${base}/test/t1`,{storage});await screen.findByText('Câu 1/4');fireEvent.click(screen.getByLabelText('p'));click('Câu tiếp theo');first.unmount();

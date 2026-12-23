@@ -239,6 +239,33 @@ describe('server-backed learner experience', () => {
     await screen.findByText('Bạn nhận +10 XP.');
   });
 
+  it('restores a confirmed Daily Test result and wrong answers without resubmitting', async () => {
+    const app = await setup();
+    const scope = { language: LANG, course: COURSE };
+    await app.client.lesson(scope, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
+    await app.client.lesson(scope, 'm2', 'l2', 1, [{ questionId: 'q2', input: 'hello' }]);
+    const view = app.mount(`${base}/test/t1`);
+    await screen.findByRole('heading', { name: 'Daily Test' });
+    for (const answer of ['q', 'q', 'p']) {
+      fireEvent.click(screen.getByLabelText(answer));
+      click('Câu tiếp theo');
+    }
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ok' } });
+    click('Nộp bài');
+    await screen.findByText('Kết quả: 3/4 câu đúng (75%)');
+    const review = () => screen.getByRole('region', { name: 'Xem lại bài làm' });
+    const wrong = review().querySelector('details[open]')!.textContent;
+    expect(wrong).toContain('q');
+    view.unmount();
+    app.mount(`${base}/test/t1`);
+    await screen.findByText('Kết quả: 3/4 câu đúng (75%)');
+    expect(review().querySelector('details[open]')?.textContent).toBe(wrong);
+    expect((await app.client.progress(scope)).progress.tests.t1?.attempts).toBe(1);
+    expect(app.bodies.filter(item => item.path.endsWith('/tests/t1/submit'))).toHaveLength(1);
+    click('Làm lại test');
+    await screen.findByText('Câu 1/4');
+  });
+
   it('shows server results for Daily Tests and persists learned-word reviews', async () => {
     const app = await setup();
     await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);

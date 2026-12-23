@@ -300,6 +300,7 @@ export const appMessages = {
   'test.missing': 'Có {n} câu hỏi của bài test chưa có nội dung và đã bị bỏ qua.',
   'test.next': 'Câu tiếp theo',
   'test.submit': 'Nộp bài',
+  'test.resultRestored': 'Đã mở lại kết quả của lượt gần nhất trên trình duyệt này.',
   'test.result': 'Kết quả Daily Test',
   'test.score': 'Kết quả: {correct}/{total} câu đúng ({percent}%)',
   'test.threshold': 'Ngưỡng đạt: {percent}% (cần ít nhất {required}/{total} câu đúng).',
