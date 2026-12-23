@@ -78,16 +78,37 @@ export class ApiClient {
     if (intent === 'link' && this.account) params.set('account', this.account.id);
     return `${this.base}/v1/auth/google?${params}`;
   }
+  private async withLessonDeadline<T>(duration: number, send: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), duration);
+    try {
+      return await send(controller.signal);
+    } catch (error) {
+      this.account?.signal?.throwIfAborted();
+      if (controller.signal.aborted) throw new RequestError(408, 'lesson_request_timeout');
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   me(signal?: AbortSignal) { return this.request<AuthResponse>('/v1/me', 'GET', undefined, signal); }
   login(email: string, password: string) { return this.request<AuthResponse>('/v1/auth/login', 'POST', { email, password }); }
   register(email: string, password: string, displayName: string) { return this.request<AuthResponse>('/v1/auth/register', 'POST', { email, password, displayName }); }
   logout() { return this.request<void>('/v1/auth/logout', 'POST'); }
   profile(input: ProfileUpdate) { return this.request<ProfileSnapshot>('/v1/me/profile', 'PATCH', input); }
   progress(scope: ProgressScope, signal?: AbortSignal) { return this.request<LearningSnapshot>(snapshotPath(scope, 'progress'), 'GET', undefined, signal); }
+  confirmLessonProgress(scope: ProgressScope) {
+    return this.withLessonDeadline(15_000, signal => this.progress(scope, signal));
+  }
   placement(scope:ProgressScope,revision:number,testId:string,answers:Answers,usedTranscript:boolean){return this.request<LearningSnapshot>(snapshotPath(scope, 'placement'),'POST',{revision,testId,answers,usedTranscript});}
   startingPoint(scope:ProgressScope,revision:number,dayId:string,source:'manual'|'assessment'){return this.request<LearningSnapshot>(snapshotPath(scope, 'starting-point'),'PATCH',{revision,dayId,source});}
   lesson(scope: ProgressScope, questId: string, lessonId: string, revision: number, answers: Answers) {
-    return this.request<LessonResponse<LearningSnapshot>>(snapshotPath(scope, `quests/${segment(questId)}/lessons/${segment(lessonId)}/submit`), 'POST', { revision, answers });
+    return this.withLessonDeadline(25_000, signal =>
+      this.request<LessonResponse<LearningSnapshot>>(
+        snapshotPath(scope, `quests/${segment(questId)}/lessons/${segment(lessonId)}/submit`), 'POST', { revision, answers }, signal,
+      ),
+    );
   }
   test(scope: ProgressScope, testId: string, revision: number, answers: Answers) {
     return this.request<TestResponse<LearningSnapshot>>(snapshotPath(scope, `tests/${segment(testId)}/submit`), 'POST', { revision, answers });

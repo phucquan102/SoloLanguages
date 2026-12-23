@@ -282,7 +282,7 @@ function OnlineCourseProvider({ entry, children, loading }: { readonly entry: Ca
           // never replay a submission or infer success from a previous completion.
           if (!(error instanceof RequestError) || !alive.current ||
             (error.status !== 0 && error.status !== 408 && error.status < 500)) throw error;
-          const current = await remote!.client.progress(scope);
+          const current = await remote!.client.confirmLessonProgress(scope);
           if (current.revision === revision) return { ...current, completed: false, retry: true };
           if (current.revision > revision && !wasDone && current.progress.lessonsDone[lessonId] !== undefined) {
             return { ...current, completed: true };

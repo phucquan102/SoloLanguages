@@ -78,6 +78,28 @@ describe('admin navigation for signed-in users', () => {
   });
 });
 
+it('times out a stalled lesson submission and confirmation without cancelling the account', async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi.fn<typeof fetch>((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+    }));
+    const account = new AbortController();
+    const client = new ApiClient('/api', fetcher).forAccount('qa', account.signal);
+    const scope = { language: LANG, course: COURSE };
+    const submit = expect(client.lesson(scope, 'm1', 'l1', 0, [])).rejects.toMatchObject({ status: 408 });
+    await vi.advanceTimersByTimeAsync(25_000);
+    await submit;
+    const confirm = expect(client.confirmLessonProgress(scope)).rejects.toMatchObject({ status: 408 });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await confirm;
+    expect(account.signal.aborted).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe('server-backed learner experience', () => {
   it('schedules recall once for a due word and preserves XP and paused vocabulary', async () => {
     const app = await setup();
