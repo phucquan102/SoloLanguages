@@ -1,5 +1,5 @@
 type Item = readonly [prompt: string, correct: string, other1: string, other2: string, other3: string, explanation: string];
-interface Scene { readonly source: string; readonly items: readonly Item[] }
+export interface Scene { readonly source: string; readonly items: readonly Item[] }
 const gist = '중심 생각으로 가장 알맞은 것을 고르십시오.';
 const fact = '내용과 같은 것을 고르십시오.';
 

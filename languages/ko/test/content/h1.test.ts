@@ -1,3 +1,4 @@
+import { coreQuestions } from './listening-check.ts';
 import { describe, expect, it } from 'vitest';
 import { validateContentPack } from '@solo/content-schema';
 import type { ContentPack, Lesson, LessonBlock, Question } from '@solo/content-schema';
@@ -39,7 +40,7 @@ const textOf = (value: unknown): string[] => typeof value === 'string' ? [value]
 const modeOf = (question: Question) => question.extensions?.['ko:answer-mode'];
 const listeningOf = (question: Question) => question.stimulus === undefined ? undefined
   : { speak: question.stimulus.text, fallback: question.stimulus.fallback.prompt as { vi: string } };
-const byId = new Map(allQuestions.map((question) => [question.id, question]));
+const byId = new Map([...practice, ...pack.assessments].map((question) => [question.id, question]));
 const HANGUL_RUN = /[ᄀ-ᇿㄱ-ㆎ가-힣]+/gu;
 const hangulOf = (text: string): string[] => text.match(HANGUL_RUN) ?? [];
 /** Backticked romanization in a stem, e.g. "đọc là `eo`". */
@@ -370,7 +371,7 @@ describe('H1 listening (core `stimulus`) and its non-audio fallback (plan decisi
     }
   });
 
-  it('keeps listening within the plan caps: at most 3 of 10 in a Daily Test and 6 of 20 in the checkpoint', () => {
+  it('keeps listening within the plan caps: at most 3 in a Daily Test and 6 in the checkpoint', () => {
     for (const test of h1Tests) {
       const count = test.questionIds.filter((id) => byId.get(id)!.stimulus !== undefined).length;
       expect(count, test.id).toBeLessThanOrEqual(test.kind === 'unit' ? 6 : 3);
@@ -482,9 +483,9 @@ describe('H1 schedule, tests and quests', () => {
     expect(fromTable).toEqual(SLUGS);
   });
 
-  it('keeps each Daily Test at 10 questions in 4/3/3 order with at least 3 typed and a 0.85 pass ratio', () => {
+  it('keeps the 10 core Daily Test questions in 4/3/3 order with at least 3 typed and a 0.85 pass ratio', () => {
     for (const slug of ['h1-day1', 'h1-day2']) {
-      const questions = test(slug).questionIds.map((id) => byId.get(id)!);
+      const questions = coreQuestions(test(slug).questionIds.map((id) => byId.get(id)!));
       expect(questions, slug).toHaveLength(10);
       expect(questions.map(({ category }) => category), slug).toEqual([
         'lesson-a', 'lesson-a', 'lesson-a', 'lesson-a', 'lesson-b', 'lesson-b', 'lesson-b', 'review', 'review', 'review',

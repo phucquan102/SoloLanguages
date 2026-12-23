@@ -1,3 +1,4 @@
+import { coreQuestions } from './listening-check.ts';
 import { describe, expect, it } from 'vitest';
 import { validateContentPack } from '@solo/content-schema';
 import type { LessonBlock, Question } from '@solo/content-schema';
@@ -73,7 +74,7 @@ export function registerTopikSuite(cfg: TopikUnitSuite): void {
   const allQuestions = [...practice, ...assessments];
   const unitDays = pack.days!.filter(({ unitId }) => unitId === cfg.unitId);
   const unitTests = pack.tests!.filter(({ id }) => id.startsWith(`ko:test:${slugPrefix}-`));
-  const byId = new Map(allQuestions.map((question) => [question.id, question]));
+  const byId = new Map([...practice, ...pack.assessments].map((question) => [question.id, question]));
   const options = koCurriculumOptions(pack);
   const context = {
     language: language.manifest.code,
@@ -397,7 +398,7 @@ export function registerTopikSuite(cfg: TopikUnitSuite): void {
       }
     });
 
-    it('keeps listening within the plan caps: at most 3 of 10 in a Daily Test and 6 of 20 in the checkpoint', () => {
+    it('keeps listening within the plan caps: at most 3 in a Daily Test and 6 in the checkpoint', () => {
       for (const row of unitTests) {
         const count = row.questionIds.filter((id) => byId.get(id)!.stimulus !== undefined).length;
         expect(count, row.id).toBeLessThanOrEqual(row.kind === 'unit' ? 6 : 3);
@@ -429,10 +430,10 @@ export function registerTopikSuite(cfg: TopikUnitSuite): void {
       for (const day of unitDays) expect(day.stageId).toBe(stageId);
     });
 
-    it('keeps each Daily Test at 10 questions in 4/3/3 order with at least 3 typed', () => {
+    it('keeps the 10 core Daily Test questions in 4/3/3 order with at least 3 typed', () => {
       for (const day of cfg.dailyDays) {
         const row = cfg.schedule.find((item) => item.day === day)!;
-        const questions = test(row.test.slug).questionIds.map((id) => byId.get(id)!);
+        const questions = coreQuestions(test(row.test.slug).questionIds.map((id) => byId.get(id)!));
         expect(questions, row.test.slug).toHaveLength(10);
         expect(questions.map(({ category }) => category), row.test.slug).toEqual([
           'lesson-a', 'lesson-a', 'lesson-a', 'lesson-a', 'lesson-b', 'lesson-b', 'lesson-b', 'review', 'review', 'review',
@@ -442,10 +443,10 @@ export function registerTopikSuite(cfg: TopikUnitSuite): void {
       }
     });
 
-    it('makes the checkpoint a 20-question test: 4 + 4 from its day and 12 review questions, at least 6 typed, with the planned review mix', () => {
+    it('keeps the 20 core checkpoint questions: 4 + 4 from its day and 12 review questions, at least 6 typed, with the planned review mix', () => {
       const row = cfg.schedule.find((item) => item.day === cfg.checkpoint.day)!;
       const checkpoint = test(row.test.slug);
-      const questions = checkpoint.questionIds.map((id) => byId.get(id)!);
+      const questions = coreQuestions(checkpoint.questionIds.map((id) => byId.get(id)!));
       expect(checkpoint.kind).toBe('unit');
       expect(questions).toHaveLength(20);
       const count = (category: string) => questions.filter((question) => question.category === category).length;

@@ -1,3 +1,4 @@
+import { dailyListening, withListening } from './daily-listening.ts';
 import type { ContentPack } from '@solo/content-schema';
 import stages from './stages.ts';
 import { vocabOf } from './vocab.ts';
@@ -28,9 +29,9 @@ const pack: ContentPack = {
   quests: parts.flatMap((part) => part.quests),
   units: parts.flatMap((part) => part.units),
   days: parts.flatMap((part) => part.days),
-  tests: [...parts.flatMap((part) => part.tests), fullTopik2Exam],
+  tests: [...parts.flatMap((part) => part.tests).map(withListening), fullTopik2Exam],
   placement: placementQuestions,
-  assessments: [...parts.flatMap((part) => part.assessments), ...fullTopik2Questions],
+  assessments: [...parts.flatMap((part) => part.assessments), ...fullTopik2Questions, ...dailyListening],
 };
 
 export default pack;

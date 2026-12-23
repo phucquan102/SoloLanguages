@@ -1,14 +1,14 @@
 import type { Question, Test } from '@solo/content-schema';
 import { questionKit, vi } from '../topik1/kit.ts';
-import { finalAssessments as foundation } from '../topik3/final-exam.ts';
+import { firstListening, middleReading } from './full-topik2-core.ts';
 import { listening, reading } from './full-topik2-items.ts';
 
 const kit = questionKit('languages/ko/src/content/topik-exams/full-topik2.ts', '2026-12-20T00:00:00.000Z');
 
-function expanded(scenes: typeof listening, audio: boolean, group = audio ? 'l' : 'r'): Question[] {
+function expanded(scenes: typeof listening, audio: boolean, group = audio ? 'l' : 'r', start = 31): Question[] {
   return scenes.flatMap(({ source, items }) => items.map(item => ({ source, item })))
     .map(({ source, item: [prompt, right, a, b, c, explanation] }, i) => {
-      const key = `topik2-pbt-${group}${i + 31}`;
+      const key = `topik2-pbt-${group}${i + start}`;
       const options = [a, b, c];
       const correctIndex = [2, 0, 3, 1, 1, 3, 0, 2][i % 8]!;
       options.splice(correctIndex, 0, right);
@@ -71,9 +71,9 @@ const grammarReading = expanded([
     items: [['빈칸에 들어갈 말로 가장 알맞은 것을 고르십시오.', '단정하기 어렵다', '확인한 바 있다', '주장해도 좋다', '강조할 필요가 있다', '이 자료만으로는 báo rằng dữ liệu chưa đủ. 단정하기 어렵다 diễn đạt giới hạn kết luận.']] },
 ], false, 'grammar');
 
-const heard = [...foundation.slice(0, 30), ...expanded(listening, true)];
-const read = [...grammarReading, ...foundation.slice(30, 56), ...expanded(reading, false)];
-export const fullTopik2Questions = [...heard.slice(30), ...grammarReading, ...read.slice(30), ...writing];
+const heard = [...expanded(firstListening, true, 'l', 1), ...expanded(listening, true)];
+const read = [...grammarReading, ...expanded(middleReading, false, 'r', 5), ...expanded(reading, false)];
+export const fullTopik2Questions = [...heard, ...read, ...writing];
 export const fullTopik2Exam: Test = {
   ...kit.meta({ declaration: 'fullTopik2Exam', item: 'pbt-01' }),
   id: 'ko:test:topik2-pbt-01',

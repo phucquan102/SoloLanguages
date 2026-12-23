@@ -56,3 +56,16 @@ describe('Daily Test draft',()=>{
     expect(createDailyTestDraftStore(storage,'draft',0.85,questions,rejecting).load().run?.session.answers[0]?.correct).toBe(false);
   });
 });
+
+it('resumes an unchanged Daily Test prefix when listening is appended', () => {
+  const storage = createMemoryStorage();
+  const old = createDailyTestDraftStore(storage, 'draft', 0.85, questions, grader);
+  const run = submitDailyTestInput(newDailyTestRun(questions, 'seed'), 0, questions, grader)!;
+  old.save(dailyTestWithInput(run, 'hel', questions)!);
+  const extra = choice('ko:assessment:daily-listen-h1-day1', ['a', 'b'], 0);
+  const updated = [...questions, extra];
+  const restored = createDailyTestDraftStore(storage, 'draft', 0.85, updated, grader).load().run!;
+  expect(restored).toMatchObject({ input: 'hel', session: { index: 1, finished: false } });
+  expect(submitDailyTestInput(restored, 'hello', updated, grader)?.session).toMatchObject({ index: 2, finished: false });
+  expect(createDailyTestDraftStore(storage, 'draft', 0.85, [questions[1]!, questions[0]!, extra], grader).load().status).toBe('invalid');
+});

@@ -46,3 +46,39 @@ describe('full TOPIK II paper-format mock', () => {
   expect(score.sectionScores?.map(s => s.points)).toEqual([100, 0, 100]);
  });
 });
+
+it('uses independent questions and source material for the full mock and Grade 3 final', () => {
+  const final = pack.tests!.find(test => test.id === 'ko:test:s3u12-day48')!;
+  const source = (id: string) => {
+    const q = questions.get(id)!;
+    return (q.stimulus?.text ?? q.passage ?? '').normalize('NFC').replace(/[\s\p{P}]/gu, '');
+  };
+  const seen = new Set(final.questionIds.map(source));
+  for (const id of fullTopik2Exam.questionIds) {
+    expect(final.questionIds).not.toContain(id);
+    expect(source(id), id).not.toBe('');
+    expect(seen.has(source(id)), id).toBe(false);
+  }
+});
+
+it('has listening every study day and appends one item only where needed', () => {
+  const additions = new Set<string>();
+  for (const day of pack.days!) {
+    const test = pack.tests!.find(test => test.id === day.testId)!;
+    const audio = test.questionIds.map(id => questions.get(id)!).filter(q => q.stimulus?.kind === 'audio');
+    expect(audio.length, test.id).toBeGreaterThan(0);
+    for (const q of audio.filter(item => item.id.startsWith('ko:assessment:daily-listen-'))) {
+      expect(q.id).toBe(test.id.replace('ko:test:', 'ko:assessment:daily-listen-'));
+      expect(test.questionIds.at(-1)).toBe(q.id);
+      expect(audio).toHaveLength(1);
+      expect(q.explanations).toBeDefined();
+      expect(q.kind).toBe('choice');
+      if (q.kind === 'choice') {
+        expect(new Set(q.options.map(option => JSON.stringify(option))).size).toBe(3);
+        expect(q.options[q.correctIndex]).toBeDefined();
+      }
+      additions.add(q.id);
+    }
+  }
+  expect(additions.size).toBe(96);
+});

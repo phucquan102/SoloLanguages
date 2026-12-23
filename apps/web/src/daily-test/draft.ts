@@ -44,9 +44,16 @@ export function continueDailyTest(run:DailyTestRun,questions:readonly Question[]
 }
 /** Recover the cursor from ordered submitted inputs and regrade them; never trust stored correctness/index. */
 export function createDailyTestDraftStore(storage:KeyValueStorage|undefined,key:string,passRatio:number,questions:readonly Question[],grader:Grader):DailyTestDraftStore {
-  const fingerprint=audioKey('daily-test-draft-v1',JSON.stringify({passRatio,questions:questions.map(({provenance:_p,review:_r,...q})=>q)}));
+  const signature = (items: readonly Question[]) => audioKey('daily-test-draft-v1', JSON.stringify({
+    passRatio, questions: items.map(({ provenance: _p, review: _r, ...q }) => q),
+  }));
+  const fingerprint = signature(questions);
+  // A new listening item may extend a draft only if every prior question still matches.
+  const previous = questions.at(-1)?.id.startsWith('ko:assessment:daily-listen-')
+    ? signature(questions.slice(0, -1)) : null;
   function parse(value:unknown):DailyTestRun|undefined {
-    if(!record(value)||value.version!==1||value.fingerprint!==fingerprint||typeof value.seed!=='string'||!value.seed.length||value.seed.length>200
+    if(!record(value)||value.version!==1||(value.fingerprint!==fingerprint &&
+      !(previous !== null && value.fingerprint === previous && value.delivery === 'active'))||typeof value.seed!=='string'||!value.seed.length||value.seed.length>200
       ||!Array.isArray(value.answers)||value.answers.length>questions.length||typeof value.held!=='boolean'||!['active','pending'].includes(String(value.delivery)))return;
     let run=newDailyTestRun(questions,value.seed);
     for(const [index,answer] of value.answers.entries()){

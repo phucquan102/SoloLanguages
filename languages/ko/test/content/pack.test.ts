@@ -166,7 +166,7 @@ describe('Korean content ids and provenance', () => {
       expect(item.provenance.license).toBe(LICENSE);
       expect(item.provenance.attribution).toBe('© SoloLanguages. All rights reserved.');
       expect(item.provenance.attribution).toBe(ATTRIBUTION);
-      expect([AUTHORED_AT, '2026-11-27T00:00:00.000Z', '2026-11-28T00:00:00.000Z', '2026-11-29T00:00:00.000Z', '2026-12-02T00:00:00.000Z', '2026-12-03T00:00:00.000Z', '2026-12-04T00:00:00.000Z', '2026-12-05T00:00:00.000Z', '2026-12-06T00:00:00.000Z', '2026-12-07T00:00:00.000Z', '2026-12-08T00:00:00.000Z', '2026-12-09T00:00:00.000Z', '2026-12-11T00:00:00.000Z', '2026-12-12T00:00:00.000Z', '2026-12-13T00:00:00.000Z', '2026-12-14T00:00:00.000Z', '2026-12-15T00:00:00.000Z', '2026-12-16T00:00:00.000Z', '2026-12-20T00:00:00.000Z']).toContain(item.provenance.retrievedAt);
+      expect([AUTHORED_AT, '2026-11-27T00:00:00.000Z', '2026-11-28T00:00:00.000Z', '2026-11-29T00:00:00.000Z', '2026-12-02T00:00:00.000Z', '2026-12-03T00:00:00.000Z', '2026-12-04T00:00:00.000Z', '2026-12-05T00:00:00.000Z', '2026-12-06T00:00:00.000Z', '2026-12-07T00:00:00.000Z', '2026-12-08T00:00:00.000Z', '2026-12-09T00:00:00.000Z', '2026-12-11T00:00:00.000Z', '2026-12-12T00:00:00.000Z', '2026-12-13T00:00:00.000Z', '2026-12-14T00:00:00.000Z', '2026-12-15T00:00:00.000Z', '2026-12-16T00:00:00.000Z', '2026-12-20T00:00:00.000Z', '2026-12-23T00:00:00.000Z']).toContain(item.provenance.retrievedAt);
       expect(item.provenance.version).toBe('curriculum-v1');
       expect(item.provenance.source.item).toBeDefined();
       expect(item.review, item.id).toEqual({ status: 'ai-draft', reviewerRoles: [], date: item.provenance.retrievedAt!.slice(0, 10) });
@@ -176,7 +176,7 @@ describe('Korean content ids and provenance', () => {
   it('cites an existing file under languages/ko that really declares the cited item', () => {
     for (const item of records(pack)) {
       const { file, declaration } = item.provenance.source;
-      expect(file, item.id).toMatch(/^languages\/ko\/src\/content\/(?:stages|placement|hangul\/h[1-5]|manifest\/(?:hangul|topik[1-3])|topik[1-6]\/u[1-9]\d*|topik1\/(?:pbt-practice|checkpoint-transfer)|topik[23]\/final-exam|topik-exams\/full-topik2)\.ts$/u);
+      expect(file, item.id).toMatch(/^languages\/ko\/src\/content\/(?:stages|placement|daily-listening|hangul\/h[1-5]|manifest\/(?:hangul|topik[1-3])|topik[1-6]\/u[1-9]\d*|topik1\/(?:pbt-practice|checkpoint-transfer)|topik[23]\/final-exam|topik-exams\/full-topik2)\.ts$/u);
       const text = readFileSync(new URL(`../../../../${file}`, import.meta.url), 'utf8');
       expect(text, item.id).toContain(declaration);
       if (item.id.startsWith('ko:unit:')) expect(text, item.id).toContain(/^ko:unit:h\d$/u.test(item.id) ? item.id : `'${item.id}'`);
