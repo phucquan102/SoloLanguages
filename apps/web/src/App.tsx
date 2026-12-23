@@ -49,10 +49,11 @@ export interface AppProps {
 function Home() {
   const state = useCatalog();
   const { profile } = useProfile();
-  const target = profile.course && state.status === 'ready'
+  const vietnamese = profile.course?.language === 'vi' && profile.course.course === 'primary';
+  const target = vietnamese ? paths.vietnamese() : profile.course && state.status === 'ready'
     && state.catalog.entries.some((entry) => entry.language === profile.course!.language && entry.course === profile.course!.course)
     ? paths.course(profile.course.language, profile.course.course) : undefined;
-  const settled = state.status !== 'loading';
+  const settled = vietnamese || state.status !== 'loading';
   useEffect(() => {
     if (!settled) return;
     navigate(target ?? paths.picker(), { replace: true });
@@ -87,11 +88,12 @@ function Routes({ route, firstCourse }: { readonly route: Exclude<Route, { reado
   const { profile } = useProfile();
   if (firstCourse && route.name === 'today') return <FirstCourse key={`${route.language}/${route.course}`} language={route.language} course={route.course} />;
   if (!profile.onboarded) return <Onboarding />;
+  if (route.name === 'vietnamese') {
+    return <PlainShell backTo={paths.picker()}><Suspense fallback={<LoadingSkeleton kind="overview" />}><VietnamesePage /></Suspense></PlainShell>;
+  }
   switch (route.name) {
     case 'home':
       return <Home />;
-    case 'vietnamese':
-      return <PlainShell backTo={profile.course ? paths.course(profile.course.language, profile.course.course) : paths.picker()}><Suspense fallback={<LoadingSkeleton kind="overview" />}><VietnamesePage /></Suspense></PlainShell>;
     case 'picker':
       return <CoursePicker />;
     case 'not-found':

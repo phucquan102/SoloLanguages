@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { findQuestAccess, getLocalStorage, own, resolveQuestLessons, resolveText } from '@solo/core';
 import { PersistedLessonPlayer } from '../components/LessonPlayer.tsx';
 import type { LessonSummary } from '../components/LessonPlayer.tsx';
@@ -13,6 +13,8 @@ import { useCourse, useServices, useStreak } from '../state.tsx';
 import {createLessonDraftStore,lessonDraftKey} from '../lesson/draft.ts';
 import { buildLessonOverview } from '../lesson/overview.ts';
 
+const FocusWords = lazy(() => import('../components/FocusWords.tsx'));
+
 /** Runs the lessons of one quest in order. Quest XP is paid by the reducer when the last lesson completes. */
 export function QuestPage({ questId }: { readonly questId: string }) {
   const { entry, course, progress, dispatch, server, sync } = useCourse();
@@ -23,6 +25,7 @@ export function QuestPage({ questId }: { readonly questId: string }) {
   const wasDone = useRef(own(progress.quests, questId) !== undefined);
   const [saved, setSaved] = useState(!server);
   const [saveError, setSaveError] = useState('');
+  const [retry, setRetry] = useState<LessonSummary>();
   const [position, setPosition] = useState(() => {
     if (!quest) return 0;
     const lessons = resolveQuestLessons(entry.index, quest).lessons;
@@ -36,11 +39,12 @@ export function QuestPage({ questId }: { readonly questId: string }) {
   const complete = useCallback((summary: LessonSummary) => {
     if (!quest) return;
     if (server) {
-      setSaved(false); setSaveError('');
+      setSaved(false); setSaveError(''); setRetry(undefined);
       void server.lesson(quest.id, summary.lessonId, [...summary.answers]).then((result) => {
         if (result.completed) setSaved(true);
+        else if (result.retry) setRetry(summary);
         else setSaveError(t('sync.contentChanged'));
-      }).catch(() => setSaveError(t('sync.notSaved')));
+      }).catch(() => setRetry(summary));
       return;
     }
     dispatch({
@@ -63,6 +67,8 @@ export function QuestPage({ questId }: { readonly questId: string }) {
   const earned = own(progress.quests, quest.id)?.xp ?? 0;
   const title = resolveText(lesson.titles, UI_LOCALE) || questTitle(quest);
   const day = course.days.find((item) => item.day.id === access.dayId);
+  const supplement = day && entry.language === 'ko' && /^ko:unit:topik[23]-/.test(day.day.unitId)
+    ? <Suspense fallback={null}><FocusWords unitId={day.day.unitId} day={day.day.day} /></Suspense> : null;
   const next = day && !wasDone.current && own(progress.quests, quest.id) ? nextAction(entry, day).cta : undefined;
 
   const confirmed = last ? (
@@ -79,7 +85,16 @@ export function QuestPage({ questId }: { readonly questId: string }) {
       <button type="button" className="btn btn-primary" onClick={() => { setSaved(!server); setPosition(position + 1); window.scrollTo(0, 0); }}>{t('lesson.nextLesson')}</button>
     </div>
   );
-  const done = saved ? confirmed : <Notice tone={saveError ? 'warn' : 'info'}>{saveError || t('sync.saving')}{!sync?.busy && saveError ? <p>{t('sync.reloadBeforeRetry')}</p> : null}{saveError && !sync?.error ? <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>{t('sync.reload')}</button> : null}</Notice>;
+  const done = saved ? confirmed : sync?.error ? null : retry ? (
+    <Notice tone="warn">
+      {t('sync.lessonRetry')}{' '}
+      <button type="button" className="btn btn-primary" disabled={sync?.busy} onClick={() => complete(retry)}>
+        {t('sync.retrySave')}
+      </button>
+    </Notice>
+  ) : saveError ? (
+    <Notice tone="warn">{saveError} <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>{t('sync.reload')}</button></Notice>
+  ) : <Notice>{t('sync.saving')}</Notice>;
 
   return (
     <SpeechProvider speech={entry.speech}>
@@ -88,7 +103,7 @@ export function QuestPage({ questId }: { readonly questId: string }) {
         <Link className="back-link" to={paths.day(entry.language, entry.course, access.dayId)}><span aria-hidden="true">← </span>{t('lesson.exit')}</Link>
         {lessons.length > 1 ? <span className="muted">{t('lesson.lessonOf', { n: position + 1, total: lessons.length })}</span> : null}
       </p>
-      <PersistedLessonPlayer key={lesson.id} draftKey={lessonDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,questId:quest.id,lessonId:lesson.id})} lesson={lesson} lang={entry.bcp47} readingAid={entry.readingAid} grader={entry.grader} title={title} onComplete={complete} done={done} overview={overview} />
+      <PersistedLessonPlayer key={lesson.id} draftKey={lessonDraftKey({accountId:remote?.initial.user.id??null,language:entry.language,course:entry.course,questId:quest.id,lessonId:lesson.id})} lesson={lesson} lang={entry.bcp47} readingAid={entry.readingAid} grader={entry.grader} title={title} onComplete={complete} done={done} confirmed={saved} previouslyCompleted={own(progress.lessonsDone, lesson.id) !== undefined} overview={overview} supplement={supplement} />
       </div>
     </SpeechProvider>
   );

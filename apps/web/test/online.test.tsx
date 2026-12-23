@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCourseIndex, createGrader, createMemoryStorage, createProgressStore } from '@solo/core';
 import type { Services } from '../src/state.tsx';
 import { App } from '../src/App.tsx';
-import { ApiClient } from '../src/api/client.ts';
+import { ApiClient, RequestError } from '../src/api/client.ts';
 import { AccountGate } from '../src/account/AccountGate.tsx';
 import { createApp } from '../../api/src/app.ts';
 import { parseEnv } from '../../api/src/env.ts';
@@ -180,14 +180,43 @@ describe('server-backed learner experience', () => {
   it('recovers an uncertain write by reading server progress without automatically resubmitting', async () => {
     const app = await setup(); app.lose(); app.mount();
     await screen.findByText('Nhiệm vụ hôm nay'); await finishFirstLesson();
-    await screen.findByText(/Chưa xác nhận được dữ liệu đã lưu/u);
-    expect(screen.queryByText('Bạn nhận +10 XP.')).toBeNull();
-    click('Tải lại tiến độ');
-    await screen.findByText('Nội dung một');
+    await screen.findByText('Bạn nhận +10 XP.');
+    expect(screen.queryByText(/Chưa xác nhận được dữ liệu đã lưu/u)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Học bài tiếp theo' })).toBeTruthy();
     const submissions = app.bodies.filter((item) => item.path.endsWith('/submit'));
     expect(submissions).toHaveLength(1);
     expect((await app.client.progress({ language: LANG, course: COURSE })).progress.xp).toBe(10);
   });
+  it('offers a manual retry with the same answers only after checking a failed save', async () => {
+    const app = await setup(); app.mount();
+    await screen.findByText('Nhiệm vụ hôm nay');
+    const send = vi.spyOn(app.client, 'lesson').mockRejectedValueOnce(new RequestError(503, 'unavailable'));
+    await finishFirstLesson();
+    await screen.findByText('Thử lưu lại');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Bạn đã hoàn thành bài học')).toBeNull();
+    click('Thử lưu lại');
+    await screen.findByText('Bạn nhận +10 XP.');
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+    expect(app.bodies.filter(item => item.path.endsWith('/submit'))).toHaveLength(1);
+  });
+
+  it('keeps the last answer after a failed POST and failed verification without a duplicate warning', async () => {
+    const app = await setup(); app.mount();
+    await screen.findByText('Nhiệm vụ hôm nay');
+    vi.spyOn(app.client, 'lesson').mockRejectedValueOnce(new RequestError(0, 'network_error'));
+    vi.spyOn(app.client, 'progress').mockRejectedValueOnce(new RequestError(0, 'network_error'));
+    await finishFirstLesson();
+    await screen.findByText(/Chưa xác nhận được dữ liệu đã lưu/u);
+    expect(screen.queryByText('Thử lưu lại')).toBeNull();
+    expect(screen.queryByText('Bạn đã hoàn thành bài học')).toBeNull();
+    click('Tải lại tiến độ');
+    await screen.findByRole('button', { name: 'Xem kết quả' });
+    expect(app.bodies.filter(item => item.path.endsWith('/submit'))).toHaveLength(0);
+    click('Xem kết quả');
+    await screen.findByText('Bạn nhận +10 XP.');
+  });
+
   it('shows server results for Daily Tests and persists learned-word reviews', async () => {
     const app = await setup();
     await app.client.lesson({ language: LANG, course: COURSE }, 'm1', 'l1', 0, [{ questionId: 'q1', input: 1 }]);
@@ -261,16 +290,29 @@ describe('server-backed learner experience', () => {
 });
 
 describe('account entry', () => {
+  it('saves Vietnamese as a first course without requiring a foreign-language pack', async () => {
+    const app = await setup(); app.clearCookie();
+    render(<AccountGate client={app.authClient}>{services => <App services={services} load={async () => app.catalog} />}</AccountGate>);
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    click('Chưa có tài khoản? Tạo tài khoản');
+    change('Tên hiển thị', 'Lan'); change('Email', 'lan@example.test'); change('Mật khẩu', password); click('Tạo tài khoản');
+    await screen.findByRole('heading', { name: 'Chọn khóa học' });
+    fireEvent.click(await screen.findByRole('button', { name: /Tiếng Việt/u }));
+    await screen.findByRole('heading', { name: 'Tiếng Việt lớp 1' });
+    expect((await app.authClient.me()).profile.data).toMatchObject({
+      onboarded: true, displayName: 'Lan', course: { language: 'vi', course: 'primary' },
+    });
+  });
+
   it('registers and completes course onboarding on the server', async () => {
     const app = await setup(); app.clearCookie();
     render(<AccountGate client={app.authClient}>{(services) => <App services={services} load={async () => app.catalog} />}</AccountGate>);
     await screen.findByRole('heading', { name: 'Đăng nhập' }); click('Chưa có tài khoản? Tạo tài khoản');
     change('Tên hiển thị', 'Học viên mới'); change('Email', 'new@example.com'); change('Mật khẩu', password); click('Tạo tài khoản');
-    await screen.findByText(/hệ thống lựa chọn/u); click('Đồng ý tiếp nhận hệ thống');
-    expect(screen.queryByText('Tiếp tục trên thiết bị này')).toBeNull();
-    click('Xác nhận danh tính');
-    const course = await screen.findByRole('button', { name: /Ngôn ngữ thử · Khóa thử,/u });
-    act(() => fireEvent.click(course)); click('Mở nhiệm vụ ngày 1');
+    await screen.findByRole('heading', { name: 'Chọn khóa học' });
+    expect(screen.queryByLabelText('Tên hiển thị')).toBeNull();
+    await screen.findByRole('button', { name: /Ngôn ngữ thử/u });
+    click(/Ngôn ngữ thử/u);
     await screen.findByText('Nhiệm vụ hôm nay');
     const profile = (await app.authClient.me()).profile.data;
     expect(profile.onboarded).toBe(true);

@@ -10,6 +10,7 @@ export interface LessonRun {
   readonly answers:Readonly<Record<string,AnswerInput>>;
   readonly input?:AnswerInput|undefined;
   readonly scrollY:number;
+  readonly awaitingFirstSave?: boolean;
 }
 export interface LessonDraftStore {
   readonly fingerprint:string;
@@ -99,7 +100,7 @@ export function createLessonDraftStore(storage:KeyValueStorage|undefined,key:str
       }else if(value.input!==run.input)return;
     }
     if(typeof value.scrollY!=='number'||!Number.isFinite(value.scrollY)||value.scrollY<0||value.scrollY>10_000_000)return;
-    return {...run,scrollY:value.scrollY};
+    return {...run,scrollY:value.scrollY,awaitingFirstSave:value.awaitingFirstSave === true};
   }
   return {
     fingerprint,
@@ -113,7 +114,7 @@ export function createLessonDraftStore(storage:KeyValueStorage|undefined,key:str
       if(!storage)return false;
       if(run.session.phase==='done')return this.clear(run.session.seed);
       if(run.events.length>MAX_EVENTS)return false;
-      try{const raw=JSON.stringify({version:1,fingerprint,seed:run.session.seed,events:run.events,input:run.input,scrollY:run.scrollY,updatedAt:Date.now()});if(raw.length>1_000_000)return false;storage.setItem(key,raw);return true;}catch{return false;}
+      try{const raw=JSON.stringify({version:1,fingerprint,seed:run.session.seed,events:run.events,input:run.input,scrollY:run.scrollY,awaitingFirstSave:run.awaitingFirstSave,updatedAt:Date.now()});if(raw.length>1_000_000)return false;storage.setItem(key,raw);return true;}catch{return false;}
     },
     clear(seed){
       if(!storage)return false;

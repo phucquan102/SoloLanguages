@@ -148,6 +148,11 @@ it('matches every blank and its audio to the reviewed spellings, including tone 
     'Bé bắt bóng.', 'Em mang cặp đi học.', 'Mẹ gấp áo.', 'Bé ngồi trên ghế.', 'Lá cây màu xanh.', 'Bé vẽ một bức tranh.',
     'viên bi', 'y tá', 'yêu mẹ', 'đi bộ', 'con chim', 'yên xe',
     'bàn tay', 'tai nghe', 'hoa mai', 'may áo', 'ăn chay', 'chai nước',
+    'cái bàn', 'cây bàng', 'đèn bàn', 'đại bàng', 'hòn than', 'cầu thang',
+    'bãi cát', 'các bạn', 'bát cơm', 'bác sĩ', 'mặt trời', 'mặc áo',
+    'cửa sổ', 'cái xô', 'xà phòng', 'sân nhà', 'hộp sữa', 'xe đạp',
+    'quả trứng', 'bát cháo', 'rau chân vịt', 'bánh tráng', 'quả chuối', 'cơm trắng',
+    'máy bay', 'quả vải', 'đám mây', 'đôi vai', 'con nai', 'sợi dây',
   ];
   const items = lessons.flatMap(unit => unit.items).filter(item => item.prompt.includes('…'));
   expect(items.map(item => item.audio)).toEqual(expected);
@@ -169,4 +174,33 @@ it('teaches ngh before e after a wrong choice and after reload', async () => {
   renderApp('/learn/vi/primary');
   expect(await screen.findByText('Đúng rồi! nghe nhạc')).toBeTruthy();
   expect(screen.queryByText(/nghhe/u)).toBeNull();
+});
+
+it('opens Vietnamese as the first course, resumes from home and can switch courses', async () => {
+  const { createMemoryStorage } = await import('@solo/core');
+  const storage = createMemoryStorage();
+  const view = renderApp('/app', { onboarded: false, storage });
+  fireEvent.click(await screen.findByRole('button', { name: /Tiếng Việt/u }));
+  await screen.findByRole('heading', { name: 'Tiếng Việt lớp 1' });
+  press('Con vật · Đọc tiếng');
+  expect(screen.getByRole('heading', { name: 'mèo' })).toBeTruthy();
+  press('Đọc trơn');
+  press('Câu tiếp theo');
+  view.unmount();
+  renderApp('/app', { storage });
+  await screen.findByRole('heading', { name: 'chó' });
+  fireEvent.click(screen.getByRole('link', { name: /Đổi khóa học/u }));
+  await screen.findByRole('heading', { name: 'Ngôn ngữ thử' });
+});
+
+it('keeps the same target in each word, two-word phrase and sentence', () => {
+  for (const start of [17, 20, 23]) {
+    lessons[start]!.items.forEach((word, i) => {
+      const phrase = lessons[start + 1]!.items[i]!.prompt;
+      const sentence = lessons[start + 2]!.items[i]!.prompt;
+      expect(phrase.split(' ')).toHaveLength(2);
+      expect(phrase.split(' ')).toContain(word.prompt);
+      expect(sentence.toLowerCase()).toContain(phrase);
+    });
+  }
 });

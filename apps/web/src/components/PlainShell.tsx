@@ -15,7 +15,7 @@ export function PlainShell({ backTo, children }: { readonly backTo?: string | un
           <span>{t('app.name')}<small>{t('shell.tagline')}</small></span>
         </Link>
         <div className="top-right">
-          {backTo ? <Link className="btn btn-ghost" to={backTo}>{t('picker.backToCourse')}</Link> : null}
+          {backTo ? <Link className="btn btn-ghost" to={backTo}>{t(backTo === paths.picker() ? 'shell.switchCourse' : 'picker.backToCourse')}</Link> : null}
           {profile.displayName ? <span className="avatar" aria-hidden="true">{initialOf(profile.displayName)}</span> : null}
         </div>
       </header>

@@ -46,7 +46,11 @@ export function studyRoutes({ env, repository, courses, now }: Services) {
       if (checkDisplayName(input.displayName) !== 'ok') throw new ApiError(422, 'invalid_name', 'Display name must contain 2 to 24 characters');
       profile = profileReducer(profile, { type: 'rename', displayName: input.displayName });
     }
-    if (input.course) { courseOf(input.course); profile = profileReducer(profile, { type: 'select-course', course: input.course }); }
+    if (input.course) {
+      // Vietnamese reading uses device progress and is not an indexed study pack.
+      if (input.course.language !== 'vi' || input.course.course !== 'primary') courseOf(input.course);
+      profile = profileReducer(profile, { type: 'select-course', course: input.course });
+    }
     if (input.goal) {
       const goal = input.goal;
       const course = courseOf(goal);

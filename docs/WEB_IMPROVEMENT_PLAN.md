@@ -1,7 +1,6 @@
 # SoloLanguages · Kế hoạch cải thiện toàn bộ website
 
-**17/12/2026 · Bản giao việc cho từng đợt phát triển**
-
+**17/12/2026 · Bản giao việc cho từng đợt phát triển**  
 Phạm vi gồm trải nghiệm công khai, sản phẩm học, chất lượng tiếng Hàn, frontend, backend, dữ liệu và vận hành. Mỗi mục 01–12 là một lần giao việc độc lập đủ lớn để model tự phân tích, thiết kế, sửa và kiểm thử. Chủ dự án chọn kết quả cần đạt, model tự chia bước.
 
 ## Đánh giá để quyết định làm gì trước

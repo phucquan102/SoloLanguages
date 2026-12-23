@@ -35,7 +35,8 @@ export function CoursePicker() {
   if (state.status === 'loading') return <PlainShell><LoadingSkeleton /></PlainShell>;
   if (state.status === 'error') return <PlainShell><Notice tone="error">{state.message}</Notice></PlainShell>;
   const { entries, upcoming, issues } = state.catalog;
-  const back = profile.course && entries.some((e) => e.language === profile.course!.language && e.course === profile.course!.course)
+  const back = profile.course?.language === 'vi' && profile.course.course === 'primary' ? paths.vietnamese()
+    : profile.course && entries.some((e) => e.language === profile.course!.language && e.course === profile.course!.course)
     ? paths.course(profile.course.language, profile.course.course) : undefined;
   return (
     <PlainShell backTo={back}>
@@ -43,25 +44,23 @@ export function CoursePicker() {
         <h1>{t('picker.title')}</h1>
         <p className="sub">{t(remote ? 'picker.onlineSubtitle' : 'picker.subtitle')}</p>
         {issues.map((issue) => <Notice key={issue} tone="warn">{issue}</Notice>)}
-        {entries.length === 0 ? <p>{t('picker.empty')}</p> : (
-          <ul className="grid">
-            {entries.toSorted((a, b) => Number(b.language === PREFERRED_LANGUAGE) - Number(a.language === PREFERRED_LANGUAGE)).map((entry) => (
-              <CourseCard key={`${entry.language}/${entry.course}`} entry={entry} current={profile.course?.language === entry.language && profile.course.course === entry.course} />
-            ))}
-            <li className="card course-card">
-              <span className="lang-glyph big" aria-hidden="true">ă</span>
-              <div className="course-text"><h2>Tiếng Việt</h2><p className="muted">Lớp 1 · Nhận mặt chữ, ghép vần và chính tả</p></div>
-              <Link className="btn btn-primary" to={paths.vietnamese()}>Luyện tiếng Việt</Link>
+        <ul className="grid">
+          {entries.toSorted((a, b) => Number(b.language === PREFERRED_LANGUAGE) - Number(a.language === PREFERRED_LANGUAGE)).map((entry) => (
+            <CourseCard key={`${entry.language}/${entry.course}`} entry={entry} current={profile.course?.language === entry.language && profile.course.course === entry.course} />
+          ))}
+          <li className="card course-card">
+            <span className="lang-glyph big" aria-hidden="true">ă</span>
+            <div className="course-text"><h2>Tiếng Việt</h2><p className="muted">Lớp 1 · Nhận mặt chữ, ghép vần và chính tả</p></div>
+            <Link className="btn btn-primary" to={paths.vietnamese()}>Luyện tiếng Việt</Link>
+          </li>
+          {upcoming.map((item) => (
+            <li className="card course-card soon" key={item.language}>
+              <span className="lang-glyph big" aria-hidden="true">{item.glyph}</span>
+              <div className="course-text"><h2>{item.languageName}</h2><p className="muted">{t('onboarding.upcomingInfo')}</p></div>
+              <span className="tag">{t('onboarding.soonUpper')}</span>
             </li>
-            {upcoming.map((item) => (
-              <li className="card course-card soon" key={item.language}>
-                <span className="lang-glyph big" aria-hidden="true">{item.glyph}</span>
-                <div className="course-text"><h2>{item.languageName}</h2><p className="muted">{t('onboarding.upcomingInfo')}</p></div>
-                <span className="tag">{t('onboarding.soonUpper')}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+          ))}
+        </ul>
       </section>
     </PlainShell>
   );

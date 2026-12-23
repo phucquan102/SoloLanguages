@@ -19,7 +19,9 @@
 .vi-writing { display:grid; gap:.55rem; width:min(100%,20rem); }
 .vi-writing input { border:1px solid var(--border); border-radius:.75rem; padding:.7rem; font:inherit; font-size:1.35rem; text-align:center; background:var(--surface); color:var(--ink); min-width:0; }
 .vi-fluency-start { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 1rem; }
-.vi-fluency-start > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.vi-topic { display: flex; flex-wrap: wrap; gap: .5rem; }
+.vi-topic h3 { flex-basis: 100%; font-size: 1rem; margin: .75rem 0 0; }
+.vi-topic h3 ~ .btn { flex: 1; justify-content: center; text-align: center; padding-inline: .4rem; min-height: 44px; }
 .vi-fluency-start .btn { white-space: normal; text-align: left; }
 .vi-fluency-mark { display: grid; gap: .6rem; }
 .vi-fluency-mark .btn { font-size: 1rem; min-height: 2.75rem; }

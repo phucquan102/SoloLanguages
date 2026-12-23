@@ -10,7 +10,7 @@ export type Exercise = {
   dictation?: boolean;
   oral?: string[];
 };
-export type Lesson = { title: string; guide: string; items: Exercise[] };
+export type Lesson = { topic?: string; title: string; guide: string; items: Exercise[] };
 
 function rhyme(word: string, onset: string, vowel: string, last: string, tone: string, alternatives: string[]): Exercise {
   return {
@@ -274,6 +274,116 @@ lessons.push(
       ['ma[y] áo', 'May áo cần kim và chỉ. May có vần ay.'],
       ['ăn cha[y]', 'Ăn chay là ăn không có thịt, cá. Chay có vần ay.'],
       ['cha[i] nước', 'Chai để đựng nước. Chai có vần ai.'],
+    ]),
+  },
+);
+
+// Append only: saved rounds and review queues reference the flattened item positions.
+type ReadingRow = [word: string, onset: string, phrase: string, before: string, after: string];
+function readingTheme(topic: string, rows: ReadingRow[]) {
+  lessons.push(
+    {
+      topic, title: topic + ' · Đọc tiếng',
+      guide: 'Cho bé nhìn cả tiếng và đọc. Nếu bé ngập ngừng, mở gợi ý để ghép âm đầu với phần còn lại, rồi đọc lại cả tiếng.',
+      items: rows.map(([word, onset]) => oral(word, onset + ' + ' + word.slice(onset.length) + ' → ' + word)),
+    },
+    {
+      topic, title: topic + ' · Nối hai tiếng',
+      guide: 'Chỉ lần lượt vào hai tiếng. Sau đó đưa ngón tay liền một lượt để bé đọc cả cụm, không dừng giữa hai tiếng.',
+      items: rows.map(([, , phrase]) => oral(phrase, ...phrase.split(' '))),
+    },
+    {
+      topic, title: topic + ' · Đọc câu',
+      guide: 'Cho bé tìm cụm vừa học trong câu. Đọc theo hai nhịp rồi đọc liền câu. Hỏi bé ai hoặc con gì đang làm gì.',
+      items: rows.map(([, , , before, after]) => oral(before + ' ' + after, before, after)),
+    },
+  );
+}
+
+readingTheme('Con vật', [
+  ['mèo', 'm', 'con mèo', 'Con mèo', 'nằm ngủ.'],
+  ['chó', 'ch', 'chú chó', 'Chú chó', 'vẫy đuôi.'],
+  ['gà', 'g', 'gà con', 'Gà con', 'mổ thóc.'],
+  ['vịt', 'v', 'đàn vịt', 'Đàn vịt', 'bơi trên ao.'],
+  ['cá', 'c', 'cá vàng', 'Cá vàng', 'bơi trong bể.'],
+  ['thỏ', 'th', 'thỏ trắng', 'Thỏ trắng', 'ăn cà rốt.'],
+]);
+readingTheme('Lớp học', [
+  ['bút', 'b', 'bút chì', 'Em gọt', 'bút chì.'],
+  ['vở', 'v', 'quyển vở', 'Em mở', 'quyển vở.'],
+  ['bảng', 'b', 'lau bảng', 'Bạn Lan', 'lau bảng.'],
+  ['phấn', 'ph', 'viên phấn', 'Cô cầm', 'viên phấn.'],
+  ['ghế', 'gh', 'kéo ghế', 'Bé nhẹ nhàng', 'kéo ghế.'],
+  ['sách', 's', 'đọc sách', 'Cả lớp', 'đọc sách.'],
+]);
+readingTheme('Vườn nhà', [
+  ['cam', 'c', 'quả cam', 'Bố hái', 'quả cam.'],
+  ['rau', 'r', 'tưới rau', 'Bà đang', 'tưới rau.'],
+  ['hoa', 'h', 'hoa hồng', 'Hoa hồng', 'nở đỏ thắm.'],
+  ['bướm', 'b', 'bướm vàng', 'Bướm vàng', 'đậu trên lá.'],
+  ['xoài', 'x', 'cây xoài', 'Ông trồng', 'cây xoài.'],
+  ['chim', 'ch', 'chim sẻ', 'Chim sẻ', 'nhảy trên cành.'],
+]);
+
+lessons.push(
+  {
+    title: 'Chữ cuối n hay ng',
+    guide: 'Đọc cụm từ rồi nhìn cuối tiếng. Chữ ng có thêm g sau n.',
+    items: fill(['n', 'ng'], [
+      ['cái bà[n]', 'Bàn để viết bài. Vần an kết thúc bằng n.'],
+      ['cây bà[ng]', 'Cây bàng có lá to. Vần ang kết thúc bằng ng.'],
+      ['đèn bà[n]', 'Đèn đặt trên bàn. Bàn chỉ có n ở cuối.'],
+      ['đại bà[ng]', 'Đại bàng là loài chim lớn. Bàng có ng ở cuối.'],
+      ['hòn tha[n]', 'Than dùng để đốt. Than có vần an.'],
+      ['cầu tha[ng]', 'Cầu thang có các bậc để đi lên. Thang có vần ang.'],
+    ]),
+  },
+  {
+    title: 'Chữ cuối t hay c',
+    guide: 'Đọc cả cụm. Tìm nét ngang của t hoặc nét cong của c ở cuối tiếng.',
+    items: fill(['t', 'c'], [
+      ['bãi cá[t]', 'Cát có nhiều hạt nhỏ. Cát kết thúc bằng t.'],
+      ['cá[c] bạn', 'Các chỉ nhiều người ở đây. Các kết thúc bằng c.'],
+      ['bá[t] cơm', 'Bát để đựng cơm. Bát có vần at.'],
+      ['bá[c] sĩ', 'Bác sĩ khám bệnh. Bác có vần ac.'],
+      ['mặ[t] trời', 'Mặt có vần ăt. Cuối tiếng là t.'],
+      ['mặ[c] áo', 'Con mặc áo vào người. Mặc có vần ăc.'],
+    ]),
+  },
+  {
+    title: 'S và x quanh nhà',
+    guide: 'Nói xem đồ vật dùng để làm gì, rồi chọn chữ đầu.',
+    items: fill(['s', 'x'], [
+      ['cửa [s]ổ', 'Mở cửa sổ để đón gió. Sổ bắt đầu bằng s.'],
+      ['cái [x]ô', 'Xô dùng để đựng nước. Xô bắt đầu bằng x.'],
+      ['[x]à phòng', 'Con rửa tay bằng xà phòng. Xà bắt đầu bằng x.'],
+      ['[s]ân nhà', 'Sân là khoảng đất để con chơi. Sân bắt đầu bằng s.'],
+      ['hộp [s]ữa', 'Sữa là đồ uống. Sữa bắt đầu bằng s.'],
+      ['[x]e đạp', 'Xe có bánh để lăn. Xe bắt đầu bằng x.'],
+    ]),
+  },
+  {
+    title: 'Tr và ch trong bữa ăn',
+    guide: 'Nhìn chữ sau chỗ trống. Ghép tr hoặc ch với phần còn lại rồi đọc cả cụm.',
+    items: fill(['tr', 'ch'], [
+      ['quả [tr]ứng', 'Trứng có vỏ bên ngoài. Trứng bắt đầu bằng tr.'],
+      ['bát [ch]áo', 'Cháo nấu từ gạo và nước. Cháo bắt đầu bằng ch.'],
+      ['rau [ch]ân vịt', 'Tên rau có tiếng chân. Chân bắt đầu bằng ch.'],
+      ['bánh [tr]áng', 'Bánh tráng mỏng, dùng để cuốn. Tráng bắt đầu bằng tr.'],
+      ['quả [ch]uối', 'Chuối chín có vỏ màu vàng. Chuối bắt đầu bằng ch.'],
+      ['cơm [tr]ắng', 'Trắng là màu của hạt cơm. Trắng bắt đầu bằng tr.'],
+    ]),
+  },
+  {
+    title: 'Cuối tiếng là i hay y',
+    guide: 'Tìm vần ai, ay hoặc ây. Chỉ vào chữ cuối rồi đọc cả cụm.',
+    items: fill(['i', 'y'], [
+      ['má[y] bay', 'Máy có vần ay. Chọn y có đuôi dài.'],
+      ['quả vả[i]', 'Vải là một loại quả. Vải có vần ai.'],
+      ['đám mâ[y]', 'Mây trên trời có vần ây. Cuối vần là y.'],
+      ['đôi va[i]', 'Vai là nơi con đeo cặp. Vai có vần ai.'],
+      ['con na[i]', 'Nai có vần ai. Chữ cuối là i ngắn.'],
+      ['sợi dâ[y]', 'Dây dùng để buộc. Dây có vần ây.'],
     ]),
   },
 );

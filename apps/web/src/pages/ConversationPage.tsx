@@ -9,11 +9,10 @@ import { UI_LOCALE } from '../config.ts';
 import { t } from '../i18n/t.ts';
 import { SpeechProvider } from '../speech/SpeechProvider.tsx';
 import { useCourse, useServices } from '../state.tsx';
-import { useConversationProgress } from './conversation-progress.ts';
+import { CONVERSATION_BATCH_SIZE as SESSION_SIZE, useConversationProgress } from './conversation-progress.ts';
 import './conversation.css';
 
 const PAGE_SIZE = 12;
-const SESSION_SIZE = 10;
 const countText = new Intl.NumberFormat(UI_LOCALE);
 const searchable = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gu, 'd');
 const statusFilters = [
@@ -23,13 +22,6 @@ const statusFilters = [
   { value: 'again', label: 'conversation.toReview' },
   { value: 'known', label: 'conversation.known' },
 ] as const;
-
-interface StudySession {
-  readonly phrases: readonly ConversationSentence[];
-  readonly index: number;
-  readonly recalled: number;
-  readonly revealed: boolean;
-}
 
 export default function ConversationPage() {
   const { entry } = useCourse();
@@ -73,7 +65,12 @@ function ConversationLibrary({ bank, lang, accountId }: {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
-  const [study, setStudy] = useState<StudySession>();
+  const [studyOpen, setStudyOpen] = useState(Boolean(progress.draft));
+  const [summary, setSummary] = useState<{ readonly recalled: number; readonly total: number }>();
+  const byId = useMemo(() => new Map(bank.sentences.map(phrase => [phrase.id, phrase])), [bank.sentences]);
+  const draft = progress.draft?.ids.every(id => byId.has(id)) ? progress.draft : undefined;
+  const study = studyOpen ? draft : undefined;
+  const active = study ? byId.get(study.ids[study.index]!) : undefined;
   const studyHeading = useRef<HTMLHeadingElement>(null);
   const results = useRef<HTMLUListElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
@@ -98,17 +95,24 @@ function ConversationLibrary({ bank, lang, accountId }: {
   const visible = result.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
   const needsReview = result.filter(({ id }) => progress.ratings.get(id) === 'again');
   const fresh = result.filter(({ id }) => !progress.ratings.has(id));
-  const studyPool = needsReview.concat(fresh);
+  const first = fresh.length > 0 ? needsReview.slice(0, SESSION_SIZE / 2) : needsReview;
+  const studyPool = first.concat(fresh, needsReview.slice(first.length));
   const batch = (studyPool.length ? studyPool : result).slice(0, SESSION_SIZE);
-  const active = study?.phrases[study.index];
 
   useEffect(() => {
-    if (study) studyHeading.current?.focus();
-  }, [study?.index, study?.phrases]);
+    if (study || summary) studyHeading.current?.focus();
+  }, [study?.index, study?.ids, summary]);
 
   function endStudy() {
-    setStudy(undefined);
+    setStudyOpen(false);
+    setSummary(undefined);
     requestAnimationFrame(() => startButton.current?.focus());
+  }
+
+  function answer(rating: 'again' | 'known') {
+    if (!study) return;
+    const recalled = progress.answer(study, rating);
+    if (recalled !== undefined) setSummary({ recalled, total: study.ids.length });
   }
 
   function goToPage(index: number) {
@@ -130,12 +134,12 @@ function ConversationLibrary({ bank, lang, accountId }: {
       <span className="muted">{t('conversation.device')}</span>
     </p>
     {progress.saveFailed ? <Notice tone="warn">{t('conversation.saveFailed')}</Notice> : null}
-    {study ? (
+    {study || summary ? (
       <section className="card conversation-study" aria-label={t('conversation.study')}>
-        <h2 ref={studyHeading} tabIndex={-1}>{active
-          ? t('conversation.card', { n: study.index + 1, total: study.phrases.length })
+        <h2 ref={studyHeading} tabIndex={-1}>{study && active
+          ? t('conversation.card', { n: study.index + 1, total: study.ids.length })
           : t('conversation.done')}</h2>
-        {active ? <>
+        {study && active ? <>
           <p className="muted">{bank.topics[active.topic]}</p>
           <p className="conversation-target" lang={lang}>{active.text}</p>
           <div className="conversation-actions">
@@ -145,17 +149,11 @@ function ConversationLibrary({ bank, lang, accountId }: {
           {study.revealed ? <>
             <p className="conversation-meaning">{active.meaning}</p>
             <div className="conversation-actions">
-              <button className="btn btn-ghost" type="button" onClick={() => {
-                progress.rate(active.id, 'again');
-                setStudy({ ...study, index: study.index + 1, revealed: false });
-              }}>{t('conversation.toReview')}</button>
-              <button className="btn btn-primary" type="button" onClick={() => {
-                progress.rate(active.id, 'known');
-                setStudy({ ...study, index: study.index + 1, revealed: false, recalled: study.recalled + 1 });
-              }}>{t('conversation.markKnown')}</button>
+              <button className="btn btn-ghost" type="button" onClick={() => answer('again')}>{t('conversation.toReview')}</button>
+              <button className="btn btn-primary" type="button" onClick={() => answer('known')}>{t('conversation.markKnown')}</button>
             </div>
-          </> : <button className="btn btn-primary" type="button" onClick={() => setStudy({ ...study, revealed: true })}>{t('conversation.reveal')}</button>}
-        </> : <p>{t('conversation.sessionResult', { known: study.recalled, total: study.phrases.length })}</p>}
+          </> : <button className="btn btn-primary" type="button" onClick={() => progress.reveal(study)}>{t('conversation.reveal')}</button>}
+        </> : summary ? <p>{t('conversation.sessionResult', { known: summary.recalled, total: summary.total })}</p> : null}
         <button type="button" className="btn btn-link" onClick={endStudy}>{t('conversation.back')}</button>
       </section>
     ) : <>
@@ -174,9 +172,13 @@ function ConversationLibrary({ bank, lang, accountId }: {
         </div>
         <div className="conversation-toolbar">
           <p className="muted" role="status">{t('conversation.matches', { n: countText.format(result.length) })}</p>
-          <button ref={startButton} className="btn btn-primary" type="button" disabled={!batch.length}
-            onClick={() => setStudy({ phrases: batch, index: 0, recalled: 0, revealed: false })}>
-            {t('conversation.start', { n: batch.length || SESSION_SIZE })}
+          {draft ? <button ref={startButton} className="btn btn-primary" type="button" onClick={() => setStudyOpen(true)}>
+            {t('conversation.resume', { n: draft.index + 1, total: draft.ids.length })}
+          </button> : null}
+          <button ref={draft ? undefined : startButton} className={draft ? 'btn btn-ghost' : 'btn btn-primary'}
+            type="button" disabled={!batch.length}
+            onClick={() => { progress.start(batch.map(phrase => phrase.id)); setStudyOpen(true); }}>
+            {draft ? t('conversation.startNew') : t('conversation.start', { n: batch.length || SESSION_SIZE })}
           </button>
         </div>
       </section>

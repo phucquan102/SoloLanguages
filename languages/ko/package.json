@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./focus-words": "./src/content/focus-words.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

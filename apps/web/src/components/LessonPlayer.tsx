@@ -37,8 +37,11 @@ export interface LessonPlayerProps {
   readonly onComplete: (summary: LessonSummary) => void;
   /** Rendered in the "Hoàn thành" step (XP note, next-step buttons). */
   readonly done: ReactNode;
+  readonly confirmed?: boolean;
+  readonly previouslyCompleted?: boolean;
   readonly draftStore?: LessonDraftStore | undefined;
   readonly writingDraftKey?: string | undefined;
+  readonly supplement?: ReactNode;
   readonly overview?: Overview | undefined;
 }
 
@@ -80,8 +83,13 @@ function RetryReview({ question, input, lang, explanation, visibleExplanation }:
 }
 
 /** Học -> Luyện -> Hoàn thành. A wrong answer shows its explanation and must be retried; XP is decided by the caller. */
-export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComplete, done, draftStore, overview, writingDraftKey }: LessonPlayerProps) {
-  const [loaded] = useState(()=>draftStore?.load());
+export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComplete, done, confirmed = true, previouslyCompleted, draftStore, overview, supplement, writingDraftKey }: LessonPlayerProps) {
+  const [loaded] = useState(() => {
+    const draft = draftStore?.load();
+    // A fresh server snapshot can confirm an earlier submission after a reload.
+    // Ordinary replay drafts must still resume, even on a completed lesson.
+    return previouslyCompleted && draft?.run?.awaitingFirstSave ? undefined : draft;
+  });
   const [recovery,setRecovery]=useState(loaded?.status);
   const [run,setRun] = useState(()=>loaded?.run??newLessonRun(lesson,newSessionId()));
   const [lectureOpen, setLectureOpen] = useState(false);
@@ -106,8 +114,9 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
     moveToNewStep.current = next.session.phase !== live.current.session.phase || next.session.index !== live.current.session.index || event.type === 'retry';
     moveToFeedback.current = event.type === 'submit';
     if (moveToNewStep.current || moveToFeedback.current) stopCurrentSound();
+    if (next.session.phase !== 'done') persist(next);
+    else if (!confirmed && !previouslyCompleted) persist({ ...live.current, awaitingFirstSave: true });
     live.current=next;setRun(next);
-    if(next.session.phase!=='done')persist(next);
   };
 
   useLayoutEffect(() => {
@@ -130,7 +139,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
       live.current={...live.current,scrollY:Math.max(0,window.scrollY)};persist(live.current);
     };
     const scroll=()=>{if(timer===undefined)timer=setTimeout(flush,100);};
-    persist(live.current);
+    if (live.current.session.phase !== 'done') persist(live.current);
     window.addEventListener('scroll',scroll,{passive:true});
     window.addEventListener('pagehide',flush);
     return ()=>{flush();window.removeEventListener('scroll',scroll);window.removeEventListener('pagehide',flush);};
@@ -139,9 +148,14 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
   useEffect(() => {
     if (session.phase !== 'done' || reported.current) return;
     reported.current = true;
-    draftStore?.clear(session.seed);
+
     onComplete({ lessonId: lesson.id, mistakes: session.mistakes, wrongQuestionIds: session.wrongIds, answers: Object.entries(live.current.answers).map(([questionId,input])=>({questionId,input})) });
-  }, [session.phase, session.mistakes, session.wrongIds, session.seed, lesson.id, onComplete,draftStore]);
+  }, [session.phase, session.mistakes, session.wrongIds, lesson.id, onComplete]);
+
+  // Until the server confirms, the last answered question remains recoverable.
+  useEffect(() => {
+    if (session.phase === 'done' && confirmed) draftStore?.clear(session.seed);
+  }, [session.phase, confirmed, draftStore, session.seed]);
 
   const hasVisual = Boolean(overview) || lesson.blocks.some((block) => block?.kind === 'visual');
   const hasLecture = lesson.blocks.some((block) => block?.kind === 'narration');
@@ -190,6 +204,7 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
             <button type="button" className="btn btn-primary btn-lg" onClick={() => dispatch({ type: 'start-practice' })}>
               {lesson.questions.length > 0 ? t(run.events.some(event=>event.type==='start-practice')?'lesson.continuePractice':'lesson.startPractice') : t('lesson.finish')}
             </button>
+            {supplement}
             {hasVisual && hasLecture ? <details className="lesson-visual-reference" open={lectureOpen} onToggle={(event) => setLectureOpen(event.currentTarget.open)}>
               <summary>{t('visual.listenLecture')}</summary>
               {lectureOpen ? <div>{lesson.blocks.map((block, i) => block?.kind === 'narration'
@@ -251,8 +266,8 @@ export function LessonPlayer({ lesson, lang, readingAid, grader, title, onComple
 
       {session.phase === 'done' ? (
         <section className="done" aria-label={t('lesson.done')}>
-          <div className="done-mark" aria-hidden="true">✓</div>
-          <h2>{t('lesson.doneTitle')}</h2>
+          {confirmed ? <div className="done-mark" aria-hidden="true">✓</div> : null}
+          <h2>{t(confirmed ? 'lesson.doneTitle' : 'lesson.answered')}</h2>
           <Notice tone={session.mistakes > 0 ? 'warn' : 'info'}>
             {session.mistakes > 0 ? t('lesson.mistakes', { n: session.mistakes }) : t('lesson.noMistakes')}
           </Notice>

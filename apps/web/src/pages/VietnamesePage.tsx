@@ -5,11 +5,15 @@ import type { Exercise } from '../../../../languages/vi/src/reading.ts';
 import { NavIcon } from '../components/NavIcon.tsx';
 import { SpeechProvider, useSpeech } from '../speech/SpeechProvider.tsx';
 import { stopCurrentSound } from '../speech/sound-bus.ts';
-import { useServices } from '../state.tsx';
+import { useProfile, useServices } from '../state.tsx';
 import './vietnamese.css';
 
 const speech = { tags: ['vi-VN'] };
 const questions = lessons.flatMap(lesson => lesson.items);
+const oralLessons = lessons.filter(unit => unit.items[0]?.oral);
+const fluencyGroups = Array.from(new Set(oralLessons.map(unit => unit.topic)), topic => ({
+  topic, units: oralLessons.filter(unit => unit.topic === topic),
+}));
 type Round = { index: number; last?: string; writing?: string; ids: number[]; first: string[]; solved: boolean; tiles: string[]; seed: string };
 type Practice = { round?: Round; errors: Record<number, string> };
 
@@ -100,6 +104,10 @@ function Result({ item, solved, choice, first }: { item: Exercise; solved: boole
 
 export default function VietnamesePage() {
   const { remote } = useServices();
+  const { dispatch } = useProfile();
+  useEffect(() => {
+    dispatch({ type: 'select-course', course: { language: 'vi', course: 'primary' } });
+  }, [dispatch]);
   const storageKey = 'solo:vi-reading:v1:' + (remote?.initial.user.id ?? 'local');
   return <SpeechProvider speech={speech} recordedOnly><Reading key={storageKey} storageKey={storageKey} /></SpeechProvider>;
 }
@@ -144,12 +152,6 @@ function Reading({ storageKey }: { storageKey: string }) {
       <p>Che chữ b. Cho bé chỉ vào dấu cong của ă, rồi chỉ chữ t. Cùng đọc “ă – tờ – ăt”, thêm sắc thành “ắt”. Mở chữ b và đọc “bờ – ắt – bắt”.</p>
       <p>Đặt “bắt” cạnh “bắp” để so chữ cuối. Sau đó đặt “bắp” cạnh “bấp” để so ă và â. Cho bé đọc lại trong “bắt bóng”, “bắp ngô”, “bấp bênh”.</p>
     </details>
-    <div className="vi-fluency-start">
-      <h2>Luyện đọc trơn</h2>
-      <p>Đọc một tiếng, nối thành cụm, rồi đọc cả câu. Cho bé đọc thành tiếng trước khi nghe mẫu.</p>
-      <div>{lessons.filter(unit => unit.items[0]?.oral).map(unit =>
-        <button key={unit.title} className="btn btn-ghost" onClick={() => begin(unit.items.map(q => questions.indexOf(q)))}>{unit.title}</button>)}</div>
-    </div>
     {round && item ? <button className="btn btn-primary" onClick={() => setMenu(false)}>Tiếp tục bài đang học</button> : null}
     {missed.length > 0 ? <div className="card vi-review">
       <h2>Những câu cần ôn · {missed.length}</h2>
@@ -158,6 +160,21 @@ function Reading({ storageKey }: { storageKey: string }) {
       <details><summary>Xem bé nhầm ở đâu</summary>{missed.map(key =>
         <p key={key}><b>{questions[key]!.prompt}</b> · {questions[key]!.oral ? errors[key] : `Đã trả lời ${errors[key]} → ${questions[key]!.answer}`}</p>)}</details>
     </div> : null}
+    <div className="vi-fluency-start">
+      <h2>Luyện đọc trơn</h2>
+      <p>Đọc một tiếng, nối thành cụm, rồi đọc cả câu. Cho bé đọc thành tiếng trước khi nghe mẫu.</p>
+      {fluencyGroups.map(({ topic, units }) => (
+        <div key={topic ?? 'intro'} className="vi-topic">
+          {topic ? <h3>{topic}</h3> : null}
+          {units.map(unit => (
+            <button key={unit.title} aria-label={unit.title} className="btn btn-ghost"
+              onClick={() => begin(unit.items.map(q => questions.indexOf(q)))}>
+              {topic ? unit.title.slice(topic.length + 3) : unit.title}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
     <div className="vi-lessons">{lessons.filter(unit => !unit.items[0]?.oral).map((unit, i) => <article key={unit.title} className="card">
       <h2>{i + 1}. {unit.title}</h2><p>{unit.guide}</p>
       <button className="btn btn-ghost" aria-label={'Học ' + unit.title} onClick={() => begin(unit.items.map(q => questions.indexOf(q)))}>Bắt đầu học</button>

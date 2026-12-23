@@ -1,0 +1,7 @@
+.focus-words > div { display: grid; gap: .8rem; min-width: 0; text-align: left; }
+.focus-words p { margin: .25rem 0; overflow-wrap: anywhere; }
+.focus-words [lang=ko] { font-size: 1.15rem; line-height: 1.65; }
+.focus-words .focus-options, .focus-words form { display: flex; gap: .4rem; flex-wrap: wrap; }
+.focus-words .focus-options .btn { flex: 1 0 auto; min-height: 44px; padding: .45rem .65rem; }
+.focus-words button[aria-pressed=true] { background: var(--primary); color: white; }
+.focus-words input { flex: 1 1 9rem; min-width: 0; padding: .5rem; border-radius: .65rem; border: 1px solid var(--border); }

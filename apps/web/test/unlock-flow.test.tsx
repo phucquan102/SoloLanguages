@@ -126,14 +126,10 @@ describe('Today view and unlock flow', () => {
     const { makeCatalog } = await import('./fixtures.tsx');
     render(<App load={async () => makeCatalog()} services={{ store: createProgressStore(undefined), now: () => new Date(2026, 0, 5) }} />);
     // Nothing can be stored, so the profile only lives for this session: onboarding runs and says so.
-    click('Đồng ý tiếp nhận hệ thống');
     expect(screen.getByText(/không cho lưu tiến độ/u)).toBeTruthy();
-    click('Tiếp tục trên thiết bị này');
     act(() => { fireEvent.change(screen.getByLabelText('Tên hiển thị'), { target: { value: 'Minh' } }); });
-    click('Xác nhận danh tính');
     await screen.findByRole('button', { name: /Ngôn ngữ thử/u });
     click(/Ngôn ngữ thử/u);
-    click('Mở nhiệm vụ ngày 1');
     expect(await screen.findByText(/không cho lưu tiến độ/u)).toBeTruthy();
     await waitFor(() => expect(row('Nhiệm vụ một').dataset.status).toBe('available'));
   });

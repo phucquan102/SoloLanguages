@@ -7,7 +7,7 @@ import type {
   CourseState, CourseStats, LoadStatus, Profile, ProfileAction, Progress, ProgressAction, ProgressScope, ProgressStore, RecallRating, Streak,
 } from '@solo/core';
 import type { CatalogEntry } from './catalog.tsx';
-import type { AuthResponse, LearningSnapshot, LessonResponse, ReviewResponse, TestResponse } from '@solo/api-contract';
+import type { AuthResponse, LearningSnapshot, ReviewResponse, TestResponse } from '@solo/api-contract';
 import { profileUpdate } from '@solo/api-contract';
 import { ApiClient, RequestError } from './api/client.ts';
 import type { Answers } from './api/client.ts';
@@ -118,7 +118,7 @@ export interface CourseApi {
   readonly sync?: { readonly busy: boolean; readonly error: string; readonly reload: () => void };
   readonly server?: {
     placement(testId:string,answers:Answers,usedTranscript:boolean):Promise<LearningSnapshot>;
-    lesson(questId: string, lessonId: string, answers: Answers): Promise<LessonResponse<LearningSnapshot>>;
+    lesson(questId: string, lessonId: string, answers: Answers): Promise<{ completed: boolean; retry?: boolean }>;
     test(testId: string, answers: Answers): Promise<TestResponse<LearningSnapshot>>;
     review(vocabId: string, input: string, daily?: boolean): Promise<ReviewResponse<LearningSnapshot>>;
     reviewChoice(vocabId: string, selectedId: string): Promise<ReviewResponse<LearningSnapshot>>;
@@ -273,7 +273,23 @@ function OnlineCourseProvider({ entry, children, loading }: { readonly entry: Ca
     storage: { loadStatus: 'ok', saveFailed: false }, sync: { busy, error, reload },
     server: {
       placement:(testId,answers,usedTranscript)=>perform(revision=>remote!.client.placement(scope,revision,testId,answers,usedTranscript)),
-      lesson: (questId, lessonId, answers) => perform((revision) => remote!.client.lesson(scope, questId, lessonId, revision, answers)),
+      lesson: (questId, lessonId, answers) => perform(async (revision) => {
+        const wasDone = latest.current!.progress.lessonsDone[lessonId] !== undefined;
+        try {
+          return await remote!.client.lesson(scope, questId, lessonId, revision, answers);
+        } catch (error) {
+          // A lost POST response is ambiguous. Read via the same account-bound client,
+          // never replay a submission or infer success from a previous completion.
+          if (!(error instanceof RequestError) || !alive.current ||
+            (error.status !== 0 && error.status !== 408 && error.status < 500)) throw error;
+          const current = await remote!.client.progress(scope);
+          if (current.revision === revision) return { ...current, completed: false, retry: true };
+          if (current.revision > revision && !wasDone && current.progress.lessonsDone[lessonId] !== undefined) {
+            return { ...current, completed: true };
+          }
+          throw new RequestError(409, 'revision_conflict');
+        }
+      }),
       test: (testId, answers) => perform((revision) => remote!.client.test(scope, testId, revision, answers)),
       review: (vocabId, input, daily) => perform((revision) => remote!.client.review(scope, revision, vocabId, input, daily)),
       reviewChoice: (vocabId, selectedId) => perform((revision) => remote!.client.reviewChoice(scope, revision, vocabId, selectedId)),

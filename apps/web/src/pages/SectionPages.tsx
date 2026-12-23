@@ -164,7 +164,7 @@ export function SkillsPage() {
   );
 }
 
-/** Cài đặt: display name, current course, restart onboarding, and a reset of this course's progress behind an in-page confirm step. */
+/** Cài đặt: display name, current course, and a reset of this course's progress behind an in-page confirm step. */
 export function SettingsPage() {
   const { entry, dispatch: progressDispatch, stats, sync } = useCourse();
   const { profile, dispatch, busy } = useProfile();
@@ -229,10 +229,6 @@ export function SettingsPage() {
             <p>{entry.languageName} · {entry.courseLabel}{entry.draft ? <DraftBadge /> : null}</p>
           </div>
           <Link className="btn btn-ghost" to={paths.picker()}>{t('shell.switchCourse')}</Link>
-        </div>
-        <div className="setting-row">
-          <div className="setting-text"><b>{t('settings.restart')}</b><p>{t('settings.restartBody')}</p></div>
-          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => dispatch({ type: 'restart-onboarding' })}>{t('settings.restartButton')}</button>
         </div>
         <div className="setting-row danger">
           <div className="setting-text">
